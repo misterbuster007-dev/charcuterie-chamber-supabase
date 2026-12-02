@@ -38,6 +38,8 @@ const state = {
   selectedCutId: '',
   completedOpen: false,
   drag: null,
+  chamberSwipe: null,
+  sheetSwipe: null,
   suppressClickUntil: 0,
   edgeTimer: null,
   edgeDir: 0,
@@ -281,9 +283,26 @@ function renderSummaryStrip() {
 function renderCutsGrid() {
   const grid = document.getElementById('cuts-grid');
   const cuts = activeCutsInZone(state.activeTab);
+  const meta = getChamberMeta(state.activeTab);
+
+  let cabinet = grid.closest('.fridge-cabinet-shell');
+  if (!cabinet) {
+    cabinet = document.createElement('div');
+    cabinet.className = 'fridge-cabinet-shell';
+    const topTrim = document.createElement('div');
+    topTrim.className = 'fridge-cabinet-top-trim';
+    topTrim.innerHTML = `<span id="cabinet-zone-label"></span><span class="fridge-cabinet-handle" aria-hidden="true"></span><span class="mono">1cm / 5cm</span>`;
+    grid.parentNode.insertBefore(cabinet, grid);
+    cabinet.appendChild(topTrim);
+    cabinet.appendChild(grid);
+  }
+
+  cabinet.className = `fridge-cabinet-shell zone--${state.activeTab}`;
+  const zoneLabel = cabinet.querySelector('#cabinet-zone-label');
+  if (zoneLabel) zoneLabel.textContent = meta.title;
 
   if (!cuts.length) {
-    grid.innerHTML = `<div class="empty-state">Nothing in ${getChamberMeta(state.activeTab).title} right now.</div>`;
+    grid.innerHTML = `<div class="empty-state">Nothing in ${meta.title} right now. Swipe left/right to switch chambers.</div>`;
     return;
   }
 
@@ -521,12 +540,124 @@ function setActiveTab(tab) {
 }
 
 function openInspectorSheet() {
+  const panel = document.querySelector('#inspector-sheet .sheet-panel');
+  if (panel) {
+    panel.style.transform = '';
+    panel.scrollTop = 0;
+  }
   renderInspectorSheet();
   document.getElementById('inspector-sheet').classList.remove('hidden');
 }
 
 function closeInspectorSheet() {
+  const panel = document.querySelector('#inspector-sheet .sheet-panel');
+  if (panel) panel.style.transform = '';
+  state.sheetSwipe = null;
   document.getElementById('inspector-sheet').classList.add('hidden');
+}
+
+/* Horizontal Swipe on Chamber Area to Jump Between Chambers */
+function bindChamberHorizontalSwipe() {
+  const scrollArea = document.getElementById('chamber-scroll-area');
+  if (!scrollArea) return;
+
+  scrollArea.addEventListener(
+    'touchstart',
+    (e) => {
+      if (state.drag?.active || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      state.chamberSwipe = {
+        startX: t.clientX,
+        startY: t.clientY,
+        lockedHorizontal: false,
+        triggered: false,
+      };
+    },
+    { passive: true }
+  );
+
+  scrollArea.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!state.chamberSwipe || state.drag?.active || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - state.chamberSwipe.startX;
+      const dy = t.clientY - state.chamberSwipe.startY;
+
+      if (!state.chamberSwipe.lockedHorizontal && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+        state.chamberSwipe.lockedHorizontal = true;
+      }
+
+      if (state.chamberSwipe.lockedHorizontal && !state.chamberSwipe.triggered && Math.abs(dx) > 64) {
+        const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
+        const nextIdx = dx < 0 ? (curIdx + 1) % CHAMBERS_ORDER.length : (curIdx - 1 + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
+        state.chamberSwipe.triggered = true;
+        state.suppressClickUntil = Date.now() + 450;
+        state.activeTab = CHAMBERS_ORDER[nextIdx];
+        renderAll();
+        showToast(getChamberMeta(state.activeTab).title);
+      }
+    },
+    { passive: true }
+  );
+
+  const resetSwipe = () => {
+    state.chamberSwipe = null;
+  };
+  scrollArea.addEventListener('touchend', resetSwipe, { passive: true });
+  scrollArea.addEventListener('touchcancel', resetSwipe, { passive: true });
+}
+
+/* Swipe Down on Logging Sheet to Minimize/Close */
+function bindSheetSwipeToClose() {
+  const sheet = document.getElementById('inspector-sheet');
+  const panel = sheet?.querySelector('.sheet-panel');
+  if (!sheet || !panel) return;
+
+  panel.addEventListener(
+    'touchstart',
+    (e) => {
+      if (sheet.classList.contains('hidden') || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      state.sheetSwipe = {
+        startY: t.clientY,
+        startScrollTop: panel.scrollTop,
+        draggingDown: false,
+        deltaY: 0,
+      };
+    },
+    { passive: true }
+  );
+
+  panel.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!state.sheetSwipe || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = t.clientY - state.sheetSwipe.startY;
+
+      if (panel.scrollTop <= 2 && dy > 10) {
+        state.sheetSwipe.draggingDown = true;
+        state.sheetSwipe.deltaY = dy;
+        panel.style.transform = `translateY(${Math.min(260, dy)}px)`;
+      }
+    },
+    { passive: true }
+  );
+
+  const finishSheetSwipe = () => {
+    if (!state.sheetSwipe) return;
+    const { draggingDown, deltaY } = state.sheetSwipe;
+    state.sheetSwipe = null;
+    if (draggingDown && deltaY > 110) {
+      closeInspectorSheet();
+    } else {
+      panel.style.transform = '';
+    }
+  };
+
+  panel.addEventListener('touchend', finishSheetSwipe, { passive: true });
+  panel.addEventListener('touchcancel', finishSheetSwipe, { passive: true });
 }
 
 /* Left/Right Edge Drag to Switch Chamber Tabs */
@@ -741,10 +872,6 @@ function bindUIEvents() {
   document.getElementById('inspector-sheet').addEventListener('click', (e) => {
     if (e.target.id === 'inspector-sheet') closeInspectorSheet();
   });
-  const sheetPanel = document.querySelector('#inspector-sheet .sheet-panel');
-  if (sheetPanel) {
-    sheetPanel.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
-  }
 
   document.getElementById('sheet-cut-select').addEventListener('change', (e) => {
     state.selectedCutId = e.target.value;
@@ -980,6 +1107,8 @@ function bindUIEvents() {
   });
 
   bindGlobalDrag();
+  bindChamberHorizontalSwipe();
+  bindSheetSwipeToClose();
 }
 
 async function syncAuthScreen(session) {
