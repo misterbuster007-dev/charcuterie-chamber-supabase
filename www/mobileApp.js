@@ -44,48 +44,57 @@ const state = {
   toastTimer: null,
 };
 
-function renderCutSilhouetteSvg(cut) {
-  const shape = normalizeCutSilhouette(cut?.cut_type, cut?.name);
-  if (shape === 'fish') {
-    return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-      <path d="M10 20c8-9 22-11 35-4l9-6-3 10 3 10-9-6c-13 7-27 5-35-4z" fill="currentColor" fill-opacity="0.16"/>
-      <circle cx="18" cy="18" r="1.6" fill="currentColor"/>
-    </svg>`;
+function computeVisualDimensions(cut) {
+  const silhouette = normalizeCutSilhouette(cut?.cut_type, cut?.name);
+  const weightRef = Math.max(150, Number(cut?.start_weight_g || cut?.current_weight_g || cut?.green_weight_g || 500));
+  const weightNorm = Math.min(1, Math.max(0, (weightRef - 250) / 2250));
+  const scale = 0.82 + weightNorm * 0.42;
+
+  let widthPx = Math.round(44 * scale);
+  let heightPx = Math.round(74 * scale);
+  let cssClass = 'cut-coppa';
+
+  if (silhouette === 'tenderloin') {
+    cssClass = 'cut-tenderloin';
+    widthPx = Math.round(18 * scale);
+    heightPx = Math.round(84 * scale);
+  } else if (silhouette === 'pork_leg') {
+    cssClass = 'cut-pork-leg';
+    widthPx = Math.round(58 * scale);
+    heightPx = Math.round(86 * scale);
+  } else if (silhouette === 'salami') {
+    cssClass = 'cut-salami';
+    widthPx = Math.round(24 * scale);
+    heightPx = Math.round(78 * scale);
+  } else if (silhouette === 'fish') {
+    cssClass = 'cut-fish';
+    widthPx = Math.round(52 * scale);
+    heightPx = Math.round(64 * scale);
   }
-  if (shape === 'tenderloin') {
-    return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-      <path d="M7 22c6-7 16-9 27-7l23-3c2 2 2 6 0 8l-23 3c-11 2-21 1-27-4z" fill="currentColor" fill-opacity="0.16"/>
-    </svg>`;
-  }
-  if (shape === 'pork_leg') {
-    return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-      <path d="M18 10c11-2 22 3 25 12 2 6-1 12-8 14H22c-8 0-12-6-10-14 1-6 3-10 6-12z" fill="currentColor" fill-opacity="0.16"/>
-      <path d="M43 20h12a3 3 0 0 1 0 6H43"/>
-    </svg>`;
-  }
-  if (shape === 'salami') {
-    return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-      <path d="M14 13h36a5 5 0 0 1 0 14H14a5 5 0 0 1 0-14z" fill="currentColor" fill-opacity="0.16"/>
-      <path d="M10 20H5M54 20h5"/>
-    </svg>`;
-  }
-  return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-    <path d="M12 16c6-7 22-8 36-3 5 2 7 7 5 12-2 5-8 8-16 8H22c-8 0-14-4-14-10 0-3 2-5 4-7z" fill="currentColor" fill-opacity="0.16"/>
-  </svg>`;
+
+  const hookLinePx = Math.max(8, Math.round(18 - (scale - 0.82) * 14));
+  return { silhouette, cssClass, widthPx, heightPx, hookLinePx };
 }
 
 function renderProgressRing(pct, color = 'sky', label = '') {
-  const r = 10;
+  const r = 13;
   const c = 2 * Math.PI * r;
   const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
   const offset = c - (clamped / 100) * c;
   const stroke =
-    color === 'emerald' ? 'var(--emerald)' : color === 'amber' ? 'var(--amber)' : 'var(--sky)';
+    color === 'emerald'
+      ? '#34d399'
+      : color === 'amber'
+      ? '#f59e0b'
+      : color === 'rose'
+      ? '#fb7185'
+      : '#38bdf8';
+
   return `
     <div class="ring-overlay" aria-hidden="true">
-      <svg class="ring-svg" viewBox="0 0 28 28">
-        <circle cx="14" cy="14" r="${r}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="3"/>
-        <circle cx="14" cy="14" r="${r}" fill="none" stroke="${stroke}" stroke-width="3"
+      <svg class="ring-svg" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.82)" stroke="rgba(255,255,255,0.16)" stroke-width="2.5"/>
+        <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.5"
           stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/>
       </svg>
       ${label ? `<span class="ring-label">${label}</span>` : ''}
@@ -93,40 +102,55 @@ function renderProgressRing(pct, color = 'sky', label = '') {
   `;
 }
 
-function renderHangingStage(cut, pct, ringColor, ringLabel, svg) {
+function renderHangingStage(cut, pct, ringColor, ringLabel) {
+  const dim = computeVisualDimensions(cut);
   return `
     <div class="hanger-stack" aria-hidden="true">
       <div class="hook-loop"></div>
-      <div class="hook-line"></div>
+      <div class="hook-line" style="height: ${dim.hookLinePx}px;"></div>
     </div>
-    <div class="cut-visual-wrap">
-      ${svg}
+    <div class="cut-visual-wrap" style="min-height: ${dim.heightPx}px;">
+      <div class="${dim.cssClass}" style="width: ${dim.widthPx}px; height: ${dim.heightPx}px;"></div>
       ${renderProgressRing(pct, ringColor, ringLabel)}
     </div>
   `;
 }
 
-function renderFridgeStage(cut, svg) {
+function renderFridgeStage(cut) {
+  const dim = computeVisualDimensions(cut);
+  const w = Math.max(18, Math.min(48, Math.round(dim.widthPx * 0.72)));
+  const h = Math.max(38, Math.min(64, Math.round(dim.heightPx * 0.72)));
   const method = String(cut?.cure_method || '').toLowerCase();
+
   if (method === 'wet_brine') {
     return `
-      <div class="fridge-stage brine-tank-frame">
-        <div class="brine-wave"></div>
-        ${svg}
+      <div class="brine-tank-frame">
+        <div class="${dim.cssClass} brine-cut-in-tank" style="width:${w}px;height:${Math.min(h, 52)}px;"></div>
+        <div class="brine-liquid-fill"></div>
+        <svg class="brine-wave-anim" viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0,8 C12,2 24,14 36,8 C48,2 60,14 72,8 C84,2 96,14 108,8 C114,5 117,6 120,8 L120,16 L0,16 Z" fill="rgba(56, 189, 248, 0.34)" />
+          <path d="M0,8 C12,2 24,14 36,8 C48,2 60,14 72,8 C84,2 96,14 108,8 C114,5 117,6 120,8" fill="none" stroke="rgba(186, 230, 253, 0.9)" stroke-width="1.6" />
+          <path d="M0,12 C15,7 27,15 42,11 C57,7 69,15 84,11 C99,7 111,14 120,11" fill="none" stroke="rgba(125, 211, 252, 0.55)" stroke-width="1.1" />
+        </svg>
       </div>
     `;
   }
+
   if (method === 'dry_cure') {
     return `
-      <div class="fridge-stage salt-container-frame">
+      <div class="salt-container-frame">
+        <div class="${dim.cssClass} salt-cut-rotated" style="width:${Math.max(24, w)}px;height:${Math.max(46, h)}px;"></div>
         <div class="salt-bed-fill"></div>
-        ${svg}
       </div>
     `;
   }
+
   return `
-    <div class="fridge-stage vac-baggie-frame">
-      ${svg}
+    <div class="vac-baggie-frame">
+      <div class="vac-baggie-seal"></div>
+      <div class="vac-baggie-inner">
+        <div class="${dim.cssClass}" style="width:${w}px;height:${Math.min(h, 62)}px;"></div>
+      </div>
     </div>
   `;
 }
@@ -267,7 +291,6 @@ function renderCutsGrid() {
     .map((cut) => {
       const isSelected = cut.id === state.selectedCutId;
       const w = getLatestCutWeight(cut, cut.logs);
-      const svg = renderCutSilhouetteSvg(cut);
 
       if (state.activeTab === 'fridge') {
         const sched = computeFridgeScheduleInfo(cut);
@@ -278,7 +301,7 @@ function renderCutsGrid() {
               <span>${cut.start_date || ''}</span>
               <span class="pill-badge">${statusLabel}</span>
             </div>
-            ${renderFridgeStage(cut, svg)}
+            ${renderFridgeStage(cut)}
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
               <div class="cut-weight">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
@@ -292,7 +315,7 @@ function renderCutsGrid() {
       const ferment = state.activeTab === 'fermentation' ? computeFermentationInfo(cut) : null;
       const ringPct = ferment ? ferment.progressPct : m.progressPct;
       const ringColor = ferment ? ferment.tone : m.statusColor;
-      const ringLabel = ferment ? `${Math.round(ferment.progressPct)}%` : `${Math.round(m.lossPct)}%`;
+      const ringLabel = `${Math.round(m.lossPct)}%`;
 
       return `
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
@@ -300,10 +323,10 @@ function renderCutsGrid() {
             <span>${cut.start_date || ''}</span>
             <span class="pill-badge ${m.statusColor === 'emerald' ? 'emerald' : 'amber'}">${m.lossPct.toFixed(1)}%</span>
           </div>
-          ${renderHangingStage(cut, ringPct, ringColor, ringLabel, svg)}
+          ${renderHangingStage(cut, ringPct, ringColor, ringLabel)}
           <div class="cut-card-info">
             <div class="cut-name">${cut.name}</div>
-            <div class="cut-weight">${w}g / ${cut.start_weight_g}g</div>
+            <div class="cut-weight">[${w}g / ${cut.start_weight_g}g]</div>
           </div>
           <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
         </div>
@@ -658,7 +681,7 @@ function openPullModalForCut(cut, defaultMode = 'finish_complete') {
 function openEditModalForCut(cut) {
   const isFridge = cut.zone === 'fridge';
   document.getElementById('edit-cut-name').value = cut.name || '';
-  document.getElementById('edit-cut-shape').value = cut.cut_type || 'whole_muscle';
+  document.getElementById('edit-cut-shape').value = normalizeCutSilhouette(cut.cut_type, cut.name);
   document.getElementById('edit-cut-start-date').value = cut.start_date || todayIsoDate();
   document.getElementById('edit-cut-notes').value = cut.notes || '';
   document.getElementById('edit-chamber-fields').classList.toggle('hidden', isFridge);
