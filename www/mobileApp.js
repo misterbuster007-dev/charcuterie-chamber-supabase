@@ -630,10 +630,7 @@ function gridHighlightSelected(cutId) {
 }
 
 function renderInspectorSheet() {
-  const _sel = document.getElementById('sheet-cut-select');
-  if (_sel) _sel.classList.add('hidden');
-  const _fermBoxReset = document.getElementById('sheet-ferment-hours-box');
-  if (_fermBoxReset) _fermBoxReset.classList.add('hidden');
+  
   removeCompletedAccordionFromSheet();
 
   const candidates = state.activeTab === 'completed'
