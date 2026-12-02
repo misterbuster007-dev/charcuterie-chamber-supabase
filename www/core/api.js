@@ -161,6 +161,7 @@ export async function createCut(input, chambers = []) {
     current_weight_g: currentWeightG,
     target_min_pct: Number(input.targetMinPct) || 30,
     target_max_pct: Number(input.targetMaxPct) || 35,
+    fermentation_target_hours: isFerment ? (Math.max(1, Number(input.fermentationTargetHours) || 48)) : (Number(input.fermentationTargetHours) || 48),
     notes: String(input.notes || '').trim(),
     sort_order: Number(input.sortOrder) || 0,
   };
@@ -336,7 +337,7 @@ export async function deleteWeightLog(logId, cutId) {
   return recalculateCutCurrentWeightFromLogs(cutId);
 }
 
-export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, notes = '' }, chambers = []) {
+export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, fermentationTargetHours = 48, notes = '' }, chambers = []) {
   const userId = await requireUserId();
   const destZone = zone === 'fermentation' ? 'fermentation' : 'curing';
   const isFerment = destZone === 'fermentation';
@@ -362,6 +363,7 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
     current_weight_g: w,
     target_min_pct: Math.min(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
     target_max_pct: Math.max(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
+    fermentation_target_hours: Math.max(1, Number(fermentationTargetHours ?? cut.fermentation_target_hours) || 48),
     fermentation_started_at: fermIso,
     last_fermentation_started_at: fermIso || cut.last_fermentation_started_at || null,
     notes: notes ? String(notes).trim() : (cut.notes || ''),

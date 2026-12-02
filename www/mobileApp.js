@@ -298,23 +298,7 @@ function ensureSelectedCut() {
     if (!inCurrent.some((c) => c.id === state.selectedCutId)) {
       state.selectedCutId = inCurrent[0].id;
     }
-    return state.cuts.find((c) => c.id === state.selectedCutId) || inCurrent[0];
-  }
-
-  const active = state.cuts.filter((c) => c.status === 'active');
-  if (active.length) {
-    if (!active.some((c) => c.id === state.selectedCutId)) {
-      state.selectedCutId = active[0].id;
-    }
-    return state.cuts.find((c) => c.id === state.selectedCutId) || active[0];
-  }
-
-  const completed = state.cuts.filter((c) => c.status === 'completed');
-  if (completed.length) {
-    if (!completed.some((c) => c.id === state.selectedCutId)) {
-      state.selectedCutId = completed[0].id;
-    }
-    return state.cuts.find((c) => c.id === state.selectedCutId) || completed[0];
+    return inCurrent.find((c) => c.id === state.selectedCutId) || inCurrent[0];
   }
 
   state.selectedCutId = '';
@@ -644,7 +628,7 @@ function renderInspectorSheet() {
   const delBtn = document.getElementById('btn-sheet-delete-cut');
 
 
-  const cut = candidates.find((c) => c.id === state.selectedCutId) || state.cuts.find((c) => c.id === state.selectedCutId) || null;
+  const cut = candidates.find((c) => c.id === state.selectedCutId) || null;
   const isCompletedCut = cut?.status === 'completed';
   const hasAnyActionTarget = Boolean(cut);
 
@@ -736,15 +720,17 @@ function renderInspectorSheet() {
     document.getElementById('btn-save-ferment-hours')?.addEventListener('click', async () => {
       const nextHours = parseInt(document.getElementById('sheet-ferment-hours-input')?.value, 10);
       if (isNaN(nextHours) || nextHours <= 0) {
-        showToast('Enter a valid number of hours.');
+        alert('Enter a valid number of hours.');
         return;
       }
       try {
-        await updateCut(cut.id, { fermentation_target_hours: nextHours });
+        const updated = await updateCut(cut.id, { fermentation_target_hours: nextHours });
+        state.cuts = state.cuts.map((item) => (item.id === cut.id ? { ...item, ...updated, fermentation_target_hours: nextHours } : item));
+        renderAll();
         await refreshWorkspace();
-        
       } catch (err) {
-        showToast(err.message);
+        console.error('Failed to update fermentation hours:', err);
+        alert(err.message || 'Failed to update fermentation hours.');
       }
     });
   } else {
@@ -841,6 +827,7 @@ function switchToTabWithDirection(nextTab, explicitDir = null) {
   }
 
   state.activeTab = nextTab;
+  ensureSelectedCut();
   renderAll();
 }
 
