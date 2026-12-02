@@ -637,7 +637,8 @@ function renderInspectorSheet() {
     ? state.cuts.filter((c) => c.status === 'completed')
     : state.cuts.filter((c) => c.status === 'active');
 
-  const select =   const weightForm = document.getElementById('sheet-weight-form');
+  const select =;
+  const weightForm = document.getElementById('sheet-weight-form');
   const prepBtn = document.getElementById('btn-sheet-prep-hang');
   const moveBtn = document.getElementById('btn-sheet-move-chamber');
   const pullBtn = document.getElementById('btn-sheet-pull-complete');
