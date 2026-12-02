@@ -1450,3 +1450,11 @@ body.is-dragging-cut #chamber-scroll-area {
 #confirm-modal button {
   touch-action: manipulation;
 }
+
+body.is-wiggling-armed,
+body.is-wiggling-armed #chamber-scroll-area,
+body.is-wiggling-armed #cuts-grid,
+body.is-wiggling-armed .cut-card {
+  touch-action: none !important;
+  overscroll-behavior: none !important;
+}

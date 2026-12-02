@@ -610,6 +610,8 @@ function bindCardPressGestures(card, cutId) {
     holdEntry.timer = setTimeout(() => {
       if (!state.holdState || state.holdState.pointerId !== e.pointerId || state.holdState.moved) return;
       holdEntry.wiggled = true;
+      card.style.touchAction = 'none';
+      document.body.classList.add('is-wiggling-armed');
       state.selectedCutId = cutId;
       gridHighlightSelected(cutId);
       triggerCardWiggle(card);
@@ -1467,6 +1469,20 @@ async function persistCurrentTabOrder() {
   }
 }
 
+
+  document.addEventListener('touchmove', (e) => {
+    if (state.drag || state.holdState?.wiggled) {
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
+
+  document.addEventListener('click', (e) => {
+    if (Date.now() < state.suppressClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
 function bindGlobalDrag() {
   document.addEventListener('pointermove', (e) => {
     if (state.holdState && e.pointerId === state.holdState.pointerId && !state.drag) {
@@ -1519,8 +1535,11 @@ function bindGlobalDrag() {
       const savedDraggedCutId = d.cutId;
       state.drag = null;
       state.holdState = null;
-      document.body.classList.remove('is-dragging-cut');
-      if (d.card) d.card.classList.remove('is-dragging');
+      document.body.classList.remove('is-dragging-cut', 'is-wiggling-armed');
+      if (d.card) {
+        d.card.style.touchAction = '';
+        d.card.classList.remove('is-dragging');
+      }
       clearCardHoverFeedback();
       updateEdgeGuideLabels(0);
       clearEdgeState();
@@ -1628,12 +1647,13 @@ function togglePrepHangZoneFields() {
 let _confirmResolver = null;
 
 function closeConfirmModal(result = false) {
+  state.suppressClickUntil = Date.now() + 650;
   const modal = document.getElementById('confirm-modal');
   if (modal) modal.classList.add('hidden');
   if (_confirmResolver) {
     const resolve = _confirmResolver;
     _confirmResolver = null;
-    resolve(Boolean(result));
+    setTimeout(() => resolve(Boolean(result)), 0);
   }
 }
 
