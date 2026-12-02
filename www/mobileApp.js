@@ -17,6 +17,8 @@ import {
   restoreCutToActive,
 } from './core/api.js';
 import {
+  pad2,
+  parseDateFlexible,
   todayIsoDate,
   formatOffsetIsoDate,
   formatCureMethodName,
