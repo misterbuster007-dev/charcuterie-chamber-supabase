@@ -1506,6 +1506,7 @@ function bindGlobalDrag() {
       }
       return;
     }
+  };
 
   document.addEventListener('pointerup', (e) => finishPressOrDrag(e, true));
   document.addEventListener('pointercancel', (e) => finishPressOrDrag(e, false));
