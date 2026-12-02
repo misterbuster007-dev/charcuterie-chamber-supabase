@@ -320,6 +320,7 @@ function renderInspectorSheet() {
     btn.addEventListener('click', async () => {
       const logId = btn.getAttribute('data-del-log-id');
       const targetCutId = btn.getAttribute('data-cut-id');
+      if (!window.confirm("Delete this weight log entry?")) return;
       await deleteWeightLog(logId, targetCutId);
       await refreshWorkspace();
       showToast('Deleted weight log.');

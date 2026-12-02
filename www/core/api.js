@@ -127,9 +127,17 @@ export async function createCut(input, chambers = []) {
   const isFerment = zone === 'fermentation';
   const fermIso = isFerment ? nowIsoTimestamp() : null;
 
-  const greenWeightG = isFridge ? Math.max(0, Number(input.greenWeightG) || 0) : 0;
+  const rawGreen = Number(input.greenWeightG);
+  const rawStart = Number(input.startWeightG);
+  if (isFridge && (isNaN(rawGreen) || rawGreen <= 0)) {
+    throw new Error("Starting weight must be greater than 0g.");
+  }
+  if (!isFridge && (isNaN(rawStart) || rawStart <= 0)) {
+    throw new Error("Starting weight must be greater than 0g.");
+  }
+  const greenWeightG = isFridge ? rawGreen : 0;
   const brineWaterG = isFridge ? Math.max(0, Number(input.brineWaterG) || 0) : 0;
-  const startWeightG = isFridge ? 0 : Math.max(0, Number(input.startWeightG) || 0);
+  const startWeightG = isFridge ? 0 : rawStart;
   const currentWeightG = isFridge ? greenWeightG : startWeightG;
 
   const row = {
