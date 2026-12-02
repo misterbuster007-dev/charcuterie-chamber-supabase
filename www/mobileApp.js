@@ -1353,16 +1353,41 @@ function updateDragAutoScroll(clientY) {
   }
 }
 
-function reorderCutWithinCurrentTab(draggedCutId, targetCutId) {
+function clearCardHoverFeedback() {
+  document.querySelectorAll('#cuts-grid .cut-card').forEach((el) => {
+    el.classList.remove('is-drop-target', 'is-shoved-left', 'is-shoved-right');
+  });
+}
+
+function applyCardHoverFeedback(targetCard, clientX, clientY) {
+  clearCardHoverFeedback();
+  if (!targetCard) return 'after';
+  const rect = targetCard.getBoundingClientRect();
+  const midX = rect.left + rect.width / 2;
+  const placeBefore = Math.abs(clientX - midX) > 6
+    ? clientX < midX
+    : clientY < rect.top + rect.height / 2;
+
+  targetCard.classList.add('is-drop-target');
+  targetCard.classList.add(placeBefore ? 'is-shoved-right' : 'is-shoved-left');
+  return placeBefore ? 'before' : 'after';
+}
+
+function reorderCutWithinCurrentTab(draggedCutId, targetCutId, side = 'after') {
   if (!draggedCutId || !targetCutId || draggedCutId === targetCutId) return false;
   const tabCuts = cutsForTab(state.activeTab);
   const fromIdx = tabCuts.findIndex((c) => c.id === draggedCutId);
-  const toIdx = tabCuts.findIndex((c) => c.id === targetCutId);
-  if (fromIdx === -1 || toIdx === -1) return false;
+  const targetIdx = tabCuts.findIndex((c) => c.id === targetCutId);
+  if (fromIdx === -1 || targetIdx === -1) return false;
 
   const reordered = [...tabCuts];
   const [moved] = reordered.splice(fromIdx, 1);
-  reordered.splice(toIdx, 0, moved);
+  let insertIdx = side === 'before' ? targetIdx : targetIdx + 1;
+  if (fromIdx < targetIdx) insertIdx -= 1;
+  insertIdx = Math.max(0, Math.min(reordered.length, insertIdx));
+  if (insertIdx === fromIdx) return false;
+
+  reordered.splice(insertIdx, 0, moved);
 
   const orderMap = new Map();
   reordered.forEach((item, idx) => orderMap.set(item.id, idx + 1));
@@ -1370,6 +1395,11 @@ function reorderCutWithinCurrentTab(draggedCutId, targetCutId) {
   state.cuts = state.cuts.map((c) => (orderMap.has(c.id) ? { ...c, sort_order: orderMap.get(c.id) } : c));
   if (state.drag) state.drag.reordered = true;
   renderCutsGrid();
+  const refreshedCard = document.querySelector(`#cuts-grid .cut-card[data-cut-id="${draggedCutId}"]`);
+  if (refreshedCard && state.drag) {
+    refreshedCard.classList.add('is-dragging');
+    state.drag.card = refreshedCard;
+  }
   return true;
 }
 
@@ -1418,7 +1448,10 @@ function bindGlobalDrag() {
         const targetCard = hitEl ? hitEl.closest('#cuts-grid .cut-card[data-cut-id]') : null;
         const targetCutId = targetCard?.getAttribute('data-cut-id');
         if (targetCutId && targetCutId !== state.drag.cutId) {
-          reorderCutWithinCurrentTab(state.drag.cutId, targetCutId);
+          const side = applyCardHoverFeedback(targetCard, e.clientX, e.clientY);
+          reorderCutWithinCurrentTab(state.drag.cutId, targetCutId, side);
+        } else {
+          clearCardHoverFeedback();
         }
       }
     }
@@ -1433,6 +1466,7 @@ function bindGlobalDrag() {
       state.drag = null;
       state.holdState = null;
       if (d.card) d.card.classList.remove('is-dragging');
+      clearCardHoverFeedback();
       clearEdgeState();
 
       if (!commit) return;
@@ -1499,10 +1533,10 @@ function bindGlobalDrag() {
       }
 
       if (cut.zone === 'fridge' && (landedTab === 'curing' || landedTab === 'fermentation')) {
-        await moveCutBetweenChambers(cut, landedTab, state.chambers);
         state.selectedCutId = cut.id;
-        await refreshWorkspace();
-        showToast(`Moved "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
+        gridHighlightSelected(cut.id);
+        openPrepHangModalForCut(cut, landedTab);
+        return;
       }
       return;
     }
