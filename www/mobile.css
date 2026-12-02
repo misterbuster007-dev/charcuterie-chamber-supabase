@@ -1417,3 +1417,17 @@ body.is-dragging-cut .drag-trash-zone {
   z-index: 30;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
 }
+
+
+.cut-card.is-drop-target {
+  border-color: var(--sky);
+  box-shadow: 0 0 0 1px var(--sky), 0 8px 20px rgba(56, 189, 248, 0.22);
+}
+
+.cut-card.is-shoved-left {
+  transform: translateX(-8px) scale(0.98);
+}
+
+.cut-card.is-shoved-right {
+  transform: translateX(8px) scale(0.98);
+}
