@@ -174,10 +174,10 @@ body {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 12px;
+  padding: 10px 12px 12px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   touch-action: pan-y;
   user-select: none;
   transition: transform 0.14s ease, border-color 0.14s ease;
@@ -205,31 +205,149 @@ body {
   font-family: ui-monospace, monospace;
 }
 
-.cut-card-body {
+/* Hook + Silhouette Stage (Curing & Fermentation) */
+.hanger-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: -2px;
+  margin-bottom: 1px;
+}
+
+.hook-loop {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 2px solid #94a3b8;
+  background: rgba(15, 23, 42, 0.85);
+}
+
+.hook-line {
+  width: 2px;
+  height: 10px;
+  background: linear-gradient(to bottom, #94a3b8, rgba(148, 163, 184, 0.35));
+}
+
+.cut-visual-wrap {
+  position: relative;
+  width: 100%;
+  height: 54px;
+  border-radius: 12px;
+  background: rgba(11, 14, 20, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 0;
+  justify-content: center;
+  overflow: hidden;
 }
 
 .cut-silhouette {
-  width: 44px;
-  height: 30px;
-  flex-shrink: 0;
+  width: 78px;
+  height: 44px;
   color: var(--sky);
-  opacity: 0.9;
+  opacity: 0.92;
+}
+
+.cut-card--fermentation .cut-silhouette {
+  color: var(--amber);
+}
+
+.ring-overlay {
+  position: absolute;
+  right: 6px;
+  bottom: 5px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11, 14, 20, 0.72);
+  border-radius: 999px;
+}
+
+.ring-svg {
+  width: 28px;
+  height: 28px;
+  transform: rotate(-90deg);
+}
+
+.ring-label {
+  position: absolute;
+  font-size: 8px;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+  color: var(--ink);
+}
+
+/* EQ Fridge Stage Visuals */
+.fridge-stage {
+  position: relative;
+  width: 100%;
+  height: 52px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.vac-baggie-frame {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(14, 165, 233, 0.05));
+  border: 1px dashed rgba(125, 211, 252, 0.55);
+}
+
+.brine-tank-frame {
+  background: rgba(14, 165, 233, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.brine-wave {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  bottom: 0;
+  height: 54%;
+  background: linear-gradient(to top, rgba(2, 132, 199, 0.42), rgba(56, 189, 248, 0.18));
+  border-top: 1.5px solid rgba(125, 211, 252, 0.65);
+  animation: brineShift 3.6s ease-in-out infinite alternate;
+}
+
+@keyframes brineShift {
+  0% { transform: translateX(-4%) translateY(1px); }
+  100% { transform: translateX(4%) translateY(-1px); }
+}
+
+.salt-container-frame {
+  background: rgba(120, 113, 108, 0.12);
+  border: 1px solid rgba(214, 211, 209, 0.28);
+}
+
+.salt-bed-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 36%;
+  background: linear-gradient(to top, rgba(226, 232, 240, 0.36), rgba(226, 232, 240, 0.12));
+  border-top: 1px solid rgba(248, 250, 252, 0.45);
+}
+
+.fridge-stage .cut-silhouette {
+  position: relative;
+  z-index: 2;
+  width: 68px;
+  height: 38px;
 }
 
 .cut-card-info {
   min-width: 0;
-  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .cut-name {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -237,7 +355,7 @@ body {
 }
 
 .cut-weight {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   color: var(--amber);
   font-family: ui-monospace, monospace;
@@ -247,6 +365,9 @@ body {
   font-size: 11px;
   color: var(--muted);
   font-family: ui-monospace, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pill-badge {

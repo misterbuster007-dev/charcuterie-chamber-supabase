@@ -126,15 +126,14 @@ export async function createCut(input, chambers = []) {
   const startDate = input.startDate || todayIsoDate();
   const isFerment = zone === 'fermentation';
   const fermIso = isFerment ? nowIsoTimestamp() : null;
-  const fermTargetHours = Math.max(1, Number(input.fermentationTargetHours) || 48);
 
   const rawGreen = Number(input.greenWeightG);
   const rawStart = Number(input.startWeightG);
   if (isFridge && (isNaN(rawGreen) || rawGreen <= 0)) {
-    throw new Error("Starting weight must be greater than 0g.");
+    throw new Error('Starting weight must be greater than 0g.');
   }
   if (!isFridge && (isNaN(rawStart) || rawStart <= 0)) {
-    throw new Error("Starting weight must be greater than 0g.");
+    throw new Error('Starting weight must be greater than 0g.');
   }
   const greenWeightG = isFridge ? rawGreen : 0;
   const brineWaterG = isFridge ? Math.max(0, Number(input.brineWaterG) || 0) : 0;
@@ -156,7 +155,6 @@ export async function createCut(input, chambers = []) {
     chamber_start_date: isFridge ? null : startDate,
     fermentation_started_at: fermIso,
     last_fermentation_started_at: fermIso,
-    fermentation_target_hours: fermTargetHours,
     green_weight_g: greenWeightG,
     brine_water_g: brineWaterG,
     start_weight_g: startWeightG,
@@ -196,10 +194,14 @@ export async function createCut(input, chambers = []) {
 
 export async function updateCut(cutId, patch) {
   const userId = await requireUserId();
+  const safePatch = { ...patch };
+  delete safePatch.fermentation_target_hours;
+  delete safePatch.fermentationTargetHours;
+
   const { data, error } = await supabase
     .from('cuts')
     .update({
-      ...patch,
+      ...safePatch,
       updated_at: new Date().toISOString(),
     })
     .eq('id', cutId)
@@ -326,7 +328,7 @@ export async function deleteWeightLog(logId, cutId) {
   return recalculateCutCurrentWeightFromLogs(cutId);
 }
 
-export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, fermentationTargetHours = 48, notes = '' }, chambers = []) {
+export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, notes = '' }, chambers = []) {
   const userId = await requireUserId();
   const destZone = zone === 'fermentation' ? 'fermentation' : 'curing';
   const isFerment = destZone === 'fermentation';
@@ -334,11 +336,10 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
   const rawW = Number(hangWeightG);
   const w = !isNaN(rawW) && rawW > 0 ? rawW : getLatestCutWeight(cut, cut.logs);
   if (isNaN(w) || w <= 0) {
-    throw new Error("Hang weight must be greater than 0g.");
+    throw new Error('Hang weight must be greater than 0g.');
   }
   const dateStr = hangDate || todayIsoDate();
   const fermIso = isFerment ? nowIsoTimestamp() : null;
-  const fermTargetHours = Math.max(1, Number(fermentationTargetHours) || Number(cut?.fermentation_target_hours) || 48);
 
   const hasHistory = Array.isArray(cut.logs) && cut.logs.length > 0 && Number(cut.start_weight_g) > 0;
   const patch = {
@@ -355,7 +356,6 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
     target_max_pct: Math.max(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
     fermentation_started_at: fermIso,
     last_fermentation_started_at: fermIso || cut.last_fermentation_started_at || null,
-    fermentation_target_hours: fermTargetHours,
     notes: notes ? String(notes).trim() : (cut.notes || ''),
   };
 

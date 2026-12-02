@@ -74,6 +74,63 @@ function renderCutSilhouetteSvg(cut) {
   </svg>`;
 }
 
+function renderProgressRing(pct, color = 'sky', label = '') {
+  const r = 10;
+  const c = 2 * Math.PI * r;
+  const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
+  const offset = c - (clamped / 100) * c;
+  const stroke =
+    color === 'emerald' ? 'var(--emerald)' : color === 'amber' ? 'var(--amber)' : 'var(--sky)';
+  return `
+    <div class="ring-overlay" aria-hidden="true">
+      <svg class="ring-svg" viewBox="0 0 28 28">
+        <circle cx="14" cy="14" r="${r}" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="3"/>
+        <circle cx="14" cy="14" r="${r}" fill="none" stroke="${stroke}" stroke-width="3"
+          stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/>
+      </svg>
+      ${label ? `<span class="ring-label">${label}</span>` : ''}
+    </div>
+  `;
+}
+
+function renderHangingStage(cut, pct, ringColor, ringLabel, svg) {
+  return `
+    <div class="hanger-stack" aria-hidden="true">
+      <div class="hook-loop"></div>
+      <div class="hook-line"></div>
+    </div>
+    <div class="cut-visual-wrap">
+      ${svg}
+      ${renderProgressRing(pct, ringColor, ringLabel)}
+    </div>
+  `;
+}
+
+function renderFridgeStage(cut, svg) {
+  const method = String(cut?.cure_method || '').toLowerCase();
+  if (method === 'wet_brine') {
+    return `
+      <div class="fridge-stage brine-tank-frame">
+        <div class="brine-wave"></div>
+        ${svg}
+      </div>
+    `;
+  }
+  if (method === 'dry_cure') {
+    return `
+      <div class="fridge-stage salt-container-frame">
+        <div class="salt-bed-fill"></div>
+        ${svg}
+      </div>
+    `;
+  }
+  return `
+    <div class="fridge-stage vac-baggie-frame">
+      ${svg}
+    </div>
+  `;
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast');
   const txt = document.getElementById('toast-text');
@@ -216,17 +273,15 @@ function renderCutsGrid() {
         const sched = computeFridgeScheduleInfo(cut);
         const statusLabel = normalizeFridgeStatus(cut.sheet_status);
         return `
-          <div class="cut-card ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
+          <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
               <span>${cut.start_date || ''}</span>
               <span class="pill-badge">${statusLabel}</span>
             </div>
-            <div class="cut-card-body">
-              ${svg}
-              <div class="cut-card-info">
-                <div class="cut-name">${cut.name}</div>
-                <div class="cut-weight">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
-              </div>
+            ${renderFridgeStage(cut, svg)}
+            <div class="cut-card-info">
+              <div class="cut-name">${cut.name}</div>
+              <div class="cut-weight">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
             </div>
             <div class="cut-meta">${sched.countdownLabel}${cut.ready_date ? ` • ${cut.ready_date}` : ''}</div>
           </div>
@@ -235,18 +290,20 @@ function renderCutsGrid() {
 
       const m = computeCutMetrics(cut, cut.logs);
       const ferment = state.activeTab === 'fermentation' ? computeFermentationInfo(cut) : null;
+      const ringPct = ferment ? ferment.progressPct : m.progressPct;
+      const ringColor = ferment ? ferment.tone : m.statusColor;
+      const ringLabel = ferment ? `${Math.round(ferment.progressPct)}%` : `${Math.round(m.lossPct)}%`;
+
       return `
-        <div class="cut-card ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
+        <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
           <div class="cut-card-top">
             <span>${cut.start_date || ''}</span>
             <span class="pill-badge ${m.statusColor === 'emerald' ? 'emerald' : 'amber'}">${m.lossPct.toFixed(1)}%</span>
           </div>
-          <div class="cut-card-body">
-            ${svg}
-            <div class="cut-card-info">
-              <div class="cut-name">${cut.name}</div>
-              <div class="cut-weight">${w}g / ${cut.start_weight_g}g</div>
-            </div>
+          ${renderHangingStage(cut, ringPct, ringColor, ringLabel, svg)}
+          <div class="cut-card-info">
+            <div class="cut-name">${cut.name}</div>
+            <div class="cut-weight">${w}g / ${cut.start_weight_g}g</div>
           </div>
           <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
         </div>
@@ -355,7 +412,7 @@ function renderInspectorSheet() {
     btn.addEventListener('click', async () => {
       const logId = btn.getAttribute('data-del-log-id');
       const targetCutId = btn.getAttribute('data-cut-id');
-      if (!window.confirm("Delete this weight log entry?")) return;
+      if (!window.confirm('Delete this weight log entry?')) return;
       await deleteWeightLog(logId, targetCutId);
       await refreshWorkspace();
       showToast('Deleted weight log.');
