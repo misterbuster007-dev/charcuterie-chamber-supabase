@@ -30,6 +30,13 @@ import {
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
+const TONE_HEX = {
+  amber: '#f59e0b',
+  sky: '#38bdf8',
+  emerald: '#34d399',
+  rose: '#fb7185',
+};
+
 const state = {
   session: null,
   chambers: [],
@@ -112,19 +119,12 @@ function renderProgressRing(pct, color = 'sky', label = '') {
   const c = 2 * Math.PI * r;
   const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
   const offset = c - (clamped / 100) * c;
-  const stroke =
-    color === 'emerald'
-      ? '#34d399'
-      : color === 'amber'
-      ? '#f59e0b'
-      : color === 'rose'
-      ? '#fb7185'
-      : '#38bdf8';
+  const stroke = TONE_HEX[color] || TONE_HEX.sky;
 
   return `
     <div class="ring-overlay" aria-hidden="true">
       <svg class="ring-svg" viewBox="0 0 32 32">
-        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.86)" stroke="rgba(255,255,255,0.16)" stroke-width="2.5"/>
+        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="2.5"/>
         <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.5"
           stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/>
       </svg>
@@ -143,8 +143,8 @@ function renderHangingStage(cut, completionPct, ringColor) {
       </div>
       <div class="cut-visual-wrap" style="height: ${dim.heightPx}px;">
         <div class="${dim.cssClass}" style="width: ${dim.widthPx}px; height: ${dim.heightPx}px;"></div>
+        ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
       </div>
-      ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
     </div>
   `;
 }
@@ -449,6 +449,7 @@ function renderCutsGrid() {
     cabinet.appendChild(grid);
   }
 
+  cabinet.style.transform = '';
   cabinet.className = `fridge-cabinet-shell zone--${state.activeTab}`;
   if (state.chamberSlideDir !== 0) {
     const animClass = state.chamberSlideDir > 0 ? 'slide-from-right' : 'slide-from-left';
@@ -471,6 +472,7 @@ function renderCutsGrid() {
       .map((cut) => {
         const isSelected = cut.id === state.selectedCutId;
         const w = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
+        const emeraldHex = TONE_HEX.emerald;
         return `
           <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}" data-completed-id="${cut.id}">
             <div class="cut-card-top">
@@ -480,7 +482,7 @@ function renderCutsGrid() {
             ${renderHangingStage(cut, 100, 'emerald')}
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
-              <div class="cut-weight tone-emerald">${w > 0 ? `${w}g` : 'Completed'}</div>
+              <div class="cut-weight tone-emerald" style="color:${emeraldHex}">${w > 0 ? `${w}g` : 'Completed'}</div>
               <button type="button" class="mini-btn" data-restore-cut-id="${cut.id}" style="margin-top:3px;">Restore</button>
             </div>
           </div>
@@ -516,6 +518,7 @@ function renderCutsGrid() {
       if (state.activeTab === 'fridge') {
         const sched = computeFridgeScheduleInfo(cut);
         const statusLabel = normalizeFridgeStatus(cut.sheet_status);
+        const skyHex = TONE_HEX.sky;
         return `
           <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
@@ -525,7 +528,7 @@ function renderCutsGrid() {
             ${renderFridgeStage(cut)}
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
-              <div class="cut-weight tone-sky">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
+              <div class="cut-weight tone-sky" style="color:${skyHex}">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
               <div class="cut-meta">${sched.countdownLabel}${cut.ready_date ? ` • ${cut.ready_date}` : ''}</div>
             </div>
           </div>
@@ -535,6 +538,7 @@ function renderCutsGrid() {
       const m = computeCutMetrics(cut, cut.logs);
       const ferment = state.activeTab === 'fermentation' ? computeFermentationInfo(cut) : null;
       const tone = getCutStageTone(cut, m, ferment);
+      const toneHex = TONE_HEX[tone] || TONE_HEX.amber;
       const completionPct = computeCompletionPct(cut, m, ferment);
 
       return `
@@ -546,7 +550,7 @@ function renderCutsGrid() {
           ${renderHangingStage(cut, completionPct, tone)}
           <div class="cut-card-info">
             <div class="cut-name">${cut.name}</div>
-            <div class="cut-weight tone-${tone}">[${w}g / ${cut.start_weight_g}g]</div>
+            <div class="cut-weight tone-${tone}" style="color:${toneHex}">[${w}g / ${cut.start_weight_g}g]</div>
             <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
           </div>
         </div>
@@ -989,19 +993,24 @@ function bindAddCutDismissGestures() {
   card.addEventListener('touchcancel', finishAddSwipe, { passive: true });
 }
 
-/* Horizontal Swipe on Chamber Area to Jump Between Chambers with Slide Animation */
+/* Live Finger-Pull Horizontal Drag Between Chambers */
 function bindChamberHorizontalSwipe() {
   const scrollArea = document.getElementById('chamber-scroll-area');
   if (!scrollArea) return;
+
+  const getCabinet = () => scrollArea.querySelector('.fridge-cabinet-shell');
 
   scrollArea.addEventListener(
     'touchstart',
     (e) => {
       if (state.drag?.active || e.touches.length !== 1) return;
       const t = e.touches[0];
+      const cab = getCabinet();
+      if (cab) cab.classList.remove('slide-from-left', 'slide-from-right');
       state.chamberSwipe = {
         startX: t.clientX,
         startY: t.clientY,
+        dx: 0,
         lockedHorizontal: false,
         triggered: false,
       };
@@ -1016,29 +1025,50 @@ function bindChamberHorizontalSwipe() {
       const t = e.touches[0];
       const dx = t.clientX - state.chamberSwipe.startX;
       const dy = t.clientY - state.chamberSwipe.startY;
+      state.chamberSwipe.dx = dx;
 
-      if (!state.chamberSwipe.lockedHorizontal && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.45) {
+      if (!state.chamberSwipe.lockedHorizontal && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.35) {
         state.chamberSwipe.lockedHorizontal = true;
         clearHoldTimer();
+        const cab = getCabinet();
+        if (cab) cab.classList.add('is-finger-pulling');
       }
 
-      if (state.chamberSwipe.lockedHorizontal && !state.chamberSwipe.triggered && Math.abs(dx) > 64) {
-        const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
-        const dir = dx < 0 ? 1 : -1;
-        const nextIdx = (curIdx + dir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
-        state.chamberSwipe.triggered = true;
-        state.suppressClickUntil = Date.now() + 450;
-        switchToTabWithDirection(CHAMBERS_ORDER[nextIdx], dir);
+      if (state.chamberSwipe.lockedHorizontal) {
+        const cab = getCabinet();
+        if (cab) {
+          const clampedPull = Math.max(-130, Math.min(130, dx * 0.58));
+          cab.style.transform = `translateX(${clampedPull}px)`;
+        }
       }
     },
     { passive: true }
   );
 
-  const resetSwipe = () => {
+  const finishChamberSwipe = () => {
+    if (!state.chamberSwipe) return;
+    const { dx, lockedHorizontal } = state.chamberSwipe;
     state.chamberSwipe = null;
+    const cab = getCabinet();
+    if (cab) cab.classList.remove('is-finger-pulling');
+
+    if (lockedHorizontal && Math.abs(dx) > 64) {
+      const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
+      const dir = dx < 0 ? 1 : -1;
+      const nextIdx = (curIdx + dir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
+      state.suppressClickUntil = Date.now() + 450;
+      if (cab) cab.style.transform = '';
+      switchToTabWithDirection(CHAMBERS_ORDER[nextIdx], dir);
+      return;
+    }
+
+    if (cab) {
+      cab.style.transform = '';
+    }
   };
-  scrollArea.addEventListener('touchend', resetSwipe, { passive: true });
-  scrollArea.addEventListener('touchcancel', resetSwipe, { passive: true });
+
+  scrollArea.addEventListener('touchend', finishChamberSwipe, { passive: true });
+  scrollArea.addEventListener('touchcancel', finishChamberSwipe, { passive: true });
 }
 
 /* Swipe Down on Logging Sheet to Close with Slide Animation */
