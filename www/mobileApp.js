@@ -21,6 +21,7 @@ import {
   formatOffsetIsoDate,
   formatCureMethodName,
   normalizeFridgeStatus,
+  normalizeCutSilhouette,
   getLatestCutWeight,
   computeCutMetrics,
   computeFridgeScheduleInfo,
@@ -42,6 +43,36 @@ const state = {
   edgeDir: 0,
   toastTimer: null,
 };
+
+function renderCutSilhouetteSvg(cut) {
+  const shape = normalizeCutSilhouette(cut?.cut_type, cut?.name);
+  if (shape === 'fish') {
+    return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M10 20c8-9 22-11 35-4l9-6-3 10 3 10-9-6c-13 7-27 5-35-4z" fill="currentColor" fill-opacity="0.16"/>
+      <circle cx="18" cy="18" r="1.6" fill="currentColor"/>
+    </svg>`;
+  }
+  if (shape === 'tenderloin') {
+    return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M7 22c6-7 16-9 27-7l23-3c2 2 2 6 0 8l-23 3c-11 2-21 1-27-4z" fill="currentColor" fill-opacity="0.16"/>
+    </svg>`;
+  }
+  if (shape === 'pork_leg') {
+    return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M18 10c11-2 22 3 25 12 2 6-1 12-8 14H22c-8 0-12-6-10-14 1-6 3-10 6-12z" fill="currentColor" fill-opacity="0.16"/>
+      <path d="M43 20h12a3 3 0 0 1 0 6H43"/>
+    </svg>`;
+  }
+  if (shape === 'salami') {
+    return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <path d="M14 13h36a5 5 0 0 1 0 14H14a5 5 0 0 1 0-14z" fill="currentColor" fill-opacity="0.16"/>
+      <path d="M10 20H5M54 20h5"/>
+    </svg>`;
+  }
+  return `<svg class="cut-silhouette" viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+    <path d="M12 16c6-7 22-8 36-3 5 2 7 7 5 12-2 5-8 8-16 8H22c-8 0-14-4-14-10 0-3 2-5 4-7z" fill="currentColor" fill-opacity="0.16"/>
+  </svg>`;
+}
 
 function showToast(msg) {
   const el = document.getElementById('toast');
@@ -102,18 +133,6 @@ function renderTopAndNav() {
   document.getElementById('active-chamber-title').textContent = meta.title;
   document.getElementById('active-chamber-env').textContent = meta.env;
 
-  const fridgeEl = document.getElementById('count-fridge');
-  const curingEl = document.getElementById('count-curing');
-  const fermEl = document.getElementById('count-fermentation');
-  const selEl = document.getElementById('count-selected');
-  if (fridgeEl) fridgeEl.textContent = String(activeCutsInZone('fridge').length);
-  if (curingEl) curingEl.textContent = String(activeCutsInZone('curing').length);
-  if (fermEl) fermEl.textContent = String(activeCutsInZone('fermentation').length);
-  if (selEl) {
-    const selected = ensureSelectedCut();
-    selEl.textContent = selected ? `${Math.round(getLatestCutWeight(selected, selected.logs))}g` : '—';
-  }
-
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
     const tab = btn.getAttribute('data-nav-tab');
     btn.classList.toggle('is-active', tab === state.activeTab);
@@ -125,7 +144,7 @@ function renderSummaryStrip() {
   const cuts = activeCutsInZone(state.activeTab);
 
   if (!cuts.length) {
-    strip.innerHTML = `<span class="mono" style="color:var(--muted)">No active cuts in ${getChamberMeta(state.activeTab).title}. Tap <strong>+ Add Cut</strong> to start one.</span>`;
+    strip.innerHTML = `<span class="mono" style="color:var(--muted)">No active cuts in ${getChamberMeta(state.activeTab).title}. Tap <strong>+</strong> below to start one.</span>`;
     return;
   }
 
@@ -191,6 +210,7 @@ function renderCutsGrid() {
     .map((cut) => {
       const isSelected = cut.id === state.selectedCutId;
       const w = getLatestCutWeight(cut, cut.logs);
+      const svg = renderCutSilhouetteSvg(cut);
 
       if (state.activeTab === 'fridge') {
         const sched = computeFridgeScheduleInfo(cut);
@@ -201,8 +221,13 @@ function renderCutsGrid() {
               <span>${cut.start_date || ''}</span>
               <span class="pill-badge">${statusLabel}</span>
             </div>
-            <div class="cut-name">${cut.name}</div>
-            <div class="cut-weight">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
+            <div class="cut-card-body">
+              ${svg}
+              <div class="cut-card-info">
+                <div class="cut-name">${cut.name}</div>
+                <div class="cut-weight">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
+              </div>
+            </div>
             <div class="cut-meta">${sched.countdownLabel}${cut.ready_date ? ` • ${cut.ready_date}` : ''}</div>
           </div>
         `;
@@ -216,8 +241,13 @@ function renderCutsGrid() {
             <span>${cut.start_date || ''}</span>
             <span class="pill-badge ${m.statusColor === 'emerald' ? 'emerald' : 'amber'}">${m.lossPct.toFixed(1)}%</span>
           </div>
-          <div class="cut-name">${cut.name}</div>
-          <div class="cut-weight">${w}g / ${cut.start_weight_g}g</div>
+          <div class="cut-card-body">
+            ${svg}
+            <div class="cut-card-info">
+              <div class="cut-name">${cut.name}</div>
+              <div class="cut-weight">${w}g / ${cut.start_weight_g}g</div>
+            </div>
+          </div>
           <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
         </div>
       `;
@@ -533,8 +563,15 @@ function bindGlobalDrag() {
 function toggleAddZoneFields() {
   const z = document.getElementById('new-cut-zone').value;
   const isFridge = z === 'fridge';
+  const isFerment = z === 'fermentation';
   document.getElementById('new-fridge-fields').classList.toggle('hidden', !isFridge);
   document.getElementById('new-chamber-fields').classList.toggle('hidden', isFridge);
+  document.getElementById('new-ferment-target-wrap').classList.toggle('hidden', !isFerment);
+}
+
+function togglePrepHangZoneFields() {
+  const z = document.getElementById('prep-hang-zone').value;
+  document.getElementById('prep-ferment-target-wrap').classList.toggle('hidden', z !== 'fermentation');
 }
 
 function openPrepHangModalForCut(cut, presetZone = 'curing') {
@@ -545,7 +582,9 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
   document.getElementById('prep-hang-date').value = todayIsoDate();
   document.getElementById('prep-hang-min').value = String(cut.target_min_pct || 30);
   document.getElementById('prep-hang-max').value = String(cut.target_max_pct || 35);
+  document.getElementById('prep-hang-hours').value = String(cut.fermentation_target_hours || 48);
   document.getElementById('prep-hang-notes').value = cut.notes || '';
+  togglePrepHangZoneFields();
   document.getElementById('prep-hang-modal').classList.remove('hidden');
 }
 
@@ -691,6 +730,7 @@ function bindUIEvents() {
   document.getElementById('btn-sheet-delete-cut').addEventListener('click', async () => {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (!cut) return;
+    if (!window.confirm(`Delete "${cut.name}"?`)) return;
     await deleteCut(cut.id);
     closeInspectorSheet();
     await refreshWorkspace();
@@ -711,6 +751,7 @@ function bindUIEvents() {
     document.getElementById('new-chamber-start').value = todayIsoDate();
     document.getElementById('new-target-min').value = '30';
     document.getElementById('new-target-max').value = '35';
+    document.getElementById('new-ferment-hours').value = '48';
     toggleAddZoneFields();
     document.getElementById('add-cut-modal').classList.remove('hidden');
   });
@@ -730,7 +771,6 @@ function bindUIEvents() {
           cutType: document.getElementById('new-cut-shape').value,
           cureMethod: document.getElementById('new-cure-method').value,
           greenWeightG: document.getElementById('new-green-weight').value,
-          brineWaterG: document.getElementById('new-brine-weight').value,
           startDate: zone === 'fridge'
             ? document.getElementById('new-fridge-start').value
             : document.getElementById('new-chamber-start').value,
@@ -738,6 +778,7 @@ function bindUIEvents() {
           startWeightG: document.getElementById('new-start-weight').value,
           targetMinPct: document.getElementById('new-target-min').value,
           targetMaxPct: document.getElementById('new-target-max').value,
+          fermentationTargetHours: document.getElementById('new-ferment-hours').value,
           notes: document.getElementById('new-cut-notes').value.trim(),
         },
         state.chambers
@@ -753,6 +794,7 @@ function bindUIEvents() {
   });
 
   /* Prep & Hang Modal */
+  document.getElementById('prep-hang-zone').addEventListener('change', togglePrepHangZoneFields);
   document.getElementById('btn-close-prep-hang').addEventListener('click', () => document.getElementById('prep-hang-modal').classList.add('hidden'));
   document.getElementById('btn-cancel-prep-hang').addEventListener('click', () => document.getElementById('prep-hang-modal').classList.add('hidden'));
 
@@ -761,23 +803,28 @@ function bindUIEvents() {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (!cut) return;
     const zone = document.getElementById('prep-hang-zone').value;
-    await hangFridgeCutInChamber(
-      cut,
-      {
-        zone,
-        hangWeightG: document.getElementById('prep-hang-weight').value,
-        hangDate: document.getElementById('prep-hang-date').value,
-        targetMinPct: document.getElementById('prep-hang-min').value,
-        targetMaxPct: document.getElementById('prep-hang-max').value,
-        notes: document.getElementById('prep-hang-notes').value.trim(),
-      },
-      state.chambers
-    );
-    document.getElementById('prep-hang-modal').classList.add('hidden');
-    closeInspectorSheet();
-    state.activeTab = zone;
-    await refreshWorkspace();
-    showToast(`Hung "${cut.name}".`);
+    try {
+      await hangFridgeCutInChamber(
+        cut,
+        {
+          zone,
+          hangWeightG: document.getElementById('prep-hang-weight').value,
+          hangDate: document.getElementById('prep-hang-date').value,
+          targetMinPct: document.getElementById('prep-hang-min').value,
+          targetMaxPct: document.getElementById('prep-hang-max').value,
+          fermentationTargetHours: document.getElementById('prep-hang-hours').value,
+          notes: document.getElementById('prep-hang-notes').value.trim(),
+        },
+        state.chambers
+      );
+      document.getElementById('prep-hang-modal').classList.add('hidden');
+      closeInspectorSheet();
+      state.activeTab = zone;
+      await refreshWorkspace();
+      showToast(`Hung "${cut.name}".`);
+    } catch (err) {
+      showToast(err.message);
+    }
   });
 
   /* Pull Modal */
@@ -828,21 +875,28 @@ function bindUIEvents() {
       notes: document.getElementById('edit-cut-notes').value.trim(),
     };
 
-    if (isFridge) {
-      const gw = parseFloat(document.getElementById('edit-cut-green-weight').value) || 0;
-      patch.green_weight_g = gw;
-      patch.current_weight_g = gw;
-      patch.ready_date = document.getElementById('edit-cut-ready-date').value || cut.ready_date;
-    } else {
-      patch.start_weight_g = parseFloat(document.getElementById('edit-cut-start-weight').value) || cut.start_weight_g;
-      patch.target_min_pct = parseFloat(document.getElementById('edit-cut-min').value) || 30;
-      patch.target_max_pct = parseFloat(document.getElementById('edit-cut-max').value) || 35;
-    }
+    try {
+      if (isFridge) {
+        const gw = parseFloat(document.getElementById('edit-cut-green-weight').value);
+        if (isNaN(gw) || gw <= 0) throw new Error('Weight must be greater than 0g.');
+        patch.green_weight_g = gw;
+        patch.current_weight_g = gw;
+        patch.ready_date = document.getElementById('edit-cut-ready-date').value || cut.ready_date;
+      } else {
+        const sw = parseFloat(document.getElementById('edit-cut-start-weight').value);
+        if (isNaN(sw) || sw <= 0) throw new Error('Starting weight must be greater than 0g.');
+        patch.start_weight_g = sw;
+        patch.target_min_pct = parseFloat(document.getElementById('edit-cut-min').value) || 30;
+        patch.target_max_pct = parseFloat(document.getElementById('edit-cut-max').value) || 35;
+      }
 
-    await updateCut(cut.id, patch);
-    document.getElementById('edit-cut-modal').classList.add('hidden');
-    await refreshWorkspace();
-    showToast(`Updated "${patch.name}".`);
+      await updateCut(cut.id, patch);
+      document.getElementById('edit-cut-modal').classList.add('hidden');
+      await refreshWorkspace();
+      showToast(`Updated "${patch.name}".`);
+    } catch (err) {
+      showToast(err.message);
+    }
   });
 
   bindGlobalDrag();
