@@ -1099,7 +1099,7 @@ function bindChamberHorizontalSwipe() {
   scrollArea.addEventListener(
     'touchstart',
     (e) => {
-      if (state.drag?.active || e.touches.length !== 1) return;
+      if (state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
       const t = e.touches[0];
       const cab = getCabinet();
       if (cab) cab.classList.remove('slide-from-left', 'slide-from-right');
@@ -1117,7 +1117,7 @@ function bindChamberHorizontalSwipe() {
   scrollArea.addEventListener(
     'touchmove',
     (e) => {
-      if (!state.chamberSwipe || state.drag?.active || e.touches.length !== 1) return;
+      if (!state.chamberSwipe || state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
       const t = e.touches[0];
       const dx = t.clientX - state.chamberSwipe.startX;
       const dy = t.clientY - state.chamberSwipe.startY;
@@ -1219,45 +1219,168 @@ function bindSheetSwipeToClose() {
   panel.addEventListener('touchcancel', finishSheetSwipe, { passive: true });
 }
 
-/* Left/Right Edge Drag to Switch Chamber Tabs */
+/* Left/Right Edge Drag to Switch Chamber Tabs, Reorder in Chamber, Scroll, and Trash Delete */
+const DRAG_CHAMBER_SEQUENCE = ['fridge', 'curing', 'fermentation', 'completed'];
+
+function chamberDisplayLabel(tabKey) {
+  if (tabKey === 'completed') return 'Completed';
+  const meta = getChamberMeta(tabKey);
+  return meta?.title || tabKey;
+}
+
+function clearDragAutoScroll() {
+  if (state.dragScrollTimer) {
+    clearInterval(state.dragScrollTimer);
+    state.dragScrollTimer = null;
+  }
+  state.dragScrollDir = 0;
+}
+
 function clearEdgeState() {
   state.edgeDir = 0;
-  clearTimeout(state.edgeTimer);
-  state.edgeTimer = null;
+  if (state.edgeTimer) {
+    clearInterval(state.edgeTimer);
+    state.edgeTimer = null;
+  }
+  clearDragAutoScroll();
   document.body.classList.remove('is-dragging-cut');
-  document.getElementById('edge-guide-left')?.classList.remove('is-hot');
-  document.getElementById('edge-guide-right')?.classList.remove('is-hot');
+  const leftEl = document.getElementById('edge-guide-left');
+  const rightEl = document.getElementById('edge-guide-right');
+  if (leftEl) {
+    leftEl.classList.remove('is-hot');
+    leftEl.textContent = '';
+  }
+  if (rightEl) {
+    rightEl.classList.remove('is-hot');
+    rightEl.textContent = '';
+  }
+  const trashEl = document.getElementById('drag-trash-zone');
+  if (trashEl) trashEl.classList.remove('is-hot');
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((b) => b.classList.remove('is-edge-target'));
+}
+
+function stepChamberFromEdge(dir) {
+  const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
+  const nextIdx = (curIdx + dir + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length;
+  const targetTab = DRAG_CHAMBER_SEQUENCE[nextIdx];
+  switchToTabWithDirection(targetTab, dir);
+  updateEdgeGuideLabels(dir);
+}
+
+function updateEdgeGuideLabels(activeDir = 0) {
+  const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
+  const prevTab = DRAG_CHAMBER_SEQUENCE[(curIdx - 1 + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length];
+  const nextTab = DRAG_CHAMBER_SEQUENCE[(curIdx + 1) % DRAG_CHAMBER_SEQUENCE.length];
+
+  const leftEl = document.getElementById('edge-guide-left');
+  const rightEl = document.getElementById('edge-guide-right');
+  if (leftEl) {
+    leftEl.textContent = `‹ ${chamberDisplayLabel(prevTab)}`;
+    leftEl.classList.toggle('is-hot', activeDir === -1);
+  }
+  if (rightEl) {
+    rightEl.textContent = `${chamberDisplayLabel(nextTab)} ›`;
+    rightEl.classList.toggle('is-hot', activeDir === 1);
+  }
+
+  const highlightedTab = activeDir === -1 ? prevTab : (activeDir === 1 ? nextTab : null);
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
+    const t = btn.getAttribute('data-nav-tab');
+    btn.classList.toggle('is-edge-target', Boolean(highlightedTab && t === highlightedTab));
+  });
 }
 
 function updateEdgeSwitch(clientX) {
   const vw = window.innerWidth || 390;
-  const edgePx = 40;
+  const edgePx = 42;
   let dir = 0;
   if (clientX <= edgePx) dir = -1;
   else if (clientX >= vw - edgePx) dir = 1;
 
-  document.getElementById('edge-guide-left')?.classList.toggle('is-hot', dir === -1);
-  document.getElementById('edge-guide-right')?.classList.toggle('is-hot', dir === 1);
-
-  const activeChambers = ['fridge', 'curing', 'fermentation'];
-  const curIdx = Math.max(0, activeChambers.indexOf(state.activeTab));
-  const nextIdx = (curIdx + dir + activeChambers.length) % activeChambers.length;
-  const targetTab = activeChambers[nextIdx];
-
-  document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
-    const t = btn.getAttribute('data-nav-tab');
-    btn.classList.toggle('is-edge-target', dir !== 0 && t === targetTab);
-  });
+  updateEdgeGuideLabels(dir);
 
   if (dir !== state.edgeDir) {
     state.edgeDir = dir;
-    clearTimeout(state.edgeTimer);
-    state.edgeTimer = null;
+    if (state.edgeTimer) {
+      clearInterval(state.edgeTimer);
+      state.edgeTimer = null;
+    }
     if (dir !== 0) {
-      state.edgeTimer = setTimeout(() => {
-        switchToTabWithDirection(targetTab, dir);
-      }, 400);
+      state.edgeTimer = setInterval(() => {
+        if (!state.drag || state.edgeDir !== dir) return;
+        stepChamberFromEdge(dir);
+      }, 850);
+    }
+  }
+}
+
+function isOverTrashZone(clientX, clientY) {
+  const trashEl = document.getElementById('drag-trash-zone');
+  if (!trashEl) return false;
+  const rect = trashEl.getBoundingClientRect();
+  if (!rect.width || !rect.height) return false;
+  const over = clientX >= rect.left - 12 && clientX <= rect.right + 12 && clientY >= rect.top - 12 && clientY <= rect.bottom + 12;
+  trashEl.classList.toggle('is-hot', over);
+  return over;
+}
+
+function updateDragAutoScroll(clientY) {
+  const grid = document.getElementById('cuts-grid');
+  const scrollArea = document.getElementById('chamber-scroll-area');
+  const scroller = (grid && grid.scrollHeight > grid.clientHeight + 4) ? grid : scrollArea;
+  if (!scroller) return;
+
+  const rect = scroller.getBoundingClientRect();
+  const trashEl = document.getElementById('drag-trash-zone');
+  const trashRect = trashEl ? trashEl.getBoundingClientRect() : null;
+  const bottomSafeEdge = trashRect && trashRect.top > 0 ? Math.min(rect.bottom, trashRect.top - 14) : rect.bottom;
+
+  let dir = 0;
+  if (clientY < rect.top + 56) dir = -1;
+  else if (clientY > bottomSafeEdge - 56 && clientY < bottomSafeEdge + 24) dir = 1;
+
+  if (dir !== state.dragScrollDir) {
+    state.dragScrollDir = dir;
+    if (state.dragScrollTimer) {
+      clearInterval(state.dragScrollTimer);
+      state.dragScrollTimer = null;
+    }
+    if (dir !== 0) {
+      state.dragScrollTimer = setInterval(() => {
+        scroller.scrollTop += dir * 14;
+      }, 24);
+    }
+  }
+}
+
+function reorderCutWithinCurrentTab(draggedCutId, targetCutId) {
+  if (!draggedCutId || !targetCutId || draggedCutId === targetCutId) return false;
+  const tabCuts = cutsForTab(state.activeTab);
+  const fromIdx = tabCuts.findIndex((c) => c.id === draggedCutId);
+  const toIdx = tabCuts.findIndex((c) => c.id === targetCutId);
+  if (fromIdx === -1 || toIdx === -1) return false;
+
+  const reordered = [...tabCuts];
+  const [moved] = reordered.splice(fromIdx, 1);
+  reordered.splice(toIdx, 0, moved);
+
+  const orderMap = new Map();
+  reordered.forEach((item, idx) => orderMap.set(item.id, idx + 1));
+
+  state.cuts = state.cuts.map((c) => (orderMap.has(c.id) ? { ...c, sort_order: orderMap.get(c.id) } : c));
+  if (state.drag) state.drag.reordered = true;
+  renderCutsGrid();
+  return true;
+}
+
+async function persistCurrentTabOrder() {
+  const tabCuts = cutsForTab(state.activeTab);
+  for (let i = 0; i < tabCuts.length; i += 1) {
+    const item = tabCuts[i];
+    const nextOrder = i + 1;
+    if (Number(item.sort_order) !== nextOrder) {
+      item.sort_order = nextOrder;
+      await updateCut(item.id, { sort_order: nextOrder });
     }
   }
 }
@@ -1277,48 +1400,88 @@ function bindGlobalDrag() {
           pointerId: e.pointerId,
           cutId: state.holdState.cutId,
           card: state.holdState.card,
+          reordered: false,
         };
         state.holdState.card.classList.add('is-dragging');
         document.body.classList.add('is-dragging-cut');
+        updateEdgeGuideLabels(0);
         state.suppressClickUntil = Date.now() + 500;
       }
     }
 
     if (state.drag && e.pointerId === state.drag.pointerId) {
       updateEdgeSwitch(e.clientX);
+      updateDragAutoScroll(e.clientY);
+      const overTrash = isOverTrashZone(e.clientX, e.clientY);
+      if (!overTrash && state.edgeDir === 0) {
+        const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+        const targetCard = hitEl ? hitEl.closest('#cuts-grid .cut-card[data-cut-id]') : null;
+        const targetCutId = targetCard?.getAttribute('data-cut-id');
+        if (targetCutId && targetCutId !== state.drag.cutId) {
+          reorderCutWithinCurrentTab(state.drag.cutId, targetCutId);
+        }
+      }
     }
   });
 
   const finishPressOrDrag = async (e, commit) => {
     if (state.drag && e.pointerId === state.drag.pointerId) {
       const d = state.drag;
+      const droppedOnTrash = commit && isOverTrashZone(e.clientX, e.clientY);
+      const landedTab = state.activeTab;
+      const wasReordered = Boolean(d.reordered);
       state.drag = null;
       state.holdState = null;
-      d.card.classList.remove('is-dragging');
-      const landedTab = state.activeTab;
+      if (d.card) d.card.classList.remove('is-dragging');
       clearEdgeState();
 
       if (!commit) return;
       const cut = state.cuts.find((c) => c.id === d.cutId);
       if (!cut) return;
 
-      if (cut.status === 'completed') {
-        if (landedTab !== 'completed') {
-          await restoreCutToActive(cut, state.chambers);
-          if (cut.zone !== landedTab && ['fridge', 'curing', 'fermentation'].includes(landedTab)) {
-            await moveCutBetweenChambers({ ...cut, status: 'active' }, landedTab, state.chambers);
-          }
-          state.selectedCutId = cut.id;
-          await refreshWorkspace();
-          showToast(`Restored "${cut.name}" to ${getChamberMeta(landedTab).title}.`);
+      if (droppedOnTrash) {
+        try {
+          await deleteCut(cut.id);
+          state.cuts = state.cuts.filter((c) => c.id !== cut.id);
+          if (state.selectedCutId === cut.id) state.selectedCutId = '';
+          ensureSelectedCut();
+          renderAll();
+          showToast(`Deleted "${cut.name}".`);
+        } catch (err) {
+          console.error('Failed to delete cut:', err);
+          alert(err.message || 'Failed to delete cut.');
         }
         return;
       }
 
-      if (cut.zone === landedTab || landedTab === 'completed') return;
+      if (landedTab === 'completed') {
+        if (cut.status !== 'completed') {
+          await completeCut(cut, cut.notes || '');
+          state.selectedCutId = cut.id;
+          await refreshWorkspace();
+          showToast(`Marked "${cut.name}" as completed.`);
+        } else if (wasReordered) {
+          await persistCurrentTabOrder();
+        }
+        return;
+      }
 
-      if (cut.zone === 'fridge' && (landedTab === 'curing' || landedTab === 'fermentation')) {
-        openPrepHangModalForCut(cut, landedTab);
+      if (cut.status === 'completed') {
+        await restoreCutToActive(cut, state.chambers);
+        if (cut.zone !== landedTab && ['fridge', 'curing', 'fermentation'].includes(landedTab)) {
+          await moveCutBetweenChambers({ ...cut, status: 'active' }, landedTab, state.chambers);
+        }
+        state.selectedCutId = cut.id;
+        await refreshWorkspace();
+        showToast(`Restored "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
+        return;
+      }
+
+      if (cut.zone === landedTab) {
+        if (wasReordered) {
+          await persistCurrentTabOrder();
+          renderAll();
+        }
         return;
       }
 
@@ -1326,32 +1489,23 @@ function bindGlobalDrag() {
         await moveCutBetweenChambers(cut, landedTab, state.chambers);
         state.selectedCutId = cut.id;
         await refreshWorkspace();
-        showToast(`Moved "${cut.name}" to ${getChamberMeta(landedTab).title}.`);
+        showToast(`Moved "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
         return;
       }
 
       if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
         openPullModalForCut(cut, 'eq_mid_cure');
+        return;
+      }
+
+      if (cut.zone === 'fridge' && (landedTab === 'curing' || landedTab === 'fermentation')) {
+        await moveCutBetweenChambers(cut, landedTab, state.chambers);
+        state.selectedCutId = cut.id;
+        await refreshWorkspace();
+        showToast(`Moved "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
       }
       return;
     }
-
-    if (state.holdState && e.pointerId === state.holdState.pointerId) {
-      const h = state.holdState;
-      clearHoldTimer();
-      state.holdState = null;
-
-      if (!commit || h.moved) return;
-
-      if (h.wiggled) {
-        state.selectedCutId = h.cutId;
-        state.suppressClickUntil = Date.now() + 300;
-        renderTopAndNav();
-        renderSummaryStrip();
-        gridHighlightSelected(h.cutId);
-      }
-    }
-  };
 
   document.addEventListener('pointerup', (e) => finishPressOrDrag(e, true));
   document.addEventListener('pointercancel', (e) => finishPressOrDrag(e, false));
