@@ -1,5 +1,9 @@
 {
   "appId": "com.oleg.curingchamber",
   "appName": "Curing Chamber",
-  "webDir": "www"
+  "webDir": "www",
+  "server": {
+    "url": "https://charcuterie-chamber-supabase.onrender.com",
+    "cleartext": false
+  }
 }

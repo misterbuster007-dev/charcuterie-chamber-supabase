@@ -154,7 +154,7 @@ export async function createCut(input, chambers = []) {
     target_min_pct: Number(input.targetMinPct) || 30,
     target_max_pct: Number(input.targetMaxPct) || 35,
     notes: String(input.notes || '').trim(),
-    sort_order: Number(input.sortOrder) || Date.now(),
+    sort_order: Number(input.sortOrder) || 0,
   };
 
   const { data: createdCut, error } = await supabase
