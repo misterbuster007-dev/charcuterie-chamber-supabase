@@ -730,19 +730,19 @@ const initialEndStr = parsedStartForEnd
   ? toLocalInputValue(new Date(parsedStartForEnd.getTime() + currentHours * 3600000))
   : '';
 
-fermentEditor.innerHTML = `
-  <label class="field-label">
-    <span>Total Fermentation Hours (from start)</span>
-    <div class="ferment-custom-row">
-      <input type="number" id="sheet-ferment-hours-input" class="input-field mono" min="1" max="1000" step="1" value="${currentHours}" />
-      <button type="button" class="btn-primary-sm" id="btn-save-ferment-hours">Update</button>
+  fermentEditor.innerHTML = `
+    <div class="two-col">
+      <label class="field-label">
+        <span>Total Hours (from start)</span>
+        <input type="number" id="sheet-ferment-hours-input" class="input-field mono" min="1" max="1000" step="1" value="${currentHours}" />
+      </label>
+      <label class="field-label">
+        <span>Target End Date &amp; Time</span>
+        <input type="datetime-local" id="sheet-ferment-end-input" class="input-field mono" value="${initialEndStr}" />
+      </label>
     </div>
-  </label>
-  <label class="field-label">
-    <span>Or Target End Date &amp; Time</span>
-    <input type="datetime-local" id="sheet-ferment-end-input" class="input-field mono" value="${initialEndStr}" />
-  </label>
-`;
+    <button type="button" class="btn-primary w-full" id="btn-save-ferment-hours">Update</button>
+  `;
 
 const hoursInputEl = document.getElementById('sheet-ferment-hours-input');
 const endInputEl = document.getElementById('sheet-ferment-end-input');
