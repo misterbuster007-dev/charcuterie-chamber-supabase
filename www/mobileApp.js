@@ -1347,6 +1347,14 @@ function setEdgeGuideTargetTheme(el, targetTab, isHot) {
   }
 }
 
+
+function getActiveEdgeTargetTab() {
+  if (!state.edgeDir) return null;
+  const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
+  const nextIdx = (curIdx + state.edgeDir + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length;
+  return DRAG_CHAMBER_SEQUENCE[nextIdx] || null;
+}
+
 function stepChamberFromEdge(dir) {
   const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
   const nextIdx = (curIdx + dir + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length;
@@ -1401,7 +1409,7 @@ function updateEdgeSwitch(clientX) {
       state.edgeTimer = setInterval(() => {
         if (!state.drag || state.edgeDir !== dir) return;
         stepChamberFromEdge(dir);
-      }, 420);
+      }, 620);
     }
   }
 }
@@ -1617,10 +1625,11 @@ function bindGlobalDrag() {
     if (state.drag && e.pointerId === state.drag.pointerId) {
       const d = state.drag;
       const droppedOnTrash = commit && isOverTrashZone(e.clientX, e.clientY);
-      const landedTab = state.activeTab;
+      const edgeTargetTab = commit ? getActiveEdgeTargetTab() : null;
+      const landedTab = edgeTargetTab || state.activeTab;
       const wasReordered = Boolean(d.reordered);
-      const savedHoverTargetId = d.hoverTargetId || null;
-      const savedHoverSide = d.hoverSide || null;
+      const savedHoverTargetId = edgeTargetTab ? null : (d.hoverTargetId || null);
+      const savedHoverSide = edgeTargetTab ? null : (d.hoverSide || null);
       const savedDraggedCutId = d.cutId;
       state.drag = null;
       state.holdState = null;
@@ -1694,6 +1703,9 @@ function bindGlobalDrag() {
         await moveCutBetweenChambers(cut, landedTab, state.chambers);
         cut.zone = landedTab;
         await placeCutAtTargetPosition(cut.id, landedTab, savedHoverTargetId, savedHoverSide);
+        if (edgeTargetTab && state.activeTab !== landedTab) {
+          switchToTabWithDirection(landedTab, state.edgeDir || 1);
+        }
         state.selectedCutId = cut.id;
         await refreshWorkspace();
         showToast(`Moved "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
@@ -1701,6 +1713,9 @@ function bindGlobalDrag() {
       }
 
       if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
+        if (edgeTargetTab && state.activeTab !== landedTab) {
+          switchToTabWithDirection(landedTab, -1);
+        }
         const draggedId = cut.id;
         state.selectedCutId = draggedId;
         const pm = document.getElementById('pull-modal');
@@ -1713,6 +1728,9 @@ function bindGlobalDrag() {
       }
 
       if (cut.zone === 'fridge' && (landedTab === 'curing' || landedTab === 'fermentation')) {
+        if (edgeTargetTab && state.activeTab !== landedTab) {
+          switchToTabWithDirection(landedTab, state.edgeDir || 1);
+        }
         state.selectedCutId = cut.id;
         gridHighlightSelected(cut.id);
         openPrepHangModalForCut(cut, landedTab);
