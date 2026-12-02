@@ -1431,3 +1431,7 @@ body.is-dragging-cut .drag-trash-zone {
 .cut-card.is-shoved-right {
   transform: translateX(8px) scale(0.98);
 }
+
+body.is-dragging-cut .cut-card {
+  touch-action: none;
+}

@@ -1099,7 +1099,7 @@ function bindChamberHorizontalSwipe() {
   scrollArea.addEventListener(
     'touchstart',
     (e) => {
-      if (state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
+      if (state.drag || state.holdState || e.touches.length !== 1) return;
       const t = e.touches[0];
       const cab = getCabinet();
       if (cab) cab.classList.remove('slide-from-left', 'slide-from-right');
@@ -1117,7 +1117,7 @@ function bindChamberHorizontalSwipe() {
   scrollArea.addEventListener(
     'touchmove',
     (e) => {
-      if (!state.chamberSwipe || state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
+      if (!state.chamberSwipe || state.drag || state.holdState || e.touches.length !== 1) return;
       const t = e.touches[0];
       const dx = t.clientX - state.chamberSwipe.startX;
       const dy = t.clientY - state.chamberSwipe.startY;
@@ -1357,24 +1357,41 @@ function clearCardHoverFeedback() {
   document.querySelectorAll('#cuts-grid .cut-card').forEach((el) => {
     el.classList.remove('is-drop-target', 'is-shoved-left', 'is-shoved-right');
   });
+  if (state.drag) {
+    state.drag.hoverTargetId = null;
+    state.drag.hoverSide = null;
+  }
 }
 
-function applyCardHoverFeedback(targetCard, clientX, clientY) {
-  clearCardHoverFeedback();
-  if (!targetCard) return 'after';
+function updateCardHoverOnly(targetCard, clientX, clientY) {
+  const targetCutId = targetCard?.getAttribute('data-cut-id') || null;
+  if (!targetCard || !targetCutId || !state.drag || targetCutId === state.drag.cutId) {
+    clearCardHoverFeedback();
+    return;
+  }
   const rect = targetCard.getBoundingClientRect();
   const midX = rect.left + rect.width / 2;
-  const placeBefore = Math.abs(clientX - midX) > 6
+  const placeBefore = Math.abs(clientX - midX) > 4
     ? clientX < midX
     : clientY < rect.top + rect.height / 2;
+  const side = placeBefore ? 'before' : 'after';
 
+  if (state.drag.hoverTargetId === targetCutId && state.drag.hoverSide === side) {
+    return;
+  }
+
+  clearCardHoverFeedback();
   targetCard.classList.add('is-drop-target');
   targetCard.classList.add(placeBefore ? 'is-shoved-right' : 'is-shoved-left');
-  return placeBefore ? 'before' : 'after';
+  state.drag.hoverTargetId = targetCutId;
+  state.drag.hoverSide = side;
 }
 
-function reorderCutWithinCurrentTab(draggedCutId, targetCutId, side = 'after') {
-  if (!draggedCutId || !targetCutId || draggedCutId === targetCutId) return false;
+function commitHoverReorderIfAny() {
+  if (!state.drag?.hoverTargetId) return false;
+  const draggedCutId = state.drag.cutId;
+  const targetCutId = state.drag.hoverTargetId;
+  const side = state.drag.hoverSide || 'after';
   const tabCuts = cutsForTab(state.activeTab);
   const fromIdx = tabCuts.findIndex((c) => c.id === draggedCutId);
   const targetIdx = tabCuts.findIndex((c) => c.id === targetCutId);
@@ -1388,18 +1405,9 @@ function reorderCutWithinCurrentTab(draggedCutId, targetCutId, side = 'after') {
   if (insertIdx === fromIdx) return false;
 
   reordered.splice(insertIdx, 0, moved);
-
   const orderMap = new Map();
   reordered.forEach((item, idx) => orderMap.set(item.id, idx + 1));
-
   state.cuts = state.cuts.map((c) => (orderMap.has(c.id) ? { ...c, sort_order: orderMap.get(c.id) } : c));
-  if (state.drag) state.drag.reordered = true;
-  renderCutsGrid();
-  const refreshedCard = document.querySelector(`#cuts-grid .cut-card[data-cut-id="${draggedCutId}"]`);
-  if (refreshedCard && state.drag) {
-    refreshedCard.classList.add('is-dragging');
-    state.drag.card = refreshedCard;
-  }
   return true;
 }
 
@@ -1419,7 +1427,7 @@ function bindGlobalDrag() {
   document.addEventListener('pointermove', (e) => {
     if (state.holdState && e.pointerId === state.holdState.pointerId && !state.drag) {
       const dist = Math.hypot(e.clientX - state.holdState.startX, e.clientY - state.holdState.startY);
-      if (dist > 14) {
+      if (dist > 8) {
         state.holdState.moved = true;
         if (!state.holdState.wiggled) {
           clearHoldTimer();
@@ -1446,10 +1454,8 @@ function bindGlobalDrag() {
       if (!overTrash && state.edgeDir === 0) {
         const hitEl = document.elementFromPoint(e.clientX, e.clientY);
         const targetCard = hitEl ? hitEl.closest('#cuts-grid .cut-card[data-cut-id]') : null;
-        const targetCutId = targetCard?.getAttribute('data-cut-id');
-        if (targetCutId && targetCutId !== state.drag.cutId) {
-          const side = applyCardHoverFeedback(targetCard, e.clientX, e.clientY);
-          reorderCutWithinCurrentTab(state.drag.cutId, targetCutId, side);
+        if (!overTrash && state.edgeDir === 0) {
+          updateCardHoverOnly(targetCard, e.clientX, e.clientY);
         } else {
           clearCardHoverFeedback();
         }
@@ -1512,7 +1518,8 @@ function bindGlobalDrag() {
       }
 
       if (cut.zone === landedTab) {
-        if (wasReordered) {
+        const didReorder = commitHoverReorderIfAny() || wasReordered;
+        if (didReorder) {
           await persistCurrentTabOrder();
           renderAll();
         }
@@ -1528,7 +1535,7 @@ function bindGlobalDrag() {
       }
 
       if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
-        openPullModalForCut(cut, 'eq_mid_cure');
+        openPullModalForCut(cut, 'eq_mid_cure', { equalizationOnly: true });
         return;
       }
 
@@ -1576,13 +1583,30 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
   document.getElementById('prep-hang-modal').classList.remove('hidden');
 }
 
-function openPullModalForCut(cut, defaultMode = 'finish_complete') {
+function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {}) {
+  const eqOnly = Boolean(options.equalizationOnly);
+  const titleEl = document.getElementById('pull-modal-title');
+  const modeSelect = document.getElementById('pull-mode');
+  const resolvedMode = eqOnly && defaultMode === 'finish_complete' ? 'eq_mid_cure' : defaultMode;
+
+  if (titleEl) {
+    titleEl.textContent = eqOnly ? 'Fridge Equalization' : 'Pull or Complete Cut';
+  }
+  if (modeSelect) {
+    Array.from(modeSelect.options).forEach((opt) => {
+      if (opt.value === 'finish_complete') {
+        opt.hidden = eqOnly;
+        opt.disabled = eqOnly;
+      }
+    });
+    modeSelect.value = resolvedMode;
+  }
+
   document.getElementById('pull-modal-subtitle').textContent = `${cut.name} • Current: ${getLatestCutWeight(cut, cut.logs)}g`;
-  document.getElementById('pull-mode').value = defaultMode;
   document.getElementById('pull-eq-days').value = '7';
   document.getElementById('pull-eq-ready-date').value = formatOffsetIsoDate(7);
   document.getElementById('pull-notes').value = cut.notes || '';
-  document.getElementById('pull-eq-options').classList.toggle('hidden', defaultMode === 'finish_complete');
+  document.getElementById('pull-eq-options').classList.toggle('hidden', resolvedMode === 'finish_complete');
   document.getElementById('pull-modal').classList.remove('hidden');
 }
 
