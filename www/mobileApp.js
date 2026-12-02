@@ -628,6 +628,9 @@ function renderInspectorSheet() {
   const delBtn = document.getElementById('btn-sheet-delete-cut');
 
 
+  const preFermentBox = document.getElementById('sheet-ferment-hours-box');
+  if (preFermentBox) preFermentBox.classList.add('hidden');
+
   const cut = candidates.find((c) => c.id === state.selectedCutId) || null;
   const isCompletedCut = cut?.status === 'completed';
   const hasAnyActionTarget = Boolean(cut);
@@ -700,39 +703,86 @@ function renderInspectorSheet() {
     pullBtn.textContent = 'Pull / Complete';
 
     let fermentEditor = document.getElementById('sheet-ferment-hours-box');
-    if (!fermentEditor) {
-      fermentEditor = document.createElement('div');
-      fermentEditor.id = 'sheet-ferment-hours-box';
-      fermentEditor.className = 'card-box stack-gap compact-gap';
-      document.getElementById('sheet-metrics-box').insertAdjacentElement('afterend', fermentEditor);
-    }
-    fermentEditor.classList.remove('hidden');
-    fermentEditor.innerHTML = `
-      <label class="field-label">
-        Fermentation Hours
-        <div class="ferment-custom-row">
-          <input type="number" id="sheet-ferment-hours-input" class="input-field" min="1" max="500" step="1" value="${currentHours}" />
-          <button type="button" class="btn-primary-sm" id="btn-save-ferment-hours">Update</button>
-        </div>
-      </label>
-    `;
+if (!fermentEditor) {
+  fermentEditor = document.createElement('div');
+  fermentEditor.id = 'sheet-ferment-hours-box';
+  fermentEditor.className = 'card-box stack-gap compact-gap';
+  document.getElementById('sheet-metrics-box').insertAdjacentElement('afterend', fermentEditor);
+}
+fermentEditor.classList.remove('hidden');
 
-    document.getElementById('btn-save-ferment-hours')?.addEventListener('click', async () => {
-      const nextHours = parseInt(document.getElementById('sheet-ferment-hours-input')?.value, 10);
-      if (isNaN(nextHours) || nextHours <= 0) {
-        alert('Enter a valid number of hours.');
-        return;
-      }
-      try {
-        const updated = await updateCut(cut.id, { fermentation_target_hours: nextHours });
-        state.cuts = state.cuts.map((item) => (item.id === cut.id ? { ...item, ...updated, fermentation_target_hours: nextHours } : item));
-        renderAll();
-        await refreshWorkspace();
-      } catch (err) {
-        console.error('Failed to update fermentation hours:', err);
-        alert(err.message || 'Failed to update fermentation hours.');
-      }
-    });
+const startRawForEnd =
+  cut.fermentation_started_at ||
+  cut.fermentationStartedAt ||
+  cut.last_fermentation_started_at ||
+  cut.lastFermentationStartedAt ||
+  cut.start_date ||
+  cut.startDate ||
+  '';
+const parsedStartForEnd = parseDateFlexible(startRawForEnd);
+const toLocalInputValue = (d) => {
+  if (!(d instanceof Date) || isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+};
+const initialEndStr = parsedStartForEnd
+  ? toLocalInputValue(new Date(parsedStartForEnd.getTime() + currentHours * 3600000))
+  : '';
+
+fermentEditor.innerHTML = `
+  <label class="field-label">
+    <span>Total Fermentation Hours (from start)</span>
+    <div class="ferment-custom-row">
+      <input type="number" id="sheet-ferment-hours-input" class="input-field mono" min="1" max="1000" step="1" value="${currentHours}" />
+      <button type="button" class="btn-primary-sm" id="btn-save-ferment-hours">Update</button>
+    </div>
+  </label>
+  <label class="field-label">
+    <span>Or Target End Date &amp; Time</span>
+    <input type="datetime-local" id="sheet-ferment-end-input" class="input-field mono" value="${initialEndStr}" />
+  </label>
+`;
+
+const hoursInputEl = document.getElementById('sheet-ferment-hours-input');
+const endInputEl = document.getElementById('sheet-ferment-end-input');
+
+hoursInputEl?.addEventListener('input', () => {
+  if (!parsedStartForEnd || !endInputEl) return;
+  const h = Number(hoursInputEl.value);
+  if (Number.isFinite(h) && h > 0) {
+    endInputEl.value = toLocalInputValue(new Date(parsedStartForEnd.getTime() + h * 3600000));
+  }
+});
+
+endInputEl?.addEventListener('change', () => {
+  if (!parsedStartForEnd || !hoursInputEl || !endInputEl.value) return;
+  const chosenEnd = parseDateFlexible(endInputEl.value);
+  if (!chosenEnd || isNaN(chosenEnd.getTime())) return;
+  const diffHours = Math.max(1, Math.round((chosenEnd.getTime() - parsedStartForEnd.getTime()) / 3600000));
+  hoursInputEl.value = String(diffHours);
+});
+
+document.getElementById('btn-save-ferment-hours')?.addEventListener('click', async () => {
+  let nextHours = parseInt(hoursInputEl?.value, 10);
+  if ((isNaN(nextHours) || nextHours <= 0) && parsedStartForEnd && endInputEl?.value) {
+    const chosenEnd = parseDateFlexible(endInputEl.value);
+    if (chosenEnd && !isNaN(chosenEnd.getTime())) {
+      nextHours = Math.max(1, Math.round((chosenEnd.getTime() - parsedStartForEnd.getTime()) / 3600000));
+    }
+  }
+  if (isNaN(nextHours) || nextHours <= 0) {
+    alert('Enter a valid number of hours or a target end date/time.');
+    return;
+  }
+  try {
+    const updated = await updateCut(cut.id, { fermentation_target_hours: nextHours });
+    state.cuts = state.cuts.map((item) => (item.id === cut.id ? { ...item, ...updated, fermentation_target_hours: nextHours } : item));
+    renderAll();
+    await refreshWorkspace();
+  } catch (err) {
+    console.error('Failed to update fermentation hours:', err);
+    alert(err.message || 'Failed to update fermentation hours.');
+  }
+});
   } else {
     const fermentEditor = document.getElementById('sheet-ferment-hours-box');
     if (fermentEditor) fermentEditor.classList.add('hidden');
