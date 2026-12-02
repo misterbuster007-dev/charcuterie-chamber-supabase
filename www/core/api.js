@@ -127,15 +127,16 @@ export async function createCut(input, chambers = []) {
   const isFerment = zone === 'fermentation';
   const fermIso = isFerment ? nowIsoTimestamp() : null;
 
-  const rawGreen = Number(input.greenWeightG);
+  const hasGreenInput = input.greenWeightG !== undefined && input.greenWeightG !== null && String(input.greenWeightG).trim() !== '';
+  const rawGreen = hasGreenInput ? Number(input.greenWeightG) : 0;
   const rawStart = Number(input.startWeightG);
-  if (isFridge && (isNaN(rawGreen) || rawGreen <= 0)) {
-    throw new Error('Starting weight must be greater than 0g.');
+  if (isFridge && hasGreenInput && (isNaN(rawGreen) || rawGreen < 0)) {
+    throw new Error('Weight must be 0g or greater.');
   }
   if (!isFridge && (isNaN(rawStart) || rawStart <= 0)) {
     throw new Error('Starting weight must be greater than 0g.');
   }
-  const greenWeightG = isFridge ? rawGreen : 0;
+  const greenWeightG = isFridge ? Math.max(0, rawGreen) : 0;
   const brineWaterG = isFridge ? Math.max(0, Number(input.brineWaterG) || 0) : 0;
   const startWeightG = isFridge ? 0 : rawStart;
   const currentWeightG = isFridge ? greenWeightG : startWeightG;
@@ -419,6 +420,7 @@ export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, rea
     stage: 'fridge',
     zone: 'fridge',
     status: 'active',
+    cure_method: 'eq_vacuum',
     sheet_status: normalizeFridgeStatus(mode === 'eq_post_cure' ? 'Post-Cure EQ' : 'Mid-Cure EQ'),
     start_date: startStr,
     ready_date: targetReady,

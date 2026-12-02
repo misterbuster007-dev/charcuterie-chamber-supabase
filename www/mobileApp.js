@@ -18,6 +18,8 @@ import {
 } from './core/api.js';
 import {
   pad2,
+  formatShortSlashedDate,
+  parseIsoDateOnly,
   parseDateFlexible,
   todayIsoDate,
   formatOffsetIsoDate,
@@ -531,18 +533,23 @@ function renderCutsGrid() {
         const sched = computeFridgeScheduleInfo(cut);
         const statusLabel = normalizeFridgeStatus(cut.sheet_status);
         const pillTone = fridgePillTone(cut);
+        const amberHex = TONE_HEX.amber;
         const skyHex = TONE_HEX.sky;
+        const formattedReady = cut.ready_date
+          ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date))
+          : '';
         return `
           <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
               <span>${formatShortDate(cut.start_date)}</span>
-              <span class="pill-badge ${pillTone}">${statusLabel}</span>
             </div>
             ${renderFridgeStage(cut)}
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
-              <div class="cut-weight tone-sky" style="color:${skyHex}">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
-              <div class="cut-meta">${sched.countdownLabel}${cut.ready_date ? ` • ${cut.ready_date}` : ''}</div>
+              <div class="fridge-status-row"><span class="pill-badge ${pillTone}">${statusLabel}</span></div>
+              ${w > 0 ? `<div class="cut-weight tone-amber" style="color:${amberHex}">${w}g</div>` : ''}
+              <div class="fridge-days-label" style="color:${skyHex}">${sched.countdownLabel}</div>
+              ${formattedReady ? `<div class="cut-meta">Target: ${formattedReady}</div>` : ''}
             </div>
           </div>
         `;
@@ -1312,7 +1319,7 @@ function syncEdgeGuidesToCabinet() {
     rightEl.style.bottom = 'auto';
   }
   if (trashEl) {
-    const inset = 10;
+    const inset = 0;
     const w = Math.max(160, Math.round(r.width - inset * 2));
     const bottomOffset = Math.max(96, Math.round(window.innerHeight - r.bottom + 10));
     trashEl.style.width = `${w}px`;
@@ -1394,7 +1401,7 @@ function updateEdgeSwitch(clientX) {
       state.edgeTimer = setInterval(() => {
         if (!state.drag || state.edgeDir !== dir) return;
         stepChamberFromEdge(dir);
-      }, 850);
+      }, 420);
     }
   }
 }
@@ -1513,6 +1520,30 @@ function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, dragged
   reordered.forEach((item, idx) => orderMap.set(item.id, idx + 1));
   state.cuts = state.cuts.map((c) => (orderMap.has(c.id) ? { ...c, sort_order: orderMap.get(c.id) } : c));
   return true;
+}
+
+
+async function placeCutAtTargetPosition(cutId, destTab, hoverTargetId = null, hoverSide = null) {
+  const destCuts = cutsForTab(destTab).filter((c) => c.id !== cutId);
+  const movedCut = state.cuts.find((c) => c.id === cutId);
+  if (!movedCut) return;
+
+  let insertIdx = destCuts.length;
+  if (hoverTargetId) {
+    const tIdx = destCuts.findIndex((c) => c.id === hoverTargetId);
+    if (tIdx !== -1) {
+      insertIdx = hoverSide === 'before' ? tIdx : tIdx + 1;
+    }
+  }
+  insertIdx = Math.max(0, Math.min(destCuts.length, insertIdx));
+  destCuts.splice(insertIdx, 0, movedCut);
+
+  for (let i = 0; i < destCuts.length; i += 1) {
+    const item = destCuts[i];
+    const nextOrder = i + 1;
+    item.sort_order = nextOrder;
+    await updateCut(item.id, { sort_order: nextOrder });
+  }
 }
 
 async function persistCurrentTabOrder() {
@@ -1661,6 +1692,8 @@ function bindGlobalDrag() {
 
       if ((cut.zone === 'curing' || cut.zone === 'fermentation') && (landedTab === 'curing' || landedTab === 'fermentation')) {
         await moveCutBetweenChambers(cut, landedTab, state.chambers);
+        cut.zone = landedTab;
+        await placeCutAtTargetPosition(cut.id, landedTab, savedHoverTargetId, savedHoverSide);
         state.selectedCutId = cut.id;
         await refreshWorkspace();
         showToast(`Moved "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
@@ -1670,6 +1703,11 @@ function bindGlobalDrag() {
       if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
         const draggedId = cut.id;
         state.selectedCutId = draggedId;
+        const pm = document.getElementById('pull-modal');
+        if (pm) {
+          pm.dataset.dropHoverTargetId = savedHoverTargetId || '';
+          pm.dataset.dropHoverSide = savedHoverSide || '';
+        }
         openPullModalForCut(cut, 'eq_mid_cure', { equalizationOnly: true });
         return;
       }
@@ -2014,7 +2052,19 @@ function bindUIEvents() {
       const days = parseInt(document.getElementById('pull-eq-days').value, 10) || 7;
       const readyDate = document.getElementById('pull-eq-ready-date').value || formatOffsetIsoDate(days);
       await pullCutToFridge(cut, { mode, days, readyDate, notes }, state.chambers);
+      const pmEl = document.getElementById('pull-modal');
+      const dropTargetId = pmEl?.dataset.dropHoverTargetId || null;
+      const dropSide = pmEl?.dataset.dropHoverSide || null;
+      if (pmEl) {
+        delete pmEl.dataset.dropHoverTargetId;
+        delete pmEl.dataset.dropHoverSide;
+      }
       state.activeTab = 'fridge';
+      await refreshWorkspace();
+      if (dropTargetId) {
+        await placeCutAtTargetPosition(cut.id, 'fridge', dropTargetId, dropSide);
+        await refreshWorkspace();
+      }
       showToast(`Moved "${cut.name}" to EQ Fridge.`);
     }
 
@@ -2041,8 +2091,9 @@ function bindUIEvents() {
 
     try {
       if (isFridge) {
-        const gw = parseFloat(document.getElementById('edit-cut-green-weight').value);
-        if (isNaN(gw) || gw <= 0) throw new Error('Weight must be greater than 0g.');
+        const rawGw = document.getElementById('edit-cut-green-weight').value;
+        const gw = rawGw === '' ? 0 : parseFloat(rawGw);
+        if (isNaN(gw) || gw < 0) throw new Error('Weight must be 0g or greater.');
         patch.green_weight_g = gw;
         patch.current_weight_g = gw;
         patch.ready_date = document.getElementById('edit-cut-ready-date').value || cut.ready_date;
