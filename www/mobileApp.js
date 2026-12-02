@@ -609,11 +609,6 @@ function bindUIEvents() {
     await signOut();
   });
 
-  document.getElementById('btn-refresh-data').addEventListener('click', async () => {
-    await refreshWorkspace();
-    showToast('Synced with Supabase.');
-  });
-
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
     btn.addEventListener('click', () => setActiveTab(btn.getAttribute('data-nav-tab')));
   });
