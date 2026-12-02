@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Curing Chamber</string>
+    <string name="title_activity_main">Curing Chamber</string>
+    <string name="package_name">com.oleg.curingchamber</string>
+    <string name="custom_url_scheme">com.oleg.curingchamber</string>
+</resources>

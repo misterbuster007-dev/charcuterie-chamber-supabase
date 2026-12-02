@@ -1,0 +1,321 @@
+// Shared charcuterie math, schedule helpers, and equilibrium cure calculator (metric: g, %, °C, % RH)
+
+export function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+export function formatOffsetIsoDate(offsetDays = 0, baseDate = new Date()) {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + Number(offsetDays || 0));
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+export function todayIsoDate() {
+  return formatOffsetIsoDate(0);
+}
+
+export function nowIsoTimestamp(offsetHours = 0) {
+  const now = new Date(Date.now() + Number(offsetHours || 0) * 3600000);
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}T${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+}
+
+export function parseDateFlexible(raw) {
+  if (!raw) return null;
+  const str = String(raw).trim();
+  const isoFull = str.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (isoFull) {
+    return new Date(
+      Number(isoFull[1]),
+      Number(isoFull[2]) - 1,
+      Number(isoFull[3]),
+      Number(isoFull[4]),
+      Number(isoFull[5]),
+      Number(isoFull[6] || 0)
+    );
+  }
+  const dateOnly = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]), 8, 0, 0);
+  }
+  const parsed = new Date(str);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function parseIsoDateOnly(dateStr) {
+  if (!dateStr) return null;
+  const m = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+export function formatShortSlashedDate(dateObj) {
+  if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '';
+  return `${pad2(dateObj.getDate())}/${pad2(dateObj.getMonth() + 1)}/${String(dateObj.getFullYear()).slice(-2)}`;
+}
+
+export function formatShortDateTime(dateObj) {
+  if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '—';
+  return dateObj.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+export function formatCureMethodName(method) {
+  const m = String(method || '').toLowerCase();
+  if (m === 'wet_brine') return 'Wet Brine';
+  if (m === 'dry_cure') return 'Dry Salt Cure';
+  return 'EQ Vacuum';
+}
+
+export function normalizeFridgeStatus(rawStatus) {
+  const s = String(rawStatus || '').trim().toLowerCase();
+  if (s.includes('post') || s === 'eq_post_cure') return 'Post-Cure EQ';
+  if (s.includes('mid') || s === 'eq_mid_cure') return 'Mid-Cure EQ';
+  return 'Fridge Curing';
+}
+
+export function normalizeCutSilhouette(rawType, name = '') {
+  const t = String(rawType || '').trim().toLowerCase();
+  if (t === 'fish' || t === 'salmon') return 'fish';
+  if (t === 'tenderloin') return 'tenderloin';
+  if (t === 'pork_leg' || t === 'pork-leg' || t === 'leg') return 'pork_leg';
+  if (t === 'salami') return 'salami';
+  if (t === 'coppa' || t === 'whole_muscle' || t === 'whole-muscle') return 'coppa';
+
+  const n = String(name || '').toLowerCase();
+  if (
+    n.includes('salmon') ||
+    n.includes('fish') ||
+    n.includes('trout') ||
+    n.includes('tuna') ||
+    n.includes('swordfish') ||
+    n.includes('mackerel') ||
+    n.includes('gravlax')
+  ) {
+    return 'fish';
+  }
+  if (n.includes('tenderloin') || n.includes('lonza') || n.includes('lamb loin') || n.includes('chicken roll')) {
+    return 'tenderloin';
+  }
+  if (n.includes('leg') || n.includes('ham') || n.includes('speck') || n.includes('bresaola')) {
+    return 'pork_leg';
+  }
+  if (
+    n.includes('salami') ||
+    n.includes('stick') ||
+    n.includes('soppressata') ||
+    n.includes('finocchiona') ||
+    n.includes('chorizo') ||
+    n.includes('saucisson') ||
+    n.includes('fuet') ||
+    n.includes('cacciatore') ||
+    n.includes('landjäger')
+  ) {
+    return 'salami';
+  }
+  return 'coppa';
+}
+
+export function getLatestCutWeight(cut, logs = []) {
+  if (Array.isArray(logs) && logs.length > 0) {
+    const sorted = [...logs].sort((a, b) => {
+      const da = String(a.logged_date || a.date || '').localeCompare(String(b.logged_date || b.date || ''));
+      if (da !== 0) return da;
+      return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+    });
+    const lastW = Number(sorted[sorted.length - 1].weight_g ?? sorted[sorted.length - 1].weightGrams);
+    if (!isNaN(lastW) && lastW > 0) return lastW;
+  }
+
+  if (Array.isArray(cut?.history) && cut.history.length > 0) {
+    const lastHistW = Number(cut.history[cut.history.length - 1].weightGrams ?? cut.history[cut.history.length - 1].weight_g);
+    if (!isNaN(lastHistW) && lastHistW > 0) return lastHistW;
+  }
+
+  const currW = Number(cut?.current_weight_g ?? cut?.currentWeight);
+  if (!isNaN(currW) && currW > 0) return currW;
+
+  const greenW = Number(cut?.green_weight_g ?? cut?.greenWeightGrams);
+  if (!isNaN(greenW) && greenW > 0) return greenW;
+
+  return Number(cut?.start_weight_g ?? cut?.startWeight) || 0;
+}
+
+export function computeCutMetrics(cut, logs = []) {
+  const start = Number(cut?.start_weight_g ?? cut?.startWeight) || 1;
+  const curr = getLatestCutWeight(cut, logs);
+  const lostGrams = +(start - curr).toFixed(1);
+  const lossPct = (lostGrams / start) * 100;
+  const clampedLoss = Math.max(0, lossPct);
+
+  const lossMin = Number(cut?.target_min_pct ?? cut?.targetLossMin ?? 30);
+  const lossMax = Number(cut?.target_max_pct ?? cut?.targetLossMax ?? 35);
+  const targetLossPct = +((lossMin + lossMax) / 2).toFixed(1);
+  const targetWeight = +(start * (1 - targetLossPct / 100)).toFixed(1);
+
+  const weightAtMaxLoss = +(start * (1 - Math.max(lossMin, lossMax) / 100)).toFixed(1);
+  const weightAtMinLoss = +(start * (1 - Math.min(lossMin, lossMax) / 100)).toFixed(1);
+
+  const remainingGrams = Math.max(0, +(curr - targetWeight).toFixed(1));
+  const progressPct = Math.min(100, Math.max(0, (clampedLoss / Math.max(0.1, targetLossPct)) * 100));
+
+  const sortedLogs = Array.isArray(logs)
+    ? [...logs].sort((a, b) => String(a.logged_date || '').localeCompare(String(b.logged_date || '')))
+    : [];
+  const lastLogDateStr = sortedLogs.length
+    ? sortedLogs[sortedLogs.length - 1].logged_date
+    : (cut?.start_date || cut?.startDate || '');
+
+  const sDate = parseIsoDateOnly(cut?.start_date || cut?.startDate);
+  const lDate = parseIsoDateOnly(lastLogDateStr || cut?.start_date || cut?.startDate);
+  const elapsedDays = sDate && lDate ? Math.max(0, Math.round((lDate - sDate) / 86400000)) : 0;
+  const ratePctPerDay = elapsedDays >= 1 && lossPct > 0 ? lossPct / elapsedDays : 0;
+  const remainingPct = Math.max(0, targetLossPct - lossPct);
+
+  let estFinishText = 'Pending';
+  let expectedFullDateText = 'Pending (>1d loss rate)';
+  let estDaysLeft = null;
+
+  if (remainingPct <= 0) {
+    estFinishText = 'Ready';
+    expectedFullDateText = lDate ? formatShortSlashedDate(lDate) : 'Target reached';
+    estDaysLeft = 0;
+  } else if (ratePctPerDay > 0 && lDate) {
+    estDaysLeft = Math.max(1, Math.round(remainingPct / ratePctPerDay));
+    const estDate = new Date(lDate.getFullYear(), lDate.getMonth(), lDate.getDate() + estDaysLeft);
+    const shortDate = formatShortSlashedDate(estDate);
+    expectedFullDateText = shortDate;
+    estFinishText = `${shortDate} (~${estDaysLeft}d)`;
+  }
+
+  const zone = cut?.zone || 'curing';
+  let statusColor = 'amber';
+  let statusText = zone === 'fermentation' ? 'Fermenting' : 'Curing';
+
+  if (clampedLoss >= Math.min(lossMin, lossMax) && clampedLoss <= Math.max(lossMin, lossMax) + 2) {
+    statusColor = 'emerald';
+    statusText = 'Target Window Ready';
+  } else if (clampedLoss > Math.max(lossMin, lossMax) + 2) {
+    statusColor = 'rose';
+    statusText = 'Over-Dried';
+  } else if (zone !== 'fermentation' && clampedLoss > 0) {
+    statusColor = 'sky';
+    statusText = 'Curing';
+  }
+
+  return {
+    lostGrams,
+    lossPct,
+    clampedLoss,
+    lossMin: Math.min(lossMin, lossMax),
+    lossMax: Math.max(lossMin, lossMax),
+    targetLossPct,
+    targetWeight,
+    weightAtMaxLoss,
+    weightAtMinLoss,
+    remainingGrams,
+    elapsedDays,
+    ratePctPerDay,
+    estDaysLeft,
+    expectedFullDateText,
+    estFinishText,
+    progressPct,
+    statusColor,
+    statusText,
+  };
+}
+
+export function computeFridgeScheduleInfo(cut, refIsoDate = todayIsoDate()) {
+  const readyObj = parseIsoDateOnly(cut?.ready_date ?? cut?.readyDate);
+  const todayObj = parseIsoDateOnly(refIsoDate);
+
+  if (!readyObj || !todayObj) {
+    return { daysRemaining: null, countdownLabel: 'EQ Active', tone: 'sky' };
+  }
+
+  const daysRemaining = Math.round((readyObj - todayObj) / 86400000);
+  if (daysRemaining > 0) {
+    return { daysRemaining, countdownLabel: `${daysRemaining}d left`, tone: 'sky' };
+  }
+  if (daysRemaining === 0) {
+    return { daysRemaining: 0, countdownLabel: 'Ready today', tone: 'emerald' };
+  }
+  return { daysRemaining, countdownLabel: `+${Math.abs(daysRemaining)}d past`, tone: 'amber' };
+}
+
+export function computeFermentationInfo(cut, nowMs = Date.now()) {
+  if ((cut?.zone || '') !== 'fermentation') return null;
+  const startRaw =
+    cut?.fermentation_started_at ??
+    cut?.fermentationStartedAt ??
+    cut?.last_fermentation_started_at ??
+    cut?.lastFermentationStartedAt ??
+    cut?.start_date ??
+    cut?.startDate;
+  const startObj = parseDateFlexible(startRaw);
+  if (!startObj) {
+    return {
+      elapsedHours: 0,
+      startedText: '—',
+      window48hText: '—',
+      window72hText: '—',
+      badgeText: '0.0h / 48–72h',
+      statusLabel: 'Awaiting start timestamp',
+      tone: 'amber',
+    };
+  }
+
+  const elapsedHours = Math.max(0, (nowMs - startObj.getTime()) / 3600000);
+  const date48 = new Date(startObj.getTime() + 48 * 3600000);
+  const date72 = new Date(startObj.getTime() + 72 * 3600000);
+
+  let statusLabel = `${Math.max(0, 48 - elapsedHours).toFixed(1)}h until 48h window`;
+  let tone = 'sky';
+
+  if (elapsedHours >= 48 && elapsedHours <= 72) {
+    statusLabel = `In 48–72h window (${(72 - elapsedHours).toFixed(1)}h left before 72h)`;
+    tone = 'emerald';
+  } else if (elapsedHours > 72) {
+    statusLabel = `Past 72h by ${(elapsedHours - 72).toFixed(1)}h — transfer to curing`;
+    tone = 'rose';
+  }
+
+  return {
+    elapsedHours,
+    startedText: formatShortDateTime(startObj),
+    window48hText: formatShortDateTime(date48),
+    window72hText: formatShortDateTime(date72),
+    badgeText: `${elapsedHours.toFixed(1)}h / 48–72h`,
+    statusLabel,
+    tone,
+  };
+}
+
+export function computeEquilibriumCureGrams({
+  meatGrams = 0,
+  waterGrams = 0,
+  saltPct = 2.5,
+  curePct = 0.25,
+  sugarPct = 0.5,
+}) {
+  const meatG = Math.max(0, Number(meatGrams) || 0);
+  const waterG = Math.max(0, Number(waterGrams) || 0);
+  const totalMassG = +(meatG + waterG).toFixed(1);
+  const saltG = +((totalMassG * (Number(saltPct) || 0)) / 100).toFixed(1);
+  const cureG = +((totalMassG * (Number(curePct) || 0)) / 100).toFixed(2);
+  const sugarG = +((totalMassG * (Number(sugarPct) || 0)) / 100).toFixed(1);
+  const totalMixG = +(saltG + cureG + sugarG).toFixed(2);
+
+  return {
+    meatG,
+    waterG,
+    totalMassG,
+    saltG,
+    cureG,
+    sugarG,
+    totalMixG,
+  };
+}

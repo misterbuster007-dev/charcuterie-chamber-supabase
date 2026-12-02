@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Charcuterie Chamber — Android</title>
+  <link rel="stylesheet" href="./mobile.css" />
+</head>
+<body class="bg-canvas text-ink antialiased">
+  <!-- Auth Screen (shown when signed out) -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="eyebrow">CHARCUTERIE TRACKER • ANDROID</div>
+      <h1 class="auth-title">Sign In to Your Chambers</h1>
+      <p class="auth-subtitle">Cloud database synced per user • Metric (g, %, °C, % RH)</p>
+
+      <form id="auth-form" class="stack-gap">
+        <label class="field-label">
+          <span>Email</span>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" class="input-field" />
+        </label>
+        <label class="field-label">
+          <span>Password</span>
+          <input id="auth-password" type="password" required autocomplete="current-password" minlength="6" placeholder="••••••••" class="input-field" />
+        </label>
+        <div id="auth-error" class="error-banner hidden"></div>
+        <div class="auth-actions">
+          <button id="btn-sign-in" type="submit" class="btn-primary">Sign In</button>
+          <button id="btn-sign-up" type="button" class="btn-secondary">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Android App Shell (shown when signed in) -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Top Compact Header -->
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <div id="active-chamber-title" class="chamber-heading">EQ Fridge</div>
+        <div id="active-chamber-env" class="chamber-sub">2–4°C • EQ / Brine</div>
+      </div>
+      <div class="top-bar-right">
+        <button id="btn-refresh-data" type="button" class="icon-btn" aria-label="Refresh">Sync</button>
+        <button id="btn-open-add-cut" type="button" class="btn-primary-sm">+ Add Cut</button>
+        <button id="btn-sign-out" type="button" class="icon-btn-muted" aria-label="Sign Out">Exit</button>
+      </div>
+    </header>
+
+    <!-- Trimmed Chamber Summary Strip -->
+    <section id="chamber-summary-strip" class="summary-strip" aria-label="Chamber Summary"></section>
+
+    <!-- Edge-Drag Tab Switch Guides -->
+    <div id="edge-guide-left" class="edge-guide edge-left" aria-hidden="true">‹ Prev</div>
+    <div id="edge-guide-right" class="edge-guide edge-right" aria-hidden="true">Next ›</div>
+
+    <!-- Bounded Vertical Scroll Cut Grid -->
+    <main id="chamber-scroll-area" class="chamber-scroll-area">
+      <div id="cuts-grid" class="cuts-grid"></div>
+    </main>
+
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="Chambers and Logger">
+      <button type="button" data-nav-tab="fridge" class="nav-tab is-active">
+        <span class="nav-label">EQ Fridge</span>
+        <span id="count-fridge" class="nav-count">0</span>
+      </button>
+      <button type="button" data-nav-tab="curing" class="nav-tab">
+        <span class="nav-label">Curing</span>
+        <span id="count-curing" class="nav-count">0</span>
+      </button>
+      <button type="button" data-nav-tab="fermentation" class="nav-tab">
+        <span class="nav-label">Ferment</span>
+        <span id="count-fermentation" class="nav-count">0</span>
+      </button>
+      <button type="button" data-nav-tab="inspector" class="nav-tab">
+        <span class="nav-label">Log / Cut</span>
+        <span id="count-selected" class="nav-count">•</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Bottom Sheet Drawer: Cut Inspector, Weight Logger & History -->
+  <div id="inspector-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-cut-name">
+    <div class="sheet-panel">
+      <div class="sheet-handle-row">
+        <div class="sheet-handle"></div>
+        <button id="btn-close-inspector-sheet" type="button" class="icon-btn-muted">Close</button>
+      </div>
+
+      <div class="sheet-header-block">
+        <div>
+          <div id="sheet-cut-badge" class="pill-badge">Active</div>
+          <h2 id="sheet-cut-name" class="sheet-title">Select a Cut</h2>
+          <p id="sheet-cut-meta" class="sheet-meta"></p>
+        </div>
+        <select id="sheet-cut-select" class="input-field select-compact" aria-label="Switch Active Cut"></select>
+      </div>
+
+      <div id="sheet-metrics-box" class="metrics-box"></div>
+
+      <!-- Chamber Weight Logger Form (for curing/fermentation cuts) -->
+      <form id="sheet-weight-form" class="card-box stack-gap">
+        <div class="section-kicker">Log Weight (g)</div>
+        <div class="two-col">
+          <label class="field-label">
+            <span>Weight (g)</span>
+            <input id="sheet-weight-input" type="number" step="0.1" min="0.1" class="input-field mono" placeholder="0.0" />
+          </label>
+          <label class="field-label">
+            <span>Date</span>
+            <input id="sheet-log-date" type="date" class="input-field mono" />
+          </label>
+        </div>
+        <label class="field-label">
+          <span>Note (optional)</span>
+          <input id="sheet-log-note" type="text" class="input-field" placeholder="e.g., Day 12 check, firm texture" />
+        </label>
+        <div class="preview-row">
+          <span>Loss from start:</span>
+          <strong id="sheet-loss-preview" class="mono text-amber">0.0g (0.0%)</strong>
+        </div>
+        <button type="submit" class="btn-primary w-full">Save Weight Log</button>
+      </form>
+
+      <!-- Action Buttons -->
+      <div class="action-grid">
+        <button id="btn-sheet-prep-hang" type="button" class="btn-sky hidden">Prep &amp; Hang</button>
+        <button id="btn-sheet-move-chamber" type="button" class="btn-secondary hidden">Move Chamber</button>
+        <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit Cut</button>
+        <button id="btn-sheet-pull-complete" type="button" class="btn-emerald">Pull / Complete</button>
+        <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete Cut</button>
+      </div>
+
+      <!-- Weight History List -->
+      <div class="card-box">
+        <div class="section-kicker">Weight History</div>
+        <div id="sheet-history-list" class="history-list"></div>
+      </div>
+
+      <!-- Pulled / Completed Cuts Accordion -->
+      <div class="card-box">
+        <button id="btn-toggle-completed" type="button" class="completed-toggle">
+          <span>Completed / Pulled</span>
+          <span id="completed-badge-count" class="pill-badge">0</span>
+        </button>
+        <div id="completed-cuts-list" class="history-list hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add New Cut -->
+  <div id="add-cut-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-cut-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="add-cut-title" class="modal-title">Add New Cut</h2>
+        <button id="btn-close-add-cut" type="button" class="icon-btn-muted">✕</button>
+      </div>
+
+      <form id="add-cut-form" class="stack-gap">
+        <label class="field-label">
+          <span>Cut / Batch Name</span>
+          <input id="new-cut-name" type="text" required class="input-field" placeholder="e.g., Pork Hind Leg A, Coppa" />
+        </label>
+
+        <div class="two-col">
+          <label class="field-label">
+            <span>Starting Chamber</span>
+            <select id="new-cut-zone" class="input-field">
+              <option value="fridge">EQ Fridge</option>
+              <option value="curing">Curing Chamber</option>
+              <option value="fermentation">Fermentation (48–72h)</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Shape</span>
+            <select id="new-cut-shape" class="input-field">
+              <option value="whole_muscle">Whole Muscle / Coppa</option>
+              <option value="tenderloin">Tenderloin / Lonza</option>
+              <option value="pork_leg">Pork Leg / Ham</option>
+              <option value="salami">Salami / Stick</option>
+              <option value="fish">Fish / Salmon</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- EQ Fridge Fields -->
+        <div id="new-fridge-fields" class="stack-gap">
+          <div class="two-col">
+            <label class="field-label">
+              <span>Method</span>
+              <select id="new-cure-method" class="input-field">
+                <option value="eq_vacuum">EQ Vacuum</option>
+                <option value="dry_cure">Dry Salt Cure</option>
+                <option value="wet_brine">Wet Brine</option>
+              </select>
+            </label>
+            <label class="field-label">
+              <span>Meat Weight (g)</span>
+              <input id="new-green-weight" type="number" step="0.1" min="0" class="input-field mono" placeholder="e.g., 1020" />
+            </label>
+          </div>
+          <div class="two-col">
+            <label class="field-label">
+              <span>Water / Brine (g)</span>
+              <input id="new-brine-weight" type="number" step="0.1" min="0" class="input-field mono" placeholder="0" />
+            </label>
+            <label class="field-label">
+              <span>Start Date</span>
+              <input id="new-fridge-start" type="date" class="input-field mono" />
+            </label>
+          </div>
+          <label class="field-label">
+            <span>Target Ready Date</span>
+            <input id="new-fridge-ready" type="date" class="input-field mono" />
+          </label>
+        </div>
+
+        <!-- Chamber Fields -->
+        <div id="new-chamber-fields" class="stack-gap hidden">
+          <div class="two-col">
+            <label class="field-label">
+              <span>Initial Hang Weight (g)</span>
+              <input id="new-start-weight" type="number" step="0.1" min="0.1" class="input-field mono" placeholder="e.g., 880" />
+            </label>
+            <label class="field-label">
+              <span>Start Date</span>
+              <input id="new-chamber-start" type="date" class="input-field mono" />
+            </label>
+          </div>
+          <div class="two-col">
+            <label class="field-label">
+              <span>Target Min Loss (%)</span>
+              <input id="new-target-min" type="number" step="0.5" min="1" max="80" value="30" class="input-field mono" />
+            </label>
+            <label class="field-label">
+              <span>Target Max Loss (%)</span>
+              <input id="new-target-max" type="number" step="0.5" min="1" max="80" value="35" class="input-field mono" />
+            </label>
+          </div>
+        </div>
+
+        <label class="field-label">
+          <span>Notes</span>
+          <input id="new-cut-notes" type="text" class="input-field" placeholder="Salt %, curing salt %, spices, casing..." />
+        </label>
+
+        <div class="modal-footer">
+          <button id="btn-cancel-add-cut" type="button" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Create Cut</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Prep & Hang (Fridge -> Curing or Fermentation) -->
+  <div id="prep-hang-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Prep &amp; Hang Cut</h2>
+        <button id="btn-close-prep-hang" type="button" class="icon-btn-muted">✕</button>
+      </div>
+      <p id="prep-hang-subtitle" class="sheet-meta"></p>
+      <form id="prep-hang-form" class="stack-gap">
+        <div class="two-col">
+          <label class="field-label">
+            <span>Destination</span>
+            <select id="prep-hang-zone" class="input-field">
+              <option value="curing">Curing Chamber</option>
+              <option value="fermentation">Fermentation (48–72h)</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Hang Weight (g)</span>
+            <input id="prep-hang-weight" type="number" step="0.1" min="0.1" required class="input-field mono" />
+          </label>
+        </div>
+        <div class="two-col">
+          <label class="field-label">
+            <span>Hang Date</span>
+            <input id="prep-hang-date" type="date" required class="input-field mono" />
+          </label>
+          <label class="field-label">
+            <span>Target Loss (% Min / Max)</span>
+            <div class="two-col compact-gap">
+              <input id="prep-hang-min" type="number" step="0.5" value="30" class="input-field mono" />
+              <input id="prep-hang-max" type="number" step="0.5" value="35" class="input-field mono" />
+            </div>
+          </label>
+        </div>
+        <label class="field-label">
+          <span>Notes</span>
+          <input id="prep-hang-notes" type="text" class="input-field" />
+        </label>
+        <div class="modal-footer">
+          <button id="btn-cancel-prep-hang" type="button" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Hang Cut</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Pull / Complete or Move to EQ Fridge -->
+  <div id="pull-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Pull or Complete Cut</h2>
+        <button id="btn-close-pull-modal" type="button" class="icon-btn-muted">✕</button>
+      </div>
+      <p id="pull-modal-subtitle" class="sheet-meta"></p>
+      <form id="pull-form" class="stack-gap">
+        <label class="field-label">
+          <span>Action</span>
+          <select id="pull-mode" class="input-field">
+            <option value="finish_complete">Mark Pulled / Completed</option>
+            <option value="eq_mid_cure">Move to EQ Fridge (Mid-Cure Equalization)</option>
+            <option value="eq_post_cure">Move to EQ Fridge (Post-Cure Rest)</option>
+          </select>
+        </label>
+        <div id="pull-eq-options" class="two-col hidden">
+          <label class="field-label">
+            <span>Days in Fridge</span>
+            <input id="pull-eq-days" type="number" min="1" max="120" value="7" class="input-field mono" />
+          </label>
+          <label class="field-label">
+            <span>Target Ready Date</span>
+            <input id="pull-eq-ready-date" type="date" class="input-field mono" />
+          </label>
+        </div>
+        <label class="field-label">
+          <span>Notes</span>
+          <input id="pull-notes" type="text" class="input-field" />
+        </label>
+        <div class="modal-footer">
+          <button id="btn-cancel-pull-modal" type="button" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-emerald">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Cut -->
+  <div id="edit-cut-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Edit Cut</h2>
+        <button id="btn-close-edit-cut" type="button" class="icon-btn-muted">✕</button>
+      </div>
+      <form id="edit-cut-form" class="stack-gap">
+        <label class="field-label">
+          <span>Name</span>
+          <input id="edit-cut-name" type="text" required class="input-field" />
+        </label>
+        <div class="two-col">
+          <label class="field-label">
+            <span>Shape</span>
+            <select id="edit-cut-shape" class="input-field">
+              <option value="whole_muscle">Whole Muscle / Coppa</option>
+              <option value="tenderloin">Tenderloin / Lonza</option>
+              <option value="pork_leg">Pork Leg / Ham</option>
+              <option value="salami">Salami / Stick</option>
+              <option value="fish">Fish / Salmon</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Start Date</span>
+            <input id="edit-cut-start-date" type="date" class="input-field mono" />
+          </label>
+        </div>
+        <div id="edit-chamber-fields" class="two-col">
+          <label class="field-label">
+            <span>Start Weight (g)</span>
+            <input id="edit-cut-start-weight" type="number" step="0.1" min="0.1" class="input-field mono" />
+          </label>
+          <label class="field-label">
+            <span>Target Loss (% Min / Max)</span>
+            <div class="two-col compact-gap">
+              <input id="edit-cut-min" type="number" step="0.5" class="input-field mono" />
+              <input id="edit-cut-max" type="number" step="0.5" class="input-field mono" />
+            </div>
+          </label>
+        </div>
+        <div id="edit-fridge-fields" class="two-col hidden">
+          <label class="field-label">
+            <span>Meat Weight (g)</span>
+            <input id="edit-cut-green-weight" type="number" step="0.1" min="0" class="input-field mono" />
+          </label>
+          <label class="field-label">
+            <span>Target Ready Date</span>
+            <input id="edit-cut-ready-date" type="date" class="input-field mono" />
+          </label>
+        </div>
+        <label class="field-label">
+          <span>Notes</span>
+          <input id="edit-cut-notes" type="text" class="input-field" />
+        </label>
+        <div class="modal-footer">
+          <button id="btn-cancel-edit-cut" type="button" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status">
+    <span id="toast-text"></span>
+  </div>
+
+  <script type="module" src="./mobileApp.js"></script>
+</body>
+</html>

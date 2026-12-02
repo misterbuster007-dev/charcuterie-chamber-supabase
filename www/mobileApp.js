@@ -1,0 +1,873 @@
+import {
+  getSession,
+  onAuthStateChange,
+  signInWithEmail,
+  signUpWithEmail,
+  signOut,
+  fetchWorkspaceData,
+  createCut,
+  updateCut,
+  deleteCut,
+  addWeightLog,
+  deleteWeightLog,
+  hangFridgeCutInChamber,
+  moveCutBetweenChambers,
+  pullCutToFridge,
+  completeCut,
+  restoreCutToActive,
+} from './core/api.js';
+import {
+  todayIsoDate,
+  formatOffsetIsoDate,
+  formatCureMethodName,
+  normalizeFridgeStatus,
+  getLatestCutWeight,
+  computeCutMetrics,
+  computeFridgeScheduleInfo,
+  computeFermentationInfo,
+} from './core/curingMath.js';
+
+const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation'];
+
+const state = {
+  session: null,
+  chambers: [],
+  cuts: [],
+  activeTab: 'fridge',
+  selectedCutId: '',
+  completedOpen: false,
+  drag: null,
+  suppressClickUntil: 0,
+  edgeTimer: null,
+  edgeDir: 0,
+  toastTimer: null,
+};
+
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  const txt = document.getElementById('toast-text');
+  if (!el || !txt) return;
+  txt.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+function setAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.classList.add('hidden');
+  } else {
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+}
+
+function getChamberMeta(zone) {
+  const found = state.chambers.find((c) => c.zone_key === zone);
+  if (found) {
+    return {
+      title: found.name,
+      env: `${found.temp_range || ''} • ${found.humidity_range || ''}`.replace(/^ • | • $/g, ''),
+    };
+  }
+  if (zone === 'curing') return { title: 'Curing Chamber', env: '10–15°C • 70–80% RH' };
+  if (zone === 'fermentation') return { title: 'Fermentation Chamber', env: '20–24°C • 85–90% RH' };
+  return { title: 'EQ Fridge', env: '2–4°C • EQ / Brine' };
+}
+
+function activeCutsInZone(zone) {
+  return state.cuts.filter((c) => c.status === 'active' && c.zone === zone);
+}
+
+function ensureSelectedCut() {
+  const active = state.cuts.filter((c) => c.status === 'active');
+  if (!active.length) {
+    state.selectedCutId = '';
+    return null;
+  }
+  let found = active.find((c) => c.id === state.selectedCutId);
+  if (!found) {
+    const inTab = activeCutsInZone(state.activeTab);
+    found = inTab[0] || active[0];
+    state.selectedCutId = found.id;
+  }
+  return found;
+}
+
+function renderTopAndNav() {
+  const meta = getChamberMeta(state.activeTab);
+  document.getElementById('active-chamber-title').textContent = meta.title;
+  document.getElementById('active-chamber-env').textContent = meta.env;
+
+  document.getElementById('count-fridge').textContent = String(activeCutsInZone('fridge').length);
+  document.getElementById('count-curing').textContent = String(activeCutsInZone('curing').length);
+  document.getElementById('count-fermentation').textContent = String(activeCutsInZone('fermentation').length);
+
+  const selected = ensureSelectedCut();
+  document.getElementById('count-selected').textContent = selected ? `${Math.round(getLatestCutWeight(selected, selected.logs))}g` : '—';
+
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
+    const tab = btn.getAttribute('data-nav-tab');
+    btn.classList.toggle('is-active', tab === state.activeTab);
+  });
+}
+
+function renderSummaryStrip() {
+  const strip = document.getElementById('chamber-summary-strip');
+  const cuts = activeCutsInZone(state.activeTab);
+
+  if (!cuts.length) {
+    strip.innerHTML = `<span class="mono" style="color:var(--muted)">No active cuts in ${getChamberMeta(state.activeTab).title}. Tap <strong>+ Add Cut</strong> to start one.</span>`;
+    return;
+  }
+
+  if (state.activeTab === 'fridge') {
+    strip.innerHTML = cuts
+      .slice(0, 3)
+      .map((c) => {
+        const sched = computeFridgeScheduleInfo(c);
+        const w = getLatestCutWeight(c, c.logs);
+        return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g • ` : ''}${sched.countdownLabel}</span></div>`;
+      })
+      .join('');
+    return;
+  }
+
+  if (state.activeTab === 'fermentation') {
+    strip.innerHTML = cuts
+      .slice(0, 3)
+      .map((c) => {
+        const f = computeFermentationInfo(c);
+        return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${f ? f.badgeText : '48–72h'}</span></div>`;
+      })
+      .join('');
+    return;
+  }
+
+  let initTotal = 0;
+  let currTotal = 0;
+  let expTotal = 0;
+  cuts.forEach((c) => {
+    const m = computeCutMetrics(c, c.logs);
+    initTotal += Number(c.start_weight_g) || 0;
+    currTotal += getLatestCutWeight(c, c.logs);
+    expTotal += Number(m.targetWeight) || 0;
+  });
+
+  strip.innerHTML = `
+    <div class="summary-totals">
+      <span>Init: <strong>${initTotal.toFixed(0)}g</strong></span>
+      <span>Curr: <strong style="color:var(--amber)">${currTotal.toFixed(0)}g</strong></span>
+      <span>Target: <strong style="color:var(--emerald)">${expTotal.toFixed(0)}g</strong></span>
+    </div>
+    ${cuts
+      .slice(0, 2)
+      .map((c) => {
+        const m = computeCutMetrics(c, c.logs);
+        return `<div class="summary-row"><span>${c.name}</span><span class="mono">${m.lossPct.toFixed(1)}% • ${m.estFinishText}</span></div>`;
+      })
+      .join('')}
+  `;
+}
+
+function renderCutsGrid() {
+  const grid = document.getElementById('cuts-grid');
+  const cuts = activeCutsInZone(state.activeTab);
+
+  if (!cuts.length) {
+    grid.innerHTML = `<div class="empty-state">Nothing in ${getChamberMeta(state.activeTab).title} right now.</div>`;
+    return;
+  }
+
+  grid.innerHTML = cuts
+    .map((cut) => {
+      const isSelected = cut.id === state.selectedCutId;
+      const w = getLatestCutWeight(cut, cut.logs);
+
+      if (state.activeTab === 'fridge') {
+        const sched = computeFridgeScheduleInfo(cut);
+        const statusLabel = normalizeFridgeStatus(cut.sheet_status);
+        return `
+          <div class="cut-card ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
+            <div class="cut-card-top">
+              <span>${cut.start_date || ''}</span>
+              <span class="pill-badge">${statusLabel}</span>
+            </div>
+            <div class="cut-name">${cut.name}</div>
+            <div class="cut-weight">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
+            <div class="cut-meta">${sched.countdownLabel}${cut.ready_date ? ` • ${cut.ready_date}` : ''}</div>
+          </div>
+        `;
+      }
+
+      const m = computeCutMetrics(cut, cut.logs);
+      const ferment = state.activeTab === 'fermentation' ? computeFermentationInfo(cut) : null;
+      return `
+        <div class="cut-card ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
+          <div class="cut-card-top">
+            <span>${cut.start_date || ''}</span>
+            <span class="pill-badge ${m.statusColor === 'emerald' ? 'emerald' : 'amber'}">${m.lossPct.toFixed(1)}%</span>
+          </div>
+          <div class="cut-name">${cut.name}</div>
+          <div class="cut-weight">${w}g / ${cut.start_weight_g}g</div>
+          <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
+        </div>
+      `;
+    })
+    .join('');
+
+  grid.querySelectorAll('.cut-card').forEach((card) => {
+    const cutId = card.getAttribute('data-cut-id');
+    card.addEventListener('click', () => {
+      if (Date.now() < state.suppressClickUntil) return;
+      state.selectedCutId = cutId;
+      renderAll();
+      openInspectorSheet();
+    });
+    bindCardTouchDrag(card, cutId);
+  });
+}
+
+function renderInspectorSheet() {
+  const active = state.cuts.filter((c) => c.status === 'active');
+  const select = document.getElementById('sheet-cut-select');
+  const weightForm = document.getElementById('sheet-weight-form');
+  const prepBtn = document.getElementById('btn-sheet-prep-hang');
+  const moveBtn = document.getElementById('btn-sheet-move-chamber');
+  const pullBtn = document.getElementById('btn-sheet-pull-complete');
+  const editBtn = document.getElementById('btn-sheet-edit-cut');
+  const delBtn = document.getElementById('btn-sheet-delete-cut');
+
+  select.innerHTML = active.length
+    ? active.map((c) => `<option value="${c.id}" ${c.id === state.selectedCutId ? 'selected' : ''}>${c.name}</option>`).join('')
+    : `<option value="">No active cuts</option>`;
+
+  const cut = active.find((c) => c.id === state.selectedCutId) || null;
+  const hasAnyActionTarget = Boolean(cut);
+  pullBtn.disabled = !hasAnyActionTarget;
+  editBtn.disabled = !hasAnyActionTarget;
+  delBtn.disabled = !hasAnyActionTarget;
+
+  if (!cut) {
+    document.getElementById('sheet-cut-name').textContent = 'No Active Cut';
+    document.getElementById('sheet-cut-meta').textContent = 'Add a cut to get started';
+    document.getElementById('sheet-metrics-box').innerHTML = '';
+    weightForm.classList.add('hidden');
+    prepBtn.classList.add('hidden');
+    moveBtn.classList.add('hidden');
+    document.getElementById('sheet-history-list').innerHTML = '';
+    renderCompletedSection();
+    return;
+  }
+
+  const isFridge = cut.zone === 'fridge';
+  const latestW = getLatestCutWeight(cut, cut.logs);
+  document.getElementById('sheet-cut-name').textContent = cut.name;
+  document.getElementById('sheet-cut-badge').textContent = isFridge ? normalizeFridgeStatus(cut.sheet_status) : cut.zone.toUpperCase();
+
+  if (isFridge) {
+    const sched = computeFridgeScheduleInfo(cut);
+    document.getElementById('sheet-cut-meta').textContent = `${formatCureMethodName(cut.cure_method)} • ${sched.countdownLabel}`;
+    document.getElementById('sheet-metrics-box').innerHTML = `
+      <div class="summary-row"><span>Weight</span><strong class="mono">${latestW > 0 ? `${latestW}g` : '—'}</strong></div>
+      <div class="summary-row"><span>Start / Target</span><span class="mono">${cut.start_date || '—'} → ${cut.ready_date || '—'}</span></div>
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+    `;
+    weightForm.classList.add('hidden');
+    prepBtn.classList.remove('hidden');
+    moveBtn.classList.add('hidden');
+  } else {
+    const m = computeCutMetrics(cut, cut.logs);
+    const ferment = cut.zone === 'fermentation' ? computeFermentationInfo(cut) : null;
+    document.getElementById('sheet-cut-meta').textContent = `[${latestW}g / ${cut.start_weight_g}g] • ${m.lossPct.toFixed(1)}% loss`;
+    document.getElementById('sheet-metrics-box').innerHTML = `
+      <div class="summary-row"><span>Target (${m.targetLossPct}%)</span><strong class="mono">${m.targetWeight}g (rem ${m.remainingGrams}g)</strong></div>
+      <div class="summary-row"><span>Est. Finish</span><span class="mono">${m.estFinishText}</span></div>
+      ${ferment ? `<div class="summary-row"><span>Fermentation</span><span class="mono">${ferment.statusLabel}</span></div>` : ''}
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+    `;
+    weightForm.classList.remove('hidden');
+    prepBtn.classList.add('hidden');
+    moveBtn.classList.remove('hidden');
+    moveBtn.textContent = cut.zone === 'fermentation' ? 'Move to Curing' : 'Move to Ferment';
+
+    const weightInput = document.getElementById('sheet-weight-input');
+    if (document.activeElement !== weightInput) {
+      weightInput.value = latestW > 0 ? String(latestW) : '';
+    }
+    document.getElementById('sheet-log-date').value = todayIsoDate();
+    updateLossPreview(cut);
+  }
+
+  const logs = Array.isArray(cut.logs) ? [...cut.logs].reverse() : [];
+  const histEl = document.getElementById('sheet-history-list');
+  histEl.innerHTML = logs.length
+    ? logs
+        .map(
+          (l) => `
+          <div class="history-row">
+            <span>${l.logged_date || ''} • <strong>${l.weight_g}g</strong></span>
+            <button type="button" class="mini-btn" data-del-log-id="${l.id}" data-cut-id="${cut.id}">Del</button>
+          </div>`
+        )
+        .join('')
+    : `<div class="cut-meta">No weight logs yet.</div>`;
+
+  histEl.querySelectorAll('[data-del-log-id]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const logId = btn.getAttribute('data-del-log-id');
+      const targetCutId = btn.getAttribute('data-cut-id');
+      await deleteWeightLog(logId, targetCutId);
+      await refreshWorkspace();
+      showToast('Deleted weight log.');
+    });
+  });
+
+  renderCompletedSection();
+}
+
+function renderCompletedSection() {
+  const completed = state.cuts.filter((c) => c.status === 'completed');
+  document.getElementById('completed-badge-count').textContent = String(completed.length);
+  const list = document.getElementById('completed-cuts-list');
+  list.classList.toggle('hidden', !state.completedOpen);
+
+  if (!completed.length) {
+    list.innerHTML = `<div class="cut-meta">No completed cuts yet.</div>`;
+    return;
+  }
+
+  list.innerHTML = completed
+    .map((c) => {
+      const w = getLatestCutWeight(c, c.logs);
+      return `
+        <div class="history-row">
+          <span><strong>${c.name}</strong> (${w > 0 ? `${w}g` : 'Done'})</span>
+          <button type="button" class="mini-btn" data-restore-id="${c.id}">Restore</button>
+        </div>`;
+    })
+    .join('');
+
+  list.querySelectorAll('[data-restore-id]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const target = state.cuts.find((c) => c.id === btn.getAttribute('data-restore-id'));
+      if (!target) return;
+      await restoreCutToActive(target, state.chambers);
+      state.selectedCutId = target.id;
+      await refreshWorkspace();
+      showToast(`Restored "${target.name}".`);
+    });
+  });
+}
+
+function updateLossPreview(cut) {
+  const el = document.getElementById('sheet-loss-preview');
+  const val = parseFloat(document.getElementById('sheet-weight-input')?.value);
+  const start = Number(cut?.start_weight_g) || 0;
+  if (!el || start <= 0 || isNaN(val) || val <= 0) {
+    if (el) el.textContent = '0.0g (0.0%)';
+    return;
+  }
+  const lost = +(start - val).toFixed(1);
+  const pct = +((lost / start) * 100).toFixed(1);
+  el.textContent = `${lost.toFixed(1)}g (${pct.toFixed(1)}%)`;
+}
+
+function renderAll() {
+  renderTopAndNav();
+  renderSummaryStrip();
+  renderCutsGrid();
+  if (!document.getElementById('inspector-sheet').classList.contains('hidden')) {
+    renderInspectorSheet();
+  }
+}
+
+async function refreshWorkspace() {
+  const data = await fetchWorkspaceData();
+  state.chambers = data.chambers;
+  state.cuts = data.cuts;
+  ensureSelectedCut();
+  renderAll();
+}
+
+function setActiveTab(tab) {
+  if (tab === 'inspector') {
+    openInspectorSheet();
+    return;
+  }
+  if (CHAMBERS_ORDER.includes(tab)) {
+    state.activeTab = tab;
+    renderAll();
+  }
+}
+
+function openInspectorSheet() {
+  renderInspectorSheet();
+  document.getElementById('inspector-sheet').classList.remove('hidden');
+}
+
+function closeInspectorSheet() {
+  document.getElementById('inspector-sheet').classList.add('hidden');
+}
+
+/* Left/Right Edge Drag to Switch Chamber Tabs */
+function clearEdgeState() {
+  state.edgeDir = 0;
+  clearTimeout(state.edgeTimer);
+  state.edgeTimer = null;
+  document.body.classList.remove('is-dragging-cut');
+  document.getElementById('edge-guide-left')?.classList.remove('is-hot');
+  document.getElementById('edge-guide-right')?.classList.remove('is-hot');
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach((b) => b.classList.remove('is-edge-target'));
+}
+
+function updateEdgeSwitch(clientX) {
+  const vw = window.innerWidth || 390;
+  const edgePx = 40;
+  let dir = 0;
+  if (clientX <= edgePx) dir = -1;
+  else if (clientX >= vw - edgePx) dir = 1;
+
+  document.getElementById('edge-guide-left')?.classList.toggle('is-hot', dir === -1);
+  document.getElementById('edge-guide-right')?.classList.toggle('is-hot', dir === 1);
+
+  const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
+  const nextIdx = (curIdx + dir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
+  const targetTab = CHAMBERS_ORDER[nextIdx];
+
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
+    const t = btn.getAttribute('data-nav-tab');
+    btn.classList.toggle('is-edge-target', dir !== 0 && t === targetTab);
+  });
+
+  if (dir !== state.edgeDir) {
+    state.edgeDir = dir;
+    clearTimeout(state.edgeTimer);
+    state.edgeTimer = null;
+    if (dir !== 0) {
+      state.edgeTimer = setTimeout(() => {
+        state.activeTab = targetTab;
+        renderAll();
+      }, 400);
+    }
+  }
+}
+
+function bindCardTouchDrag(card, cutId) {
+  card.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    state.drag = {
+      pointerId: e.pointerId,
+      cutId,
+      card,
+      startX: e.clientX,
+      startY: e.clientY,
+      active: false,
+    };
+  });
+}
+
+function bindGlobalDrag() {
+  document.addEventListener('pointermove', (e) => {
+    if (!state.drag || e.pointerId !== state.drag.pointerId) return;
+    const dist = Math.hypot(e.clientX - state.drag.startX, e.clientY - state.drag.startY);
+    if (!state.drag.active && dist > 8) {
+      state.drag.active = true;
+      state.suppressClickUntil = Date.now() + 500;
+      state.drag.card.classList.add('is-dragging');
+      document.body.classList.add('is-dragging-cut');
+    }
+    if (state.drag.active) {
+      updateEdgeSwitch(e.clientX);
+    }
+  });
+
+  const finishDrag = async (commit) => {
+    if (!state.drag) return;
+    const d = state.drag;
+    state.drag = null;
+    d.card.classList.remove('is-dragging');
+    const landedTab = state.activeTab;
+    clearEdgeState();
+
+    if (!d.active || !commit) return;
+    const cut = state.cuts.find((c) => c.id === d.cutId);
+    if (!cut || cut.zone === landedTab) return;
+
+    if (cut.zone === 'fridge' && (landedTab === 'curing' || landedTab === 'fermentation')) {
+      openPrepHangModalForCut(cut, landedTab);
+      return;
+    }
+
+    if ((cut.zone === 'curing' || cut.zone === 'fermentation') && (landedTab === 'curing' || landedTab === 'fermentation')) {
+      await moveCutBetweenChambers(cut, landedTab, state.chambers);
+      state.selectedCutId = cut.id;
+      await refreshWorkspace();
+      showToast(`Moved "${cut.name}" to ${getChamberMeta(landedTab).title}.`);
+      return;
+    }
+
+    if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
+      openPullModalForCut(cut, 'eq_mid_cure');
+    }
+  };
+
+  document.addEventListener('pointerup', (e) => {
+    if (state.drag && e.pointerId === state.drag.pointerId) finishDrag(true);
+  });
+  document.addEventListener('pointercancel', (e) => {
+    if (state.drag && e.pointerId === state.drag.pointerId) finishDrag(false);
+  });
+}
+
+/* Modals */
+function toggleAddZoneFields() {
+  const z = document.getElementById('new-cut-zone').value;
+  const isFridge = z === 'fridge';
+  document.getElementById('new-fridge-fields').classList.toggle('hidden', !isFridge);
+  document.getElementById('new-chamber-fields').classList.toggle('hidden', isFridge);
+}
+
+function openPrepHangModalForCut(cut, presetZone = 'curing') {
+  const latestW = getLatestCutWeight(cut, cut.logs);
+  document.getElementById('prep-hang-subtitle').textContent = `${cut.name} • ${formatCureMethodName(cut.cure_method)}`;
+  document.getElementById('prep-hang-zone').value = presetZone;
+  document.getElementById('prep-hang-weight').value = latestW > 0 ? String(latestW) : '';
+  document.getElementById('prep-hang-date').value = todayIsoDate();
+  document.getElementById('prep-hang-min').value = String(cut.target_min_pct || 30);
+  document.getElementById('prep-hang-max').value = String(cut.target_max_pct || 35);
+  document.getElementById('prep-hang-notes').value = cut.notes || '';
+  document.getElementById('prep-hang-modal').classList.remove('hidden');
+}
+
+function openPullModalForCut(cut, defaultMode = 'finish_complete') {
+  document.getElementById('pull-modal-subtitle').textContent = `${cut.name} • Current: ${getLatestCutWeight(cut, cut.logs)}g`;
+  document.getElementById('pull-mode').value = defaultMode;
+  document.getElementById('pull-eq-days').value = '7';
+  document.getElementById('pull-eq-ready-date').value = formatOffsetIsoDate(7);
+  document.getElementById('pull-notes').value = cut.notes || '';
+  document.getElementById('pull-eq-options').classList.toggle('hidden', defaultMode === 'finish_complete');
+  document.getElementById('pull-modal').classList.remove('hidden');
+}
+
+function openEditModalForCut(cut) {
+  const isFridge = cut.zone === 'fridge';
+  document.getElementById('edit-cut-name').value = cut.name || '';
+  document.getElementById('edit-cut-shape').value = cut.cut_type || 'whole_muscle';
+  document.getElementById('edit-cut-start-date').value = cut.start_date || todayIsoDate();
+  document.getElementById('edit-cut-notes').value = cut.notes || '';
+  document.getElementById('edit-chamber-fields').classList.toggle('hidden', isFridge);
+  document.getElementById('edit-fridge-fields').classList.toggle('hidden', !isFridge);
+
+  if (isFridge) {
+    document.getElementById('edit-cut-green-weight').value = String(getLatestCutWeight(cut, cut.logs) || '');
+    document.getElementById('edit-cut-ready-date').value = cut.ready_date || formatOffsetIsoDate(7);
+  } else {
+    document.getElementById('edit-cut-start-weight').value = String(cut.start_weight_g || '');
+    document.getElementById('edit-cut-min').value = String(cut.target_min_pct || 30);
+    document.getElementById('edit-cut-max').value = String(cut.target_max_pct || 35);
+  }
+  document.getElementById('edit-cut-modal').classList.remove('hidden');
+}
+
+function bindUIEvents() {
+  document.getElementById('auth-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    try {
+      await signInWithEmail(email, password);
+    } catch (err) {
+      setAuthError(err.message);
+    }
+  });
+
+  document.getElementById('btn-sign-up').addEventListener('click', async () => {
+    setAuthError('');
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    if (!email || password.length < 6) {
+      setAuthError('Enter a valid email and at least 6 characters for password.');
+      return;
+    }
+    try {
+      const res = await signUpWithEmail(email, password);
+      if (!res.session) {
+        setAuthError('Account created. Check your inbox or sign in now.');
+      }
+    } catch (err) {
+      setAuthError(err.message);
+    }
+  });
+
+  document.getElementById('btn-sign-out').addEventListener('click', async () => {
+    await signOut();
+  });
+
+  document.getElementById('btn-refresh-data').addEventListener('click', async () => {
+    await refreshWorkspace();
+    showToast('Synced with Supabase.');
+  });
+
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setActiveTab(btn.getAttribute('data-nav-tab')));
+  });
+
+  document.getElementById('btn-close-inspector-sheet').addEventListener('click', closeInspectorSheet);
+  document.getElementById('inspector-sheet').addEventListener('click', (e) => {
+    if (e.target.id === 'inspector-sheet') closeInspectorSheet();
+  });
+
+  document.getElementById('sheet-cut-select').addEventListener('change', (e) => {
+    state.selectedCutId = e.target.value;
+    renderInspectorSheet();
+    renderCutsGrid();
+  });
+
+  document.getElementById('sheet-weight-input').addEventListener('input', () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    updateLossPreview(cut);
+  });
+
+  document.getElementById('sheet-weight-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const weightG = parseFloat(document.getElementById('sheet-weight-input').value);
+    const loggedDate = document.getElementById('sheet-log-date').value || todayIsoDate();
+    const note = document.getElementById('sheet-log-note').value.trim();
+    try {
+      await addWeightLog(cut.id, { weightG, loggedDate, note });
+      document.getElementById('sheet-log-note').value = '';
+      await refreshWorkspace();
+      closeInspectorSheet();
+      showToast(`Logged ${weightG}g for "${cut.name}".`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('btn-sheet-prep-hang').addEventListener('click', () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (cut) openPrepHangModalForCut(cut, 'curing');
+  });
+
+  document.getElementById('btn-sheet-move-chamber').addEventListener('click', async () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const nextZone = cut.zone === 'fermentation' ? 'curing' : 'fermentation';
+    await moveCutBetweenChambers(cut, nextZone, state.chambers);
+    await refreshWorkspace();
+    showToast(`Moved "${cut.name}" to ${getChamberMeta(nextZone).title}.`);
+  });
+
+  document.getElementById('btn-sheet-pull-complete').addEventListener('click', () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    if (cut.zone === 'fridge') {
+      completeCut(cut).then(async () => {
+        await refreshWorkspace();
+        showToast(`Completed "${cut.name}".`);
+      });
+    } else {
+      openPullModalForCut(cut, 'finish_complete');
+    }
+  });
+
+  document.getElementById('btn-sheet-edit-cut').addEventListener('click', () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (cut) openEditModalForCut(cut);
+  });
+
+  document.getElementById('btn-sheet-delete-cut').addEventListener('click', async () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    await deleteCut(cut.id);
+    closeInspectorSheet();
+    await refreshWorkspace();
+    showToast(`Deleted "${cut.name}".`);
+  });
+
+  document.getElementById('btn-toggle-completed').addEventListener('click', () => {
+    state.completedOpen = !state.completedOpen;
+    renderCompletedSection();
+  });
+
+  /* Add Cut Modal */
+  document.getElementById('btn-open-add-cut').addEventListener('click', () => {
+    document.getElementById('add-cut-form').reset();
+    document.getElementById('new-cut-zone').value = CHAMBERS_ORDER.includes(state.activeTab) ? state.activeTab : 'fridge';
+    document.getElementById('new-fridge-start').value = todayIsoDate();
+    document.getElementById('new-fridge-ready').value = formatOffsetIsoDate(7);
+    document.getElementById('new-chamber-start').value = todayIsoDate();
+    document.getElementById('new-target-min').value = '30';
+    document.getElementById('new-target-max').value = '35';
+    toggleAddZoneFields();
+    document.getElementById('add-cut-modal').classList.remove('hidden');
+  });
+
+  document.getElementById('new-cut-zone').addEventListener('change', toggleAddZoneFields);
+  document.getElementById('btn-close-add-cut').addEventListener('click', () => document.getElementById('add-cut-modal').classList.add('hidden'));
+  document.getElementById('btn-cancel-add-cut').addEventListener('click', () => document.getElementById('add-cut-modal').classList.add('hidden'));
+
+  document.getElementById('add-cut-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const zone = document.getElementById('new-cut-zone').value;
+    try {
+      const created = await createCut(
+        {
+          name: document.getElementById('new-cut-name').value.trim(),
+          zone,
+          cutType: document.getElementById('new-cut-shape').value,
+          cureMethod: document.getElementById('new-cure-method').value,
+          greenWeightG: document.getElementById('new-green-weight').value,
+          brineWaterG: document.getElementById('new-brine-weight').value,
+          startDate: zone === 'fridge'
+            ? document.getElementById('new-fridge-start').value
+            : document.getElementById('new-chamber-start').value,
+          readyDate: document.getElementById('new-fridge-ready').value,
+          startWeightG: document.getElementById('new-start-weight').value,
+          targetMinPct: document.getElementById('new-target-min').value,
+          targetMaxPct: document.getElementById('new-target-max').value,
+          notes: document.getElementById('new-cut-notes').value.trim(),
+        },
+        state.chambers
+      );
+      document.getElementById('add-cut-modal').classList.add('hidden');
+      state.activeTab = zone;
+      state.selectedCutId = created.id;
+      await refreshWorkspace();
+      showToast(`Added "${created.name}".`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  /* Prep & Hang Modal */
+  document.getElementById('btn-close-prep-hang').addEventListener('click', () => document.getElementById('prep-hang-modal').classList.add('hidden'));
+  document.getElementById('btn-cancel-prep-hang').addEventListener('click', () => document.getElementById('prep-hang-modal').classList.add('hidden'));
+
+  document.getElementById('prep-hang-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const zone = document.getElementById('prep-hang-zone').value;
+    await hangFridgeCutInChamber(
+      cut,
+      {
+        zone,
+        hangWeightG: document.getElementById('prep-hang-weight').value,
+        hangDate: document.getElementById('prep-hang-date').value,
+        targetMinPct: document.getElementById('prep-hang-min').value,
+        targetMaxPct: document.getElementById('prep-hang-max').value,
+        notes: document.getElementById('prep-hang-notes').value.trim(),
+      },
+      state.chambers
+    );
+    document.getElementById('prep-hang-modal').classList.add('hidden');
+    closeInspectorSheet();
+    state.activeTab = zone;
+    await refreshWorkspace();
+    showToast(`Hung "${cut.name}".`);
+  });
+
+  /* Pull Modal */
+  document.getElementById('pull-mode').addEventListener('change', () => {
+    const mode = document.getElementById('pull-mode').value;
+    document.getElementById('pull-eq-options').classList.toggle('hidden', mode === 'finish_complete');
+  });
+  document.getElementById('btn-close-pull-modal').addEventListener('click', () => document.getElementById('pull-modal').classList.add('hidden'));
+  document.getElementById('btn-cancel-pull-modal').addEventListener('click', () => document.getElementById('pull-modal').classList.add('hidden'));
+
+  document.getElementById('pull-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const mode = document.getElementById('pull-mode').value;
+    const notes = document.getElementById('pull-notes').value.trim();
+
+    if (mode === 'finish_complete') {
+      await completeCut(cut, notes);
+      state.completedOpen = true;
+      showToast(`Completed "${cut.name}".`);
+    } else {
+      const days = parseInt(document.getElementById('pull-eq-days').value, 10) || 7;
+      const readyDate = document.getElementById('pull-eq-ready-date').value || formatOffsetIsoDate(days);
+      await pullCutToFridge(cut, { mode, days, readyDate, notes }, state.chambers);
+      state.activeTab = 'fridge';
+      showToast(`Moved "${cut.name}" to EQ Fridge.`);
+    }
+
+    document.getElementById('pull-modal').classList.add('hidden');
+    closeInspectorSheet();
+    await refreshWorkspace();
+  });
+
+  /* Edit Cut Modal */
+  document.getElementById('btn-close-edit-cut').addEventListener('click', () => document.getElementById('edit-cut-modal').classList.add('hidden'));
+  document.getElementById('btn-cancel-edit-cut').addEventListener('click', () => document.getElementById('edit-cut-modal').classList.add('hidden'));
+
+  document.getElementById('edit-cut-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const isFridge = cut.zone === 'fridge';
+    const patch = {
+      name: document.getElementById('edit-cut-name').value.trim(),
+      cut_type: document.getElementById('edit-cut-shape').value,
+      start_date: document.getElementById('edit-cut-start-date').value || cut.start_date,
+      notes: document.getElementById('edit-cut-notes').value.trim(),
+    };
+
+    if (isFridge) {
+      const gw = parseFloat(document.getElementById('edit-cut-green-weight').value) || 0;
+      patch.green_weight_g = gw;
+      patch.current_weight_g = gw;
+      patch.ready_date = document.getElementById('edit-cut-ready-date').value || cut.ready_date;
+    } else {
+      patch.start_weight_g = parseFloat(document.getElementById('edit-cut-start-weight').value) || cut.start_weight_g;
+      patch.target_min_pct = parseFloat(document.getElementById('edit-cut-min').value) || 30;
+      patch.target_max_pct = parseFloat(document.getElementById('edit-cut-max').value) || 35;
+    }
+
+    await updateCut(cut.id, patch);
+    document.getElementById('edit-cut-modal').classList.add('hidden');
+    await refreshWorkspace();
+    showToast(`Updated "${patch.name}".`);
+  });
+
+  bindGlobalDrag();
+}
+
+async function syncAuthScreen(session) {
+  state.session = session;
+  const authScreen = document.getElementById('auth-screen');
+  const appShell = document.getElementById('app-shell');
+
+  if (!session) {
+    authScreen.classList.remove('hidden');
+    appShell.classList.add('hidden');
+    return;
+  }
+
+  authScreen.classList.add('hidden');
+  appShell.classList.remove('hidden');
+  try {
+    await refreshWorkspace();
+  } catch (err) {
+    showToast(`Load error: ${err.message}`);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  bindUIEvents();
+  const session = await getSession();
+  await syncAuthScreen(session);
+  onAuthStateChange((nextSession) => {
+    syncAuthScreen(nextSession);
+  });
+});

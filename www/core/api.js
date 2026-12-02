@@ -1,0 +1,442 @@
+import { supabase } from './supabaseClient.js';
+import {
+  todayIsoDate,
+  formatOffsetIsoDate,
+  nowIsoTimestamp,
+  normalizeCutSilhouette,
+  normalizeFridgeStatus,
+  getLatestCutWeight,
+} from './curingMath.js';
+
+export async function getSession() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error;
+  return data.session;
+}
+
+export function onAuthStateChange(callback) {
+  return supabase.auth.onAuthStateChange((_event, session) => {
+    callback(session);
+  });
+}
+
+export async function signInWithEmail(email, password) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw error;
+  return data;
+}
+
+export async function signUpWithEmail(email, password) {
+  const { data, error } = await supabase.auth.signUp({ email, password });
+  if (error) throw error;
+  return data;
+}
+
+export async function signOut() {
+  const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+
+async function requireUserId() {
+  const session = await getSession();
+  const userId = session?.user?.id;
+  if (!userId) throw new Error('Not signed in.');
+  return userId;
+}
+
+export async function ensureDefaultChambers() {
+  const userId = await requireUserId();
+  const defaults = [
+    { user_id: userId, zone_key: 'fridge', name: 'EQ Fridge', temp_range: '2–4°C', humidity_range: 'EQ / Brine', sort_order: 1 },
+    { user_id: userId, zone_key: 'curing', name: 'Curing Chamber', temp_range: '10–15°C', humidity_range: '70–80% RH', sort_order: 2 },
+    { user_id: userId, zone_key: 'fermentation', name: 'Fermentation Chamber', temp_range: '20–24°C', humidity_range: '85–90% RH', sort_order: 3 },
+  ];
+
+  const { error } = await supabase
+    .from('chambers')
+    .upsert(defaults, { onConflict: 'user_id,zone_key', ignoreDuplicates: true });
+  if (error) throw error;
+
+  const { data, error: selErr } = await supabase
+    .from('chambers')
+    .select('*')
+    .eq('user_id', userId)
+    .order('sort_order', { ascending: true });
+  if (selErr) throw selErr;
+  return data || [];
+}
+
+export async function fetchWorkspaceData() {
+  const userId = await requireUserId();
+  const chambers = await ensureDefaultChambers();
+
+  const { data: cuts, error: cutsErr } = await supabase
+    .from('cuts')
+    .select('*')
+    .eq('user_id', userId)
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (cutsErr) throw cutsErr;
+
+  const { data: logs, error: logsErr } = await supabase
+    .from('weight_logs')
+    .select('*')
+    .eq('user_id', userId)
+    .order('logged_date', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (logsErr) throw logsErr;
+
+  const logsByCutId = new Map();
+  for (const log of logs || []) {
+    const list = logsByCutId.get(log.cut_id) || [];
+    list.push(log);
+    logsByCutId.set(log.cut_id, list);
+  }
+
+  const hydratedCuts = (cuts || []).map((cut) => ({
+    ...cut,
+    logs: logsByCutId.get(cut.id) || [],
+  }));
+
+  return { userId, chambers, cuts: hydratedCuts };
+}
+
+export async function updateChamberRanges(chamberId, { tempRange, humidityRange }) {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('chambers')
+    .update({
+      temp_range: String(tempRange || '').trim(),
+      humidity_range: String(humidityRange || '').trim(),
+    })
+    .eq('id', chamberId)
+    .eq('user_id', userId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function createCut(input, chambers = []) {
+  const userId = await requireUserId();
+  const zone = ['fridge', 'curing', 'fermentation'].includes(input.zone) ? input.zone : 'fridge';
+  const isFridge = zone === 'fridge';
+  const chamber = chambers.find((c) => c.zone_key === zone);
+  const shape = normalizeCutSilhouette(input.cutType, input.name);
+  const startDate = input.startDate || todayIsoDate();
+  const isFerment = zone === 'fermentation';
+  const fermIso = isFerment ? nowIsoTimestamp() : null;
+
+  const greenWeightG = isFridge ? Math.max(0, Number(input.greenWeightG) || 0) : 0;
+  const brineWaterG = isFridge ? Math.max(0, Number(input.brineWaterG) || 0) : 0;
+  const startWeightG = isFridge ? 0 : Math.max(0, Number(input.startWeightG) || 0);
+  const currentWeightG = isFridge ? greenWeightG : startWeightG;
+
+  const row = {
+    user_id: userId,
+    chamber_id: chamber?.id || null,
+    name: String(input.name || '').trim(),
+    cut_type: shape,
+    stage: isFridge ? 'fridge' : 'chamber',
+    zone,
+    status: 'active',
+    cure_method: isFridge ? (input.cureMethod || 'eq_vacuum') : '',
+    sheet_status: isFridge ? 'Fridge Curing' : (isFerment ? 'Fermenting' : 'Curing'),
+    start_date: startDate,
+    ready_date: isFridge ? (input.readyDate || formatOffsetIsoDate(7)) : null,
+    chamber_start_date: isFridge ? null : startDate,
+    fermentation_started_at: fermIso,
+    last_fermentation_started_at: fermIso,
+    green_weight_g: greenWeightG,
+    brine_water_g: brineWaterG,
+    start_weight_g: startWeightG,
+    current_weight_g: currentWeightG,
+    target_min_pct: Number(input.targetMinPct) || 30,
+    target_max_pct: Number(input.targetMaxPct) || 35,
+    notes: String(input.notes || '').trim(),
+    sort_order: Number(input.sortOrder) || Date.now(),
+  };
+
+  const { data: createdCut, error } = await supabase
+    .from('cuts')
+    .insert(row)
+    .select()
+    .single();
+  if (error) throw error;
+
+  let createdLogs = [];
+  if (!isFridge && startWeightG > 0) {
+    const { data: initLog, error: logErr } = await supabase
+      .from('weight_logs')
+      .insert({
+        cut_id: createdCut.id,
+        user_id: userId,
+        logged_date: startDate,
+        weight_g: startWeightG,
+        note: 'Initial weight logged',
+      })
+      .select()
+      .single();
+    if (logErr) throw logErr;
+    createdLogs = [initLog];
+  }
+
+  return { ...createdCut, logs: createdLogs };
+}
+
+export async function updateCut(cutId, patch) {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('cuts')
+    .update({
+      ...patch,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', cutId)
+    .eq('user_id', userId)
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteCut(cutId) {
+  const userId = await requireUserId();
+  const { error } = await supabase
+    .from('cuts')
+    .delete()
+    .eq('id', cutId)
+    .eq('user_id', userId);
+  if (error) throw error;
+}
+
+export async function addWeightLog(cutId, { weightG, loggedDate, note }) {
+  const userId = await requireUserId();
+  const w = Number(weightG);
+  if (isNaN(w) || w <= 0) throw new Error('Weight must be greater than 0g.');
+  const dateStr = loggedDate || todayIsoDate();
+
+  const { data: logEntry, error: logErr } = await supabase
+    .from('weight_logs')
+    .insert({
+      cut_id: cutId,
+      user_id: userId,
+      logged_date: dateStr,
+      weight_g: w,
+      note: String(note || 'Logged weight update').trim(),
+    })
+    .select()
+    .single();
+  if (logErr) throw logErr;
+
+  const { data: updatedCut, error: cutErr } = await supabase
+    .from('cuts')
+    .update({
+      current_weight_g: w,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', cutId)
+    .eq('user_id', userId)
+    .select()
+    .single();
+  if (cutErr) throw cutErr;
+
+  return { logEntry, cut: updatedCut };
+}
+
+export async function recalculateCutCurrentWeightFromLogs(cutId) {
+  const userId = await requireUserId();
+  const { data: logs, error: logsErr } = await supabase
+    .from('weight_logs')
+    .select('*')
+    .eq('cut_id', cutId)
+    .eq('user_id', userId)
+    .order('logged_date', { ascending: true })
+    .order('created_at', { ascending: true });
+  if (logsErr) throw logsErr;
+
+  const { data: cut, error: getErr } = await supabase
+    .from('cuts')
+    .select('*')
+    .eq('id', cutId)
+    .eq('user_id', userId)
+    .single();
+  if (getErr) throw getErr;
+
+  const latestW = logs && logs.length
+    ? Number(logs[logs.length - 1].weight_g)
+    : (Number(cut.start_weight_g) || 0);
+
+  const { data: updatedCut, error: updErr } = await supabase
+    .from('cuts')
+    .update({
+      current_weight_g: latestW,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', cutId)
+    .eq('user_id', userId)
+    .select()
+    .single();
+  if (updErr) throw updErr;
+
+  return { cut: updatedCut, logs: logs || [] };
+}
+
+export async function updateWeightLog(logId, { weightG, loggedDate, note }) {
+  const userId = await requireUserId();
+  const w = Number(weightG);
+  if (isNaN(w) || w <= 0) throw new Error('Weight must be greater than 0g.');
+
+  const { data: updatedLog, error } = await supabase
+    .from('weight_logs')
+    .update({
+      weight_g: w,
+      logged_date: loggedDate || todayIsoDate(),
+      note: String(note || '').trim(),
+    })
+    .eq('id', logId)
+    .eq('user_id', userId)
+    .select()
+    .single();
+  if (error) throw error;
+
+  const { cut, logs } = await recalculateCutCurrentWeightFromLogs(updatedLog.cut_id);
+  return { logEntry: updatedLog, cut, logs };
+}
+
+export async function deleteWeightLog(logId, cutId) {
+  const userId = await requireUserId();
+  const { error } = await supabase
+    .from('weight_logs')
+    .delete()
+    .eq('id', logId)
+    .eq('user_id', userId);
+  if (error) throw error;
+
+  return recalculateCutCurrentWeightFromLogs(cutId);
+}
+
+export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, notes = '' }, chambers = []) {
+  const userId = await requireUserId();
+  const destZone = zone === 'fermentation' ? 'fermentation' : 'curing';
+  const isFerment = destZone === 'fermentation';
+  const chamber = chambers.find((c) => c.zone_key === destZone);
+  const w = Number(hangWeightG) || getLatestCutWeight(cut, cut.logs);
+  const dateStr = hangDate || todayIsoDate();
+  const fermIso = isFerment ? (dateStr === todayIsoDate() ? nowIsoTimestamp() : `${dateStr}T08:00:00`) : null;
+
+  const hasHistory = Array.isArray(cut.logs) && cut.logs.length > 0 && Number(cut.start_weight_g) > 0;
+  const patch = {
+    chamber_id: chamber?.id || null,
+    stage: 'chamber',
+    zone: destZone,
+    status: 'active',
+    sheet_status: isFerment ? 'Fermenting' : 'Curing',
+    start_date: hasHistory ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
+    chamber_start_date: hasHistory ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
+    start_weight_g: hasHistory ? Number(cut.start_weight_g) : w,
+    current_weight_g: w,
+    target_min_pct: Math.min(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
+    target_max_pct: Math.max(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
+    fermentation_started_at: fermIso,
+    last_fermentation_started_at: fermIso || cut.last_fermentation_started_at || null,
+    notes: notes ? String(notes).trim() : (cut.notes || ''),
+  };
+
+  const updatedCut = await updateCut(cut.id, patch);
+  let logs = Array.isArray(cut.logs) ? [...cut.logs] : [];
+
+  if (!hasHistory && w > 0) {
+    const { data: createdLog, error: logErr } = await supabase
+      .from('weight_logs')
+      .insert({
+        cut_id: cut.id,
+        user_id: userId,
+        logged_date: dateStr,
+        weight_g: w,
+        note: notes ? String(notes).trim() : `Hung after ${cut.cure_method || 'EQ cure'}`,
+      })
+      .select()
+      .single();
+    if (logErr) throw logErr;
+    logs = [createdLog];
+  }
+
+  return { ...updatedCut, logs };
+}
+
+export async function moveCutBetweenChambers(cut, destZone, chambers = []) {
+  const targetZone = destZone === 'fermentation' ? 'fermentation' : 'curing';
+  const isFerment = targetZone === 'fermentation';
+  const chamber = chambers.find((c) => c.zone_key === targetZone);
+  const restoredStart = isFerment
+    ? (cut.last_fermentation_started_at || cut.fermentation_started_at || nowIsoTimestamp())
+    : null;
+
+  return updateCut(cut.id, {
+    chamber_id: chamber?.id || null,
+    stage: 'chamber',
+    zone: targetZone,
+    status: 'active',
+    sheet_status: isFerment ? 'Fermenting' : 'Curing',
+    fermentation_started_at: restoredStart,
+    last_fermentation_started_at: restoredStart || cut.last_fermentation_started_at || null,
+  });
+}
+
+export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, readyDate = '', notes = '' }, chambers = []) {
+  const fridgeChamber = chambers.find((c) => c.zone_key === 'fridge');
+  const latestW = getLatestCutWeight(cut, cut.logs);
+  const startStr = todayIsoDate();
+  const targetReady = readyDate || formatOffsetIsoDate(Math.max(1, Number(days) || 7));
+
+  return updateCut(cut.id, {
+    chamber_id: fridgeChamber?.id || null,
+    stage: 'fridge',
+    zone: 'fridge',
+    status: 'active',
+    sheet_status: normalizeFridgeStatus(mode === 'eq_post_cure' ? 'Post-Cure EQ' : 'Mid-Cure EQ'),
+    start_date: startStr,
+    ready_date: targetReady,
+    fermentation_started_at: null,
+    last_fermentation_started_at: cut.zone === 'fermentation'
+      ? (cut.fermentation_started_at || nowIsoTimestamp())
+      : (cut.last_fermentation_started_at || null),
+    green_weight_g: latestW > 0 ? latestW : (Number(cut.green_weight_g) || 0),
+    current_weight_g: latestW > 0 ? latestW : (Number(cut.current_weight_g) || 0),
+    notes: notes ? String(notes).trim() : (cut.notes || ''),
+  });
+}
+
+export async function completeCut(cut, notes = '') {
+  const latestW = getLatestCutWeight(cut, cut.logs);
+  return updateCut(cut.id, {
+    status: 'completed',
+    sheet_status: 'Completed',
+    current_weight_g: latestW > 0 ? latestW : (Number(cut.current_weight_g) || 0),
+    green_weight_g: cut.stage === 'fridge' && latestW > 0 ? latestW : (Number(cut.green_weight_g) || 0),
+    notes: notes ? String(notes).trim() : (cut.notes || ''),
+  });
+}
+
+export async function restoreCutToActive(cut, chambers = []) {
+  const isFridge = cut.stage === 'fridge' || cut.zone === 'fridge';
+  const chamber = chambers.find((c) => c.zone_key === cut.zone);
+  const latestW = getLatestCutWeight(cut, cut.logs);
+  const isFerment = !isFridge && cut.zone === 'fermentation';
+  const fermIso = isFerment
+    ? (cut.fermentation_started_at || cut.last_fermentation_started_at || nowIsoTimestamp())
+    : null;
+
+  return updateCut(cut.id, {
+    chamber_id: chamber?.id || null,
+    status: 'active',
+    sheet_status: isFridge
+      ? normalizeFridgeStatus(cut.sheet_status)
+      : (isFerment ? 'Fermenting' : 'Curing'),
+    fermentation_started_at: fermIso,
+    last_fermentation_started_at: fermIso || cut.last_fermentation_started_at || null,
+    current_weight_g: latestW > 0 ? latestW : (Number(cut.current_weight_g) || 0),
+    green_weight_g: isFridge && latestW > 0 ? latestW : (Number(cut.green_weight_g) || 0),
+  });
+}
