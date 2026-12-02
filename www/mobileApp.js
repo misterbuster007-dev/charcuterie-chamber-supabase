@@ -41,6 +41,7 @@ const state = {
   drag: null,
   chamberSwipe: null,
   sheetSwipe: null,
+  addModalSwipe: null,
   fabSwipe: null,
   suppressClickUntil: 0,
   edgeTimer: null,
@@ -460,7 +461,7 @@ function triggerCardWiggle(card) {
   card.classList.remove('is-wiggling');
   void card.offsetWidth;
   card.classList.add('is-wiggling');
-  setTimeout(() => card.classList.remove('is-wiggling'), 450);
+  setTimeout(() => card.classList.remove('is-wiggling'), 480);
 }
 
 function clearHoldTimer() {
@@ -469,12 +470,11 @@ function clearHoldTimer() {
   }
 }
 
-/* Tap = Wiggle | Hold (without dragging) = Open Log Menu | Hold + Drag = Move Between Chambers */
+/* Tap = Open Log Sheet | Hold = Wiggle (and arm drag) */
 function bindCardPressGestures(card, cutId) {
   card.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     clearHoldTimer();
-    card.classList.remove('is-holding');
 
     const holdEntry = {
       pointerId: e.pointerId,
@@ -483,18 +483,16 @@ function bindCardPressGestures(card, cutId) {
       startX: e.clientX,
       startY: e.clientY,
       moved: false,
-      holdReady: false,
+      wiggled: false,
       timer: null,
     };
 
     holdEntry.timer = setTimeout(() => {
-      if (!state.holdState || state.holdState.pointerId !== e.pointerId) return;
-      holdEntry.holdReady = true;
+      if (!state.holdState || state.holdState.pointerId !== e.pointerId || state.holdState.moved) return;
+      holdEntry.wiggled = true;
       state.selectedCutId = cutId;
-      card.classList.add('is-holding');
-      renderTopAndNav();
-      renderSummaryStrip();
       gridHighlightSelected(cutId);
+      triggerCardWiggle(card);
     }, 360);
 
     state.holdState = holdEntry;
@@ -698,11 +696,14 @@ function closeInspectorSheet() {
   document.getElementById('inspector-sheet').classList.add('hidden');
 }
 
-function openAddCutModal(liftedSheet = false) {
+function openAddCutModal() {
   const modal = document.getElementById('add-cut-modal');
   const card = modal.querySelector('.modal-card');
-  if (card) card.style.transform = '';
-  modal.classList.toggle('is-lifted-sheet', Boolean(liftedSheet));
+  if (card) {
+    card.style.transform = '';
+    card.scrollTop = 0;
+  }
+  state.addModalSwipe = null;
 
   document.getElementById('add-cut-form').reset();
   const defaultZone = ['fridge', 'curing', 'fermentation'].includes(state.activeTab) ? state.activeTab : 'fridge';
@@ -714,18 +715,23 @@ function openAddCutModal(liftedSheet = false) {
   document.getElementById('new-target-max').value = '35';
   document.getElementById('new-ferment-hours').value = '48';
   toggleAddZoneFields();
+
+  modal.classList.remove('is-rising');
   modal.classList.remove('hidden');
+  void modal.offsetWidth;
+  modal.classList.add('is-rising');
 }
 
 function closeAddCutModal() {
   const modal = document.getElementById('add-cut-modal');
   const card = modal.querySelector('.modal-card');
   if (card) card.style.transform = '';
-  modal.classList.remove('is-lifted-sheet');
+  state.addModalSwipe = null;
+  modal.classList.remove('is-rising');
   modal.classList.add('hidden');
 }
 
-/* Plus (+) Tap = Modal | Plus (+) Swipe Up = Lifted Sheet */
+/* Plus (+) Tap or Swipe Up -> Rise from Bottom */
 function bindPlusFabGestures() {
   const fab = document.getElementById('btn-open-add-cut');
   if (!fab) return;
@@ -751,7 +757,7 @@ function bindPlusFabGestures() {
       const t = e.touches[0];
       const dy = state.fabSwipe.startY - t.clientY;
       const dx = Math.abs(t.clientX - state.fabSwipe.startX);
-      if (dy > 26 && dy > dx * 1.15) {
+      if (dy > 24 && dy > dx * 1.15) {
         state.fabSwipe.swipedUp = true;
         fab.classList.add('is-swiping-up');
       }
@@ -766,7 +772,7 @@ function bindPlusFabGestures() {
     state.fabSwipe = null;
     if (swipedUp) {
       state.suppressClickUntil = Date.now() + 450;
-      openAddCutModal(true);
+      openAddCutModal();
     }
   };
 
@@ -775,8 +781,62 @@ function bindPlusFabGestures() {
 
   fab.addEventListener('click', () => {
     if (Date.now() < state.suppressClickUntil) return;
-    openAddCutModal(false);
+    openAddCutModal();
   });
+}
+
+/* Close Add Cut Sheet on Backdrop Tap or Swipe Down */
+function bindAddCutDismissGestures() {
+  const modal = document.getElementById('add-cut-modal');
+  const card = modal?.querySelector('.modal-card');
+  if (!modal || !card) return;
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeAddCutModal();
+  });
+
+  card.addEventListener(
+    'touchstart',
+    (e) => {
+      if (modal.classList.contains('hidden') || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      state.addModalSwipe = {
+        startY: t.clientY,
+        draggingDown: false,
+        deltaY: 0,
+      };
+    },
+    { passive: true }
+  );
+
+  card.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!state.addModalSwipe || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = t.clientY - state.addModalSwipe.startY;
+      if (card.scrollTop <= 2 && dy > 10) {
+        state.addModalSwipe.draggingDown = true;
+        state.addModalSwipe.deltaY = dy;
+        card.style.transform = `translateY(${Math.min(280, dy)}px)`;
+      }
+    },
+    { passive: true }
+  );
+
+  const finishAddSwipe = () => {
+    if (!state.addModalSwipe) return;
+    const { draggingDown, deltaY } = state.addModalSwipe;
+    state.addModalSwipe = null;
+    if (draggingDown && deltaY > 110) {
+      closeAddCutModal();
+    } else {
+      card.style.transform = '';
+    }
+  };
+
+  card.addEventListener('touchend', finishAddSwipe, { passive: true });
+  card.addEventListener('touchcancel', finishAddSwipe, { passive: true });
 }
 
 /* Horizontal Swipe on Chamber Area to Jump Between Chambers (no toast) */
@@ -933,7 +993,7 @@ function bindGlobalDrag() {
       const dist = Math.hypot(e.clientX - state.holdState.startX, e.clientY - state.holdState.startY);
       if (dist > 10) {
         state.holdState.moved = true;
-        if (!state.holdState.holdReady) {
+        if (!state.holdState.wiggled) {
           clearHoldTimer();
           state.holdState = null;
           return;
@@ -943,7 +1003,6 @@ function bindGlobalDrag() {
           cutId: state.holdState.cutId,
           card: state.holdState.card,
         };
-        state.holdState.card.classList.remove('is-holding');
         state.holdState.card.classList.add('is-dragging');
         document.body.classList.add('is-dragging-cut');
         state.suppressClickUntil = Date.now() + 500;
@@ -960,7 +1019,7 @@ function bindGlobalDrag() {
       const d = state.drag;
       state.drag = null;
       state.holdState = null;
-      d.card.classList.remove('is-dragging', 'is-holding');
+      d.card.classList.remove('is-dragging');
       const landedTab = state.activeTab;
       clearEdgeState();
 
@@ -991,18 +1050,22 @@ function bindGlobalDrag() {
       const h = state.holdState;
       clearHoldTimer();
       state.holdState = null;
-      h.card.classList.remove('is-holding');
 
       if (!commit || h.moved) return;
 
-      if (h.holdReady) {
+      if (h.wiggled) {
         state.selectedCutId = h.cutId;
-        state.suppressClickUntil = Date.now() + 350;
-        openInspectorSheet();
+        state.suppressClickUntil = Date.now() + 300;
+        renderTopAndNav();
+        renderSummaryStrip();
+        gridHighlightSelected(h.cutId);
       } else {
         state.selectedCutId = h.cutId;
+        state.suppressClickUntil = Date.now() + 350;
+        renderTopAndNav();
+        renderSummaryStrip();
         gridHighlightSelected(h.cutId);
-        triggerCardWiggle(h.card);
+        openInspectorSheet();
       }
     }
   };
@@ -1195,6 +1258,7 @@ function bindUIEvents() {
 
   /* Add Cut Modal */
   bindPlusFabGestures();
+  bindAddCutDismissGestures();
   document.getElementById('new-cut-zone').addEventListener('change', toggleAddZoneFields);
   document.getElementById('btn-close-add-cut').addEventListener('click', closeAddCutModal);
   document.getElementById('btn-cancel-add-cut').addEventListener('click', closeAddCutModal);
