@@ -643,9 +643,6 @@ function renderInspectorSheet() {
   const editBtn = document.getElementById('btn-sheet-edit-cut');
   const delBtn = document.getElementById('btn-sheet-delete-cut');
 
-  select.innerHTML = candidates.length
-    ? candidates.map((c) => `<option value="${c.id}" ${c.id === state.selectedCutId ? 'selected' : ''}>${c.name}</option>`).join('')
-    : `<option value="">No cuts</option>`;
 
   const cut = candidates.find((c) => c.id === state.selectedCutId) || state.cuts.find((c) => c.id === state.selectedCutId) || null;
   const isCompletedCut = cut?.status === 'completed';
