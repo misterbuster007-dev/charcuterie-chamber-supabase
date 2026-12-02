@@ -255,15 +255,7 @@ function removeCompletedAccordionFromSheet() {
   if (container) container.remove();
 }
 
-function showToast(msg) {
-  const el = document.getElementById('toast');
-  const txt = document.getElementById('toast-text');
-  if (!el || !txt) return;
-  txt.textContent = msg;
-  el.classList.remove('hidden');
-  clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
-}
+function showToast() {}
 
 function setAuthError(msg) {
   const el = document.getElementById('auth-error');
@@ -638,14 +630,17 @@ function gridHighlightSelected(cutId) {
 }
 
 function renderInspectorSheet() {
+  const _sel = document.getElementById('sheet-cut-select');
+  if (_sel) _sel.classList.add('hidden');
+  const _fermBoxReset = document.getElementById('sheet-ferment-hours-box');
+  if (_fermBoxReset) _fermBoxReset.classList.add('hidden');
   removeCompletedAccordionFromSheet();
 
   const candidates = state.activeTab === 'completed'
     ? state.cuts.filter((c) => c.status === 'completed')
     : state.cuts.filter((c) => c.status === 'active');
 
-  const select = document.getElementById('sheet-cut-select');
-  const weightForm = document.getElementById('sheet-weight-form');
+  const select =   const weightForm = document.getElementById('sheet-weight-form');
   const prepBtn = document.getElementById('btn-sheet-prep-hang');
   const moveBtn = document.getElementById('btn-sheet-move-chamber');
   const pullBtn = document.getElementById('btn-sheet-pull-complete');
@@ -754,7 +749,7 @@ function renderInspectorSheet() {
       try {
         await updateCut(cut.id, { fermentation_target_hours: nextHours });
         await refreshWorkspace();
-        showToast(`Updated fermentation to ${nextHours}h.`);
+        
       } catch (err) {
         showToast(err.message);
       }
@@ -1438,8 +1433,7 @@ function bindUIEvents() {
     if (e.target.id === 'inspector-sheet') closeInspectorSheet(true);
   });
 
-  document.getElementById('sheet-cut-select').addEventListener('change', (e) => {
-    state.selectedCutId = e.target.value;
+      state.selectedCutId = e.target.value;
     renderInspectorSheet();
     renderCutsGrid();
   });

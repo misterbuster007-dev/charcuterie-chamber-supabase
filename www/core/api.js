@@ -195,8 +195,16 @@ export async function createCut(input, chambers = []) {
 export async function updateCut(cutId, patch) {
   const userId = await requireUserId();
   const safePatch = { ...patch };
-  delete safePatch.fermentation_target_hours;
+  const rawFermHours = safePatch.fermentation_target_hours ?? safePatch.fermentationTargetHours;
   delete safePatch.fermentationTargetHours;
+  if (rawFermHours !== undefined) {
+    const parsedHours = Number(rawFermHours);
+    if (Number.isFinite(parsedHours) && parsedHours > 0) {
+      safePatch.fermentation_target_hours = Math.round(parsedHours);
+    } else {
+      delete safePatch.fermentation_target_hours;
+    }
+  }
 
   const { data, error } = await supabase
     .from('cuts')
