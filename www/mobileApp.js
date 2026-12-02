@@ -1268,6 +1268,7 @@ function clearEdgeState() {
     state.edgeTimer = null;
   }
   clearDragAutoScroll();
+  applyCabinetPreviewZone(null);
   document.body.classList.remove('is-dragging-cut');
   const leftEl = document.getElementById('edge-guide-left');
   const rightEl = document.getElementById('edge-guide-right');
@@ -1284,15 +1285,59 @@ function clearEdgeState() {
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((b) => b.classList.remove('is-edge-target'));
 }
 
+function syncEdgeGuidesToCabinet() {
+  const cab = document.querySelector('#chamber-scroll-area .fridge-cabinet-shell');
+  const leftEl = document.getElementById('edge-guide-left');
+  const rightEl = document.getElementById('edge-guide-right');
+  const trashEl = document.getElementById('drag-trash-zone');
+  if (!cab) return;
+  const r = cab.getBoundingClientRect();
+  if (!r.height) return;
+  if (leftEl) {
+    leftEl.style.top = `${Math.round(r.top)}px`;
+    leftEl.style.height = `${Math.round(r.height)}px`;
+    leftEl.style.bottom = 'auto';
+  }
+  if (rightEl) {
+    rightEl.style.top = `${Math.round(r.top)}px`;
+    rightEl.style.height = `${Math.round(r.height)}px`;
+    rightEl.style.bottom = 'auto';
+  }
+  if (trashEl) {
+    const pad = 10;
+    const w = Math.max(160, Math.round(r.width - pad * 2));
+    trashEl.style.width = `${w}px`;
+    trashEl.style.left = `${Math.round(r.left + pad)}px`;
+    trashEl.style.transform = 'none';
+    trashEl.style.bottom = '96px';
+  }
+}
+
+function applyCabinetPreviewZone(previewTab = null) {
+  const cab = document.querySelector('#chamber-scroll-area .fridge-cabinet-shell');
+  if (!cab) return;
+  cab.classList.remove(
+    'preview-zone--fridge',
+    'preview-zone--curing',
+    'preview-zone--fermentation',
+    'preview-zone--completed'
+  );
+  if (previewTab && ['fridge', 'curing', 'fermentation', 'completed'].includes(previewTab)) {
+    cab.classList.add(`preview-zone--${previewTab}`);
+  }
+}
+
 function stepChamberFromEdge(dir) {
   const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
   const nextIdx = (curIdx + dir + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length;
   const targetTab = DRAG_CHAMBER_SEQUENCE[nextIdx];
   switchToTabWithDirection(targetTab, dir);
+  syncEdgeGuidesToCabinet();
   updateEdgeGuideLabels(dir);
 }
 
 function updateEdgeGuideLabels(activeDir = 0) {
+  syncEdgeGuidesToCabinet();
   const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
   const prevTab = DRAG_CHAMBER_SEQUENCE[(curIdx - 1 + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length];
   const nextTab = DRAG_CHAMBER_SEQUENCE[(curIdx + 1) % DRAG_CHAMBER_SEQUENCE.length];
@@ -1310,10 +1355,11 @@ function updateEdgeGuideLabels(activeDir = 0) {
     rightEl.classList.toggle('hidden', activeDir !== 1);
   }
 
-  const highlightedTab = activeDir === -1 ? prevTab : (activeDir === 1 ? nextTab : null);
+  const targetTab = activeDir === -1 ? prevTab : (activeDir === 1 ? nextTab : null);
+  applyCabinetPreviewZone(targetTab);
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
     const t = btn.getAttribute('data-nav-tab');
-    btn.classList.toggle('is-edge-target', Boolean(highlightedTab && t === highlightedTab));
+    btn.classList.toggle('is-edge-target', Boolean(targetTab && t === targetTab));
   });
 }
 
