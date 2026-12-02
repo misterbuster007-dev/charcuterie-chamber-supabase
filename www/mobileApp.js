@@ -733,11 +733,11 @@ const initialEndStr = parsedStartForEnd
   fermentEditor.innerHTML = `
     <div class="two-col">
       <label class="field-label">
-        <span>Total Hours (from start)</span>
+        <span>Total Hours</span>
         <input type="number" id="sheet-ferment-hours-input" class="input-field mono" min="1" max="1000" step="1" value="${currentHours}" />
       </label>
       <label class="field-label">
-        <span>Target End Date &amp; Time</span>
+        <span>Target End</span>
         <input type="datetime-local" id="sheet-ferment-end-input" class="input-field mono" value="${initialEndStr}" />
       </label>
     </div>
