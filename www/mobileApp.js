@@ -47,6 +47,8 @@ const state = {
   edgeTimer: null,
   edgeDir: 0,
   toastTimer: null,
+  sheetCloseTimer: null,
+  addModalCloseTimer: null,
 };
 
 function computeVisualDimensions(cut) {
@@ -553,6 +555,14 @@ function bindCardPressGestures(card, cutId) {
 
     state.holdState = holdEntry;
   });
+
+  card.addEventListener('click', () => {
+    if (Date.now() < state.suppressClickUntil) return;
+    if (state.drag) return;
+    state.selectedCutId = cutId;
+    gridHighlightSelected(cutId);
+    openInspectorSheet();
+  });
 }
 
 function gridHighlightSelected(cutId) {
@@ -759,6 +769,8 @@ function setActiveTab(tab) {
 }
 
 function openInspectorSheet() {
+  clearTimeout(state.sheetCloseTimer);
+  state.sheetCloseTimer = null;
   const sheet = document.getElementById('inspector-sheet');
   const panel = sheet?.querySelector('.sheet-panel');
   if (!sheet || !panel) return;
@@ -772,6 +784,8 @@ function openInspectorSheet() {
 }
 
 function closeInspectorSheet(animated = true) {
+  clearTimeout(state.sheetCloseTimer);
+  state.sheetCloseTimer = null;
   const sheet = document.getElementById('inspector-sheet');
   const panel = sheet?.querySelector('.sheet-panel');
   if (!sheet || sheet.classList.contains('hidden')) return;
@@ -786,7 +800,7 @@ function closeInspectorSheet(animated = true) {
 
   sheet.classList.remove('is-rising');
   sheet.classList.add('is-closing');
-  setTimeout(() => {
+  state.sheetCloseTimer = setTimeout(() => {
     sheet.classList.remove('is-closing');
     sheet.classList.add('hidden');
     if (panel) panel.style.transform = '';
@@ -794,6 +808,8 @@ function closeInspectorSheet(animated = true) {
 }
 
 function openAddCutModal() {
+  clearTimeout(state.addModalCloseTimer);
+  state.addModalCloseTimer = null;
   const modal = document.getElementById('add-cut-modal');
   const card = modal.querySelector('.modal-card');
   if (card) {
@@ -819,6 +835,8 @@ function openAddCutModal() {
 }
 
 function closeAddCutModal(animated = true) {
+  clearTimeout(state.addModalCloseTimer);
+  state.addModalCloseTimer = null;
   const modal = document.getElementById('add-cut-modal');
   const card = modal.querySelector('.modal-card');
   if (!modal || modal.classList.contains('hidden')) return;
@@ -833,7 +851,7 @@ function closeAddCutModal(animated = true) {
 
   modal.classList.remove('is-rising');
   modal.classList.add('is-closing');
-  setTimeout(() => {
+  state.addModalCloseTimer = setTimeout(() => {
     modal.classList.remove('is-closing');
     modal.classList.add('hidden');
     if (card) card.style.transform = '';
@@ -1100,7 +1118,7 @@ function bindGlobalDrag() {
   document.addEventListener('pointermove', (e) => {
     if (state.holdState && e.pointerId === state.holdState.pointerId && !state.drag) {
       const dist = Math.hypot(e.clientX - state.holdState.startX, e.clientY - state.holdState.startY);
-      if (dist > 10) {
+      if (dist > 14) {
         state.holdState.moved = true;
         if (!state.holdState.wiggled) {
           clearHoldTimer();
@@ -1183,13 +1201,6 @@ function bindGlobalDrag() {
         renderTopAndNav();
         renderSummaryStrip();
         gridHighlightSelected(h.cutId);
-      } else {
-        state.selectedCutId = h.cutId;
-        state.suppressClickUntil = Date.now() + 350;
-        renderTopAndNav();
-        renderSummaryStrip();
-        gridHighlightSelected(h.cutId);
-        openInspectorSheet();
       }
     }
   };

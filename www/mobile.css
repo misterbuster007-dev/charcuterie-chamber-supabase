@@ -492,8 +492,8 @@ body {
 }
 
 @keyframes sparkleTwinkle {
-  0%, 100% { opacity: 0.52; }
-  50% { opacity: 0.72; }
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 0.96; }
 }
 
 .vac-baggie-frame {
@@ -584,14 +584,14 @@ body {
   z-index: 10;
 }
 
+/* Strong white crystals with crystal facets + more transparent lower/transparent side */
 .salt-bed-fill {
   position: absolute;
   left: -6px;
   right: -6px;
   bottom: 0;
   width: calc(100% + 12px);
-  height: 70%;
-  opacity: 0.66;
+  height: 74%;
   clip-path: polygon(
     0% 15%,
     6% 10%,
@@ -615,32 +615,32 @@ body {
     0% 100%
   );
   background:
-    conic-gradient(from 45deg at 10% 24%, rgba(255, 255, 255, 0.75) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 22% 33%, rgba(226, 232, 240, 0.65) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 34% 22%, rgba(255, 255, 255, 0.75) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 46% 35%, rgba(203, 213, 225, 0.6) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 58% 23%, rgba(255, 255, 255, 0.75) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 70% 34%, rgba(226, 232, 240, 0.65) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 82% 24%, rgba(255, 255, 255, 0.75) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 92% 32%, rgba(203, 213, 225, 0.6) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 15% 54%, rgba(255, 255, 255, 0.72) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 28% 66%, rgba(203, 213, 225, 0.6) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 41% 52%, rgba(255, 255, 255, 0.72) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 55% 68%, rgba(226, 232, 240, 0.65) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 69% 53%, rgba(255, 255, 255, 0.72) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 84% 65%, rgba(203, 213, 225, 0.6) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 19% 84%, rgba(255, 255, 255, 0.72) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 37% 88%, rgba(226, 232, 240, 0.65) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 56% 83%, rgba(255, 255, 255, 0.72) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 76% 89%, rgba(203, 213, 225, 0.6) 0deg 90deg, transparent 90deg 360deg),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.68) 0%, rgba(248, 250, 252, 0.56) 45%, rgba(226, 232, 240, 0.46) 80%, rgba(203, 213, 225, 0.42) 100%);
+    conic-gradient(from 45deg at 10% 22%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 22% 30%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 34% 20%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 46% 32%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 58% 21%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 70% 31%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 82% 22%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 92% 29%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 15% 48%, rgba(255, 255, 255, 0.92) 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 28% 58%, rgba(255, 255, 255, 0.85) 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 41% 46%, rgba(255, 255, 255, 0.92) 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 55% 60%, rgba(255, 255, 255, 0.82) 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 69% 47%, rgba(255, 255, 255, 0.92) 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 84% 57%, rgba(255, 255, 255, 0.82) 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 20% 78%, rgba(255, 255, 255, 0.55) 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 44% 82%, rgba(255, 255, 255, 0.48) 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 68% 76%, rgba(255, 255, 255, 0.52) 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 86% 84%, rgba(255, 255, 255, 0.42) 0deg 90deg, transparent 90deg 360deg),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(255, 255, 255, 0.72) 38%, rgba(241, 245, 249, 0.34) 72%, rgba(226, 232, 240, 0.14) 100%);
   background-size:
     7px 7px, 6px 6px, 7px 7px, 6px 6px, 7px 7px, 6px 6px,
     7px 7px, 6px 6px, 7px 7px, 6px 6px, 7px 7px, 6px 6px,
-    7px 7px, 6px 6px, 7px 7px, 6px 6px, 7px 7px, 6px 6px,
+    7px 7px, 6px 6px, 6px 6px, 6px 6px, 6px 6px, 6px 6px,
     100% 100%;
   background-repeat: no-repeat;
-  box-shadow: 0 -2px 8px rgba(255, 255, 255, 0.22), inset 0 2px 5px rgba(255, 255, 255, 0.65);
+  box-shadow: 0 -2px 10px rgba(255, 255, 255, 0.42), inset 0 2px 6px rgba(255, 255, 255, 0.96);
   animation: saltWaveDrift 3.6s ease-in-out infinite, sparkleTwinkle 2.8s ease-in-out infinite;
   z-index: 20;
   pointer-events: none;
@@ -909,7 +909,6 @@ body.is-dragging-cut .edge-guide {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: transform 0.18s ease;
 }
 
 #inspector-sheet.is-rising .sheet-panel {
@@ -1038,7 +1037,6 @@ body.is-dragging-cut .edge-guide {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  transition: transform 0.18s ease;
 }
 
 #add-cut-modal .modal-card {
