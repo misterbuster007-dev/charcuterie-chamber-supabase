@@ -287,11 +287,29 @@ function getChamberMeta(zone) {
   return { title: 'EQ Fridge', env: '2–4°C • EQ / Brine' };
 }
 
+function compareManualSortOrder(a, b) {
+  const ao = Number.isFinite(Number(a?.sort_order)) && Number(a.sort_order) > 0
+    ? Number(a.sort_order)
+    : Number.MAX_SAFE_INTEGER;
+  const bo = Number.isFinite(Number(b?.sort_order)) && Number(b.sort_order) > 0
+    ? Number(b.sort_order)
+    : Number.MAX_SAFE_INTEGER;
+  if (ao !== bo) return ao - bo;
+  const aTime = Date.parse(a?.created_at || '') || 0;
+  const bTime = Date.parse(b?.created_at || '') || 0;
+  if (aTime !== bTime) return aTime - bTime;
+  return String(a?.id || '').localeCompare(String(b?.id || ''));
+}
+
 function cutsForTab(tab) {
   if (tab === 'completed') {
-    return state.cuts.filter((c) => c.status === 'completed');
+    return state.cuts
+      .filter((c) => c.status === 'completed')
+      .sort(compareManualSortOrder);
   }
-  return state.cuts.filter((c) => c.status === 'active' && c.zone === tab);
+  return state.cuts
+    .filter((c) => c.status === 'active' && c.zone === tab)
+    .sort(compareManualSortOrder);
 }
 
 function ensureSelectedCut() {
@@ -828,7 +846,12 @@ document.getElementById('btn-save-ferment-hours')?.addEventListener('click', asy
     btn.addEventListener('click', async () => {
       const logId = btn.getAttribute('data-del-log-id');
       const targetCutId = btn.getAttribute('data-cut-id');
-      if (!window.confirm('Delete this weight log entry?')) return;
+      const confirmed = await openConfirmModal({
+        title: 'Delete Weight Log',
+        message: 'Delete this weight log entry?',
+        confirmLabel: 'Delete',
+      });
+      if (!confirmed) return;
       await deleteWeightLog(logId, targetCutId);
       await refreshWorkspace();
       showToast('Deleted weight log.');
@@ -1485,6 +1508,12 @@ function bindGlobalDrag() {
       if (!cut) return;
 
       if (droppedOnTrash) {
+        const confirmed = await openConfirmModal({
+          title: 'Delete Cut',
+          message: `Delete "${cut.name}"? This cannot be undone.`,
+          confirmLabel: 'Delete',
+        });
+        if (!confirmed) return;
         try {
           await deleteCut(cut.id);
           state.cuts = state.cuts.filter((c) => c.id !== cut.id);
@@ -1572,6 +1601,30 @@ function toggleAddZoneFields() {
 function togglePrepHangZoneFields() {
   const z = document.getElementById('prep-hang-zone').value;
   document.getElementById('prep-ferment-target-wrap').classList.toggle('hidden', z !== 'fermentation');
+}
+
+let _confirmResolver = null;
+
+function closeConfirmModal(result = false) {
+  const modal = document.getElementById('confirm-modal');
+  if (modal) modal.classList.add('hidden');
+  if (_confirmResolver) {
+    const resolve = _confirmResolver;
+    _confirmResolver = null;
+    resolve(Boolean(result));
+  }
+}
+
+function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Confirm' } = {}) {
+  const modal = document.getElementById('confirm-modal');
+  if (!modal) return Promise.resolve(window.confirm(message || title));
+  document.getElementById('confirm-modal-title').textContent = title;
+  document.getElementById('confirm-modal-message').textContent = message;
+  document.getElementById('btn-accept-confirm-modal').textContent = confirmLabel;
+  modal.classList.remove('hidden');
+  return new Promise((resolve) => {
+    _confirmResolver = resolve;
+  });
 }
 
 function openPrepHangModalForCut(cut, presetZone = 'curing') {
@@ -1748,7 +1801,12 @@ function bindUIEvents() {
   document.getElementById('btn-sheet-delete-cut').addEventListener('click', async () => {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (!cut) return;
-    if (!window.confirm(`Delete "${cut.name}"?`)) return;
+    const confirmed = await openConfirmModal({
+      title: 'Delete Cut',
+      message: `Delete "${cut.name}"? This cannot be undone.`,
+      confirmLabel: 'Delete',
+    });
+    if (!confirmed) return;
     await deleteCut(cut.id);
     closeInspectorSheet(false);
     await refreshWorkspace();
