@@ -1435,3 +1435,10 @@ body.is-dragging-cut .drag-trash-zone {
 body.is-dragging-cut .cut-card {
   touch-action: none;
 }
+
+body.is-dragging-cut,
+body.is-dragging-cut #chamber-scroll-area {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  touch-action: none;
+}

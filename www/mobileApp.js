@@ -1099,7 +1099,7 @@ function bindChamberHorizontalSwipe() {
   scrollArea.addEventListener(
     'touchstart',
     (e) => {
-      if (state.drag || state.holdState || e.touches.length !== 1) return;
+      if (state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
       const t = e.touches[0];
       const cab = getCabinet();
       if (cab) cab.classList.remove('slide-from-left', 'slide-from-right');
@@ -1117,7 +1117,7 @@ function bindChamberHorizontalSwipe() {
   scrollArea.addEventListener(
     'touchmove',
     (e) => {
-      if (!state.chamberSwipe || state.drag || state.holdState || e.touches.length !== 1) return;
+      if (!state.chamberSwipe || state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
       const t = e.touches[0];
       const dx = t.clientX - state.chamberSwipe.startX;
       const dy = t.clientY - state.chamberSwipe.startY;
@@ -1277,10 +1277,12 @@ function updateEdgeGuideLabels(activeDir = 0) {
   if (leftEl) {
     leftEl.textContent = `‹ ${chamberDisplayLabel(prevTab)}`;
     leftEl.classList.toggle('is-hot', activeDir === -1);
+    leftEl.classList.toggle('hidden', activeDir !== -1);
   }
   if (rightEl) {
     rightEl.textContent = `${chamberDisplayLabel(nextTab)} ›`;
     rightEl.classList.toggle('is-hot', activeDir === 1);
+    rightEl.classList.toggle('hidden', activeDir !== 1);
   }
 
   const highlightedTab = activeDir === -1 ? prevTab : (activeDir === 1 ? nextTab : null);
@@ -1292,7 +1294,7 @@ function updateEdgeGuideLabels(activeDir = 0) {
 
 function updateEdgeSwitch(clientX) {
   const vw = window.innerWidth || 390;
-  const edgePx = 42;
+  const edgePx = 28;
   let dir = 0;
   if (clientX <= edgePx) dir = -1;
   else if (clientX >= vw - edgePx) dir = 1;
@@ -1427,41 +1429,42 @@ function bindGlobalDrag() {
   document.addEventListener('pointermove', (e) => {
     if (state.holdState && e.pointerId === state.holdState.pointerId && !state.drag) {
       const dist = Math.hypot(e.clientX - state.holdState.startX, e.clientY - state.holdState.startY);
-      if (dist > 8) {
+      if (dist > 6) {
         state.holdState.moved = true;
         if (!state.holdState.wiggled) {
           clearHoldTimer();
           state.holdState = null;
           return;
         }
+        if (e.cancelable) e.preventDefault();
         state.drag = {
           pointerId: e.pointerId,
           cutId: state.holdState.cutId,
           card: state.holdState.card,
           reordered: false,
+          hoverTargetId: null,
+          hoverSide: null,
         };
         state.holdState.card.classList.add('is-dragging');
         document.body.classList.add('is-dragging-cut');
-        updateEdgeGuideLabels(0);
         state.suppressClickUntil = Date.now() + 500;
       }
     }
 
     if (state.drag && e.pointerId === state.drag.pointerId) {
+      if (e.cancelable) e.preventDefault();
       updateEdgeSwitch(e.clientX);
       updateDragAutoScroll(e.clientY);
       const overTrash = isOverTrashZone(e.clientX, e.clientY);
       if (!overTrash && state.edgeDir === 0) {
         const hitEl = document.elementFromPoint(e.clientX, e.clientY);
         const targetCard = hitEl ? hitEl.closest('#cuts-grid .cut-card[data-cut-id]') : null;
-        if (!overTrash && state.edgeDir === 0) {
-          updateCardHoverOnly(targetCard, e.clientX, e.clientY);
-        } else {
-          clearCardHoverFeedback();
-        }
+        updateCardHoverOnly(targetCard, e.clientX, e.clientY);
+      } else {
+        clearCardHoverFeedback();
       }
     }
-  });
+  }, { passive: false });
 
   const finishPressOrDrag = async (e, commit) => {
     if (state.drag && e.pointerId === state.drag.pointerId) {
@@ -1471,8 +1474,10 @@ function bindGlobalDrag() {
       const wasReordered = Boolean(d.reordered);
       state.drag = null;
       state.holdState = null;
+      document.body.classList.remove('is-dragging-cut');
       if (d.card) d.card.classList.remove('is-dragging');
       clearCardHoverFeedback();
+      updateEdgeGuideLabels(0);
       clearEdgeState();
 
       if (!commit) return;
