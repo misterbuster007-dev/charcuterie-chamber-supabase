@@ -1412,13 +1412,32 @@ function updateCardHoverOnly(targetCard, clientX, clientY) {
   state.drag.hoverSide = side;
 }
 
-function commitHoverReorderIfAny() {
-  if (!state.drag?.hoverTargetId) return false;
-  const draggedCutId = state.drag.cutId;
-  const targetCutId = state.drag.hoverTargetId;
-  const side = state.drag.hoverSide || 'after';
+function findNearestCutCard(clientX, clientY, excludeCutId = null, maxDist = 96) {
+  let bestCard = null;
+  let bestDist = maxDist;
+  document.querySelectorAll('#cuts-grid .cut-card[data-cut-id]').forEach((card) => {
+    const id = card.getAttribute('data-cut-id');
+    if (!id || id === excludeCutId) return;
+    const r = card.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const dist = Math.hypot(clientX - cx, clientY - cy);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestCard = card;
+    }
+  });
+  return bestCard;
+}
+
+function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, draggedCutId = null) {
+  const targetCutId = hoverTargetId || state.drag?.hoverTargetId;
+  const sourceCutId = draggedCutId || state.drag?.cutId;
+  const side = hoverSide || state.drag?.hoverSide || 'after';
+  if (!targetCutId || !sourceCutId || targetCutId === sourceCutId) return false;
+
   const tabCuts = cutsForTab(state.activeTab);
-  const fromIdx = tabCuts.findIndex((c) => c.id === draggedCutId);
+  const fromIdx = tabCuts.findIndex((c) => c.id === sourceCutId);
   const targetIdx = tabCuts.findIndex((c) => c.id === targetCutId);
   if (fromIdx === -1 || targetIdx === -1) return false;
 
@@ -1481,7 +1500,7 @@ function bindGlobalDrag() {
       const overTrash = isOverTrashZone(e.clientX, e.clientY);
       if (!overTrash && state.edgeDir === 0) {
         const hitEl = document.elementFromPoint(e.clientX, e.clientY);
-        const targetCard = hitEl ? hitEl.closest('#cuts-grid .cut-card[data-cut-id]') : null;
+        const targetCard = (hitEl ? hitEl.closest('#cuts-grid .cut-card[data-cut-id]') : null) || findNearestCutCard(e.clientX, e.clientY, state.drag.cutId);
         updateCardHoverOnly(targetCard, e.clientX, e.clientY);
       } else {
         clearCardHoverFeedback();
@@ -1495,6 +1514,9 @@ function bindGlobalDrag() {
       const droppedOnTrash = commit && isOverTrashZone(e.clientX, e.clientY);
       const landedTab = state.activeTab;
       const wasReordered = Boolean(d.reordered);
+      const savedHoverTargetId = d.hoverTargetId || null;
+      const savedHoverSide = d.hoverSide || null;
+      const savedDraggedCutId = d.cutId;
       state.drag = null;
       state.holdState = null;
       document.body.classList.remove('is-dragging-cut');
@@ -1552,7 +1574,7 @@ function bindGlobalDrag() {
       }
 
       if (cut.zone === landedTab) {
-        const didReorder = commitHoverReorderIfAny() || wasReordered;
+        const didReorder = commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId) || wasReordered;
         if (didReorder) {
           await persistCurrentTabOrder();
           renderAll();
@@ -1957,6 +1979,30 @@ function bindUIEvents() {
       showToast(err.message);
     }
   });
+
+  
+  const bindConfirmBtn = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.confirmBound) return;
+    el.dataset.confirmBound = '1';
+    const onTap = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeConfirmModal(val);
+    };
+    el.addEventListener('click', onTap);
+    el.addEventListener('pointerup', onTap);
+  };
+  bindConfirmBtn('btn-close-confirm-modal', false);
+  bindConfirmBtn('btn-cancel-confirm-modal', false);
+  bindConfirmBtn('btn-accept-confirm-modal', true);
+  const confirmBackdrop = document.getElementById('confirm-modal');
+  if (confirmBackdrop && !confirmBackdrop.dataset.confirmBound) {
+    confirmBackdrop.dataset.confirmBound = '1';
+    confirmBackdrop.addEventListener('click', (ev) => {
+      if (ev.target === confirmBackdrop) closeConfirmModal(false);
+    });
+  }
 
   bindGlobalDrag();
   bindChamberHorizontalSwipe();
