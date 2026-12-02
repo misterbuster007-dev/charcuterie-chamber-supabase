@@ -55,32 +55,56 @@ function computeVisualDimensions(cut) {
   const silhouette = normalizeCutSilhouette(cut?.cut_type, cut?.name);
   const weightRef = Math.max(150, Number(cut?.start_weight_g || cut?.current_weight_g || cut?.green_weight_g || 500));
   const weightNorm = Math.min(1, Math.max(0, (weightRef - 250) / 2250));
-  const scale = 0.82 + weightNorm * 0.42;
+  const scale = 0.8 + weightNorm * 0.34;
 
-  let widthPx = Math.round(44 * scale);
-  let heightPx = Math.round(74 * scale);
+  let widthPx = Math.round(42 * scale);
+  let heightPx = Math.round(68 * scale);
   let cssClass = 'cut-coppa';
 
   if (silhouette === 'tenderloin') {
     cssClass = 'cut-tenderloin';
-    widthPx = Math.round(18 * scale);
-    heightPx = Math.round(84 * scale);
+    widthPx = Math.round(17 * scale);
+    heightPx = Math.round(78 * scale);
   } else if (silhouette === 'pork_leg') {
     cssClass = 'cut-pork-leg';
-    widthPx = Math.round(58 * scale);
-    heightPx = Math.round(86 * scale);
+    widthPx = Math.round(54 * scale);
+    heightPx = Math.round(80 * scale);
   } else if (silhouette === 'salami') {
     cssClass = 'cut-salami';
-    widthPx = Math.round(24 * scale);
-    heightPx = Math.round(78 * scale);
+    widthPx = Math.round(23 * scale);
+    heightPx = Math.round(74 * scale);
   } else if (silhouette === 'fish') {
     cssClass = 'cut-fish';
-    widthPx = Math.round(52 * scale);
-    heightPx = Math.round(64 * scale);
+    widthPx = Math.round(50 * scale);
+    heightPx = Math.round(60 * scale);
   }
 
-  const hookLinePx = Math.max(8, Math.round(18 - (scale - 0.82) * 14));
+  const hookLinePx = Math.max(7, Math.round(14 - (scale - 0.8) * 16));
   return { silhouette, cssClass, widthPx, heightPx, hookLinePx };
+}
+
+function getCutStageTone(cut, m, ferment = null) {
+  if (ferment) {
+    return ferment.tone || 'sky';
+  }
+  const minPct = Number(cut?.target_min_pct) || 30;
+  const maxPct = Number(cut?.target_max_pct) || 35;
+  const loss = Number(m?.lossPct) || 0;
+
+  if (loss > maxPct) return 'rose';
+  if (loss >= minPct) return 'emerald';
+  if (loss >= Math.max(5, minPct - 4)) return 'sky';
+  return 'amber';
+}
+
+function computeCompletionPct(cut, m, ferment = null) {
+  if (ferment) {
+    return Math.min(100, Math.max(0, Math.round(Number(ferment.progressPct) || 0)));
+  }
+  const minPct = Number(cut?.target_min_pct) || 30;
+  const loss = Math.max(0, Number(m?.lossPct) || 0);
+  if (minPct <= 0) return Math.min(100, Math.max(0, Math.round(Number(m?.progressPct) || 0)));
+  return Math.min(100, Math.max(0, Math.round((loss / minPct) * 100)));
 }
 
 function renderProgressRing(pct, color = 'sky', label = '') {
@@ -100,7 +124,7 @@ function renderProgressRing(pct, color = 'sky', label = '') {
   return `
     <div class="ring-overlay" aria-hidden="true">
       <svg class="ring-svg" viewBox="0 0 32 32">
-        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.82)" stroke="rgba(255,255,255,0.16)" stroke-width="2.5"/>
+        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.86)" stroke="rgba(255,255,255,0.16)" stroke-width="2.5"/>
         <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.5"
           stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/>
       </svg>
@@ -109,16 +133,18 @@ function renderProgressRing(pct, color = 'sky', label = '') {
   `;
 }
 
-function renderHangingStage(cut, pct, ringColor, ringLabel) {
+function renderHangingStage(cut, completionPct, ringColor) {
   const dim = computeVisualDimensions(cut);
   return `
-    <div class="hanger-stack" aria-hidden="true">
-      <div class="hook-loop"></div>
-      <div class="hook-line" style="height: ${dim.hookLinePx}px;"></div>
-    </div>
-    <div class="cut-visual-wrap" style="min-height: ${dim.heightPx}px;">
-      <div class="${dim.cssClass}" style="width: ${dim.widthPx}px; height: ${dim.heightPx}px;"></div>
-      ${renderProgressRing(pct, ringColor, ringLabel)}
+    <div class="cut-stage-box">
+      <div class="hanger-stack" aria-hidden="true">
+        <div class="hook-loop"></div>
+        <div class="hook-line" style="height: ${dim.hookLinePx}px;"></div>
+      </div>
+      <div class="cut-visual-wrap" style="height: ${dim.heightPx}px;">
+        <div class="${dim.cssClass}" style="width: ${dim.widthPx}px; height: ${dim.heightPx}px;"></div>
+      </div>
+      ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
     </div>
   `;
 }
@@ -131,32 +157,38 @@ function renderFridgeStage(cut) {
 
   if (method === 'wet_brine') {
     return `
-      <div class="brine-tank-frame">
-        <div class="${dim.cssClass} brine-cut-in-tank" style="width:${w}px;height:${Math.min(h, 52)}px;"></div>
-        <div class="brine-liquid-fill"></div>
-        <svg class="brine-wave-anim" viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0,8 C12,2 24,14 36,8 C48,2 60,14 72,8 C84,2 96,14 108,8 C114,5 117,6 120,8 L120,16 L0,16 Z" fill="rgba(56, 189, 248, 0.34)" />
-          <path d="M0,8 C12,2 24,14 36,8 C48,2 60,14 72,8 C84,2 96,14 108,8 C114,5 117,6 120,8" fill="none" stroke="rgba(186, 230, 253, 0.9)" stroke-width="1.6" />
-          <path d="M0,12 C15,7 27,15 42,11 C57,7 69,15 84,11 C99,7 111,14 120,11" fill="none" stroke="rgba(125, 211, 252, 0.55)" stroke-width="1.1" />
-        </svg>
+      <div class="cut-stage-box cut-stage-box--fridge">
+        <div class="brine-tank-frame">
+          <div class="${dim.cssClass} brine-cut-in-tank" style="width:${w}px;height:${Math.min(h, 52)}px;"></div>
+          <div class="brine-liquid-fill"></div>
+          <svg class="brine-wave-anim" viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,8 C12,2 24,14 36,8 C48,2 60,14 72,8 C84,2 96,14 108,8 C114,5 117,6 120,8 L120,16 L0,16 Z" fill="rgba(56, 189, 248, 0.34)" />
+            <path d="M0,8 C12,2 24,14 36,8 C48,2 60,14 72,8 C84,2 96,14 108,8 C114,5 117,6 120,8" fill="none" stroke="rgba(186, 230, 253, 0.9)" stroke-width="1.6" />
+            <path d="M0,12 C15,7 27,15 42,11 C57,7 69,15 84,11 C99,7 111,14 120,11" fill="none" stroke="rgba(125, 211, 252, 0.55)" stroke-width="1.1" />
+          </svg>
+        </div>
       </div>
     `;
   }
 
   if (method === 'dry_cure') {
     return `
-      <div class="salt-container-frame">
-        <div class="${dim.cssClass} salt-cut-rotated" style="width:${Math.max(24, w)}px;height:${Math.max(46, h)}px;"></div>
-        <div class="salt-bed-fill"></div>
+      <div class="cut-stage-box cut-stage-box--fridge">
+        <div class="salt-container-frame">
+          <div class="${dim.cssClass} salt-cut-rotated" style="width:${Math.max(24, w)}px;height:${Math.max(46, h)}px;"></div>
+          <div class="salt-bed-fill"></div>
+        </div>
       </div>
     `;
   }
 
   return `
-    <div class="vac-baggie-frame">
-      <div class="vac-baggie-seal"></div>
-      <div class="vac-baggie-inner">
-        <div class="${dim.cssClass}" style="width:${w}px;height:${Math.min(h, 62)}px;"></div>
+    <div class="cut-stage-box cut-stage-box--fridge">
+      <div class="vac-baggie-frame">
+        <div class="vac-baggie-seal"></div>
+        <div class="vac-baggie-inner">
+          <div class="${dim.cssClass}" style="width:${w}px;height:${Math.min(h, 62)}px;"></div>
+        </div>
       </div>
     </div>
   `;
@@ -439,19 +471,18 @@ function renderCutsGrid() {
       .map((cut) => {
         const isSelected = cut.id === state.selectedCutId;
         const w = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
-        const m = computeCutMetrics(cut, cut.logs);
         return `
           <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}" data-completed-id="${cut.id}">
             <div class="cut-card-top">
               <span>${cut.start_date || ''}</span>
               <span class="pill-badge emerald">DONE</span>
             </div>
-            ${renderHangingStage(cut, 100, 'emerald', `${Math.round(m.lossPct)}%`)}
+            ${renderHangingStage(cut, 100, 'emerald')}
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
-              <div class="cut-weight">${w > 0 ? `${w}g` : 'Completed'}</div>
+              <div class="cut-weight tone-emerald">${w > 0 ? `${w}g` : 'Completed'}</div>
+              <button type="button" class="mini-btn" data-restore-cut-id="${cut.id}" style="margin-top:3px;">Restore</button>
             </div>
-            <button type="button" class="mini-btn" data-restore-cut-id="${cut.id}">Restore</button>
           </div>
         `;
       })
@@ -494,31 +525,30 @@ function renderCutsGrid() {
             ${renderFridgeStage(cut)}
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
-              <div class="cut-weight">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
+              <div class="cut-weight tone-sky">${w > 0 ? `${w}g` : formatCureMethodName(cut.cure_method)}</div>
+              <div class="cut-meta">${sched.countdownLabel}${cut.ready_date ? ` • ${cut.ready_date}` : ''}</div>
             </div>
-            <div class="cut-meta">${sched.countdownLabel}${cut.ready_date ? ` • ${cut.ready_date}` : ''}</div>
           </div>
         `;
       }
 
       const m = computeCutMetrics(cut, cut.logs);
       const ferment = state.activeTab === 'fermentation' ? computeFermentationInfo(cut) : null;
-      const ringPct = ferment ? ferment.progressPct : m.progressPct;
-      const ringColor = ferment ? ferment.tone : m.statusColor;
-      const ringLabel = `${Math.round(m.lossPct)}%`;
+      const tone = getCutStageTone(cut, m, ferment);
+      const completionPct = computeCompletionPct(cut, m, ferment);
 
       return `
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
           <div class="cut-card-top">
             <span>${cut.start_date || ''}</span>
-            <span class="pill-badge ${m.statusColor === 'emerald' ? 'emerald' : 'amber'}">${m.lossPct.toFixed(1)}%</span>
+            <span class="pill-badge ${tone}">${m.lossPct.toFixed(1)}%</span>
           </div>
-          ${renderHangingStage(cut, ringPct, ringColor, ringLabel)}
+          ${renderHangingStage(cut, completionPct, tone)}
           <div class="cut-card-info">
             <div class="cut-name">${cut.name}</div>
-            <div class="cut-weight">[${w}g / ${cut.start_weight_g}g]</div>
+            <div class="cut-weight tone-${tone}">[${w}g / ${cut.start_weight_g}g]</div>
+            <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
           </div>
-          <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
         </div>
       `;
     })
