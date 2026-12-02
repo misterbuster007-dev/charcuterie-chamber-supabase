@@ -41,7 +41,6 @@
         <div id="active-chamber-env" class="chamber-sub">2–4°C • EQ / Brine</div>
       </div>
       <div class="top-bar-right">
-        <button id="btn-open-add-cut" type="button" class="btn-primary-sm">+ Add Cut</button>
         <button id="btn-sign-out" type="button" class="icon-btn-muted" aria-label="Sign Out">Exit</button>
       </div>
     </header>
@@ -59,22 +58,16 @@
     </main>
 
     <!-- Fixed Bottom Navigation Bar -->
-    <nav class="bottom-nav" aria-label="Chambers and Logger">
+    <nav class="bottom-nav" aria-label="Chambers and Add Cut">
       <button type="button" data-nav-tab="fridge" class="nav-tab is-active">
         <span class="nav-label">EQ Fridge</span>
-        <span id="count-fridge" class="nav-count">0</span>
       </button>
       <button type="button" data-nav-tab="curing" class="nav-tab">
-        <span class="nav-label">Curing</span>
-        <span id="count-curing" class="nav-count">0</span>
+        <span class="nav-label">Curing Chamber</span>
       </button>
+      <button id="btn-open-add-cut" type="button" class="nav-fab-circle" aria-label="Add Cut">+</button>
       <button type="button" data-nav-tab="fermentation" class="nav-tab">
-        <span class="nav-label">Ferment</span>
-        <span id="count-fermentation" class="nav-count">0</span>
-      </button>
-      <button type="button" data-nav-tab="inspector" class="nav-tab">
-        <span class="nav-label">Log / Cut</span>
-        <span id="count-selected" class="nav-count">•</span>
+        <span class="nav-label">Fermentation Chamber</span>
       </button>
     </nav>
   </div>

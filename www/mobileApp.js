@@ -102,12 +102,17 @@ function renderTopAndNav() {
   document.getElementById('active-chamber-title').textContent = meta.title;
   document.getElementById('active-chamber-env').textContent = meta.env;
 
-  document.getElementById('count-fridge').textContent = String(activeCutsInZone('fridge').length);
-  document.getElementById('count-curing').textContent = String(activeCutsInZone('curing').length);
-  document.getElementById('count-fermentation').textContent = String(activeCutsInZone('fermentation').length);
-
-  const selected = ensureSelectedCut();
-  document.getElementById('count-selected').textContent = selected ? `${Math.round(getLatestCutWeight(selected, selected.logs))}g` : '—';
+  const fridgeEl = document.getElementById('count-fridge');
+  const curingEl = document.getElementById('count-curing');
+  const fermEl = document.getElementById('count-fermentation');
+  const selEl = document.getElementById('count-selected');
+  if (fridgeEl) fridgeEl.textContent = String(activeCutsInZone('fridge').length);
+  if (curingEl) curingEl.textContent = String(activeCutsInZone('curing').length);
+  if (fermEl) fermEl.textContent = String(activeCutsInZone('fermentation').length);
+  if (selEl) {
+    const selected = ensureSelectedCut();
+    selEl.textContent = selected ? `${Math.round(getLatestCutWeight(selected, selected.logs))}g` : '—';
+  }
 
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
     const tab = btn.getAttribute('data-nav-tab');
@@ -617,6 +622,10 @@ function bindUIEvents() {
   document.getElementById('inspector-sheet').addEventListener('click', (e) => {
     if (e.target.id === 'inspector-sheet') closeInspectorSheet();
   });
+  const sheetPanel = document.querySelector('#inspector-sheet .sheet-panel');
+  if (sheetPanel) {
+    sheetPanel.addEventListener('touchmove', (e) => e.stopPropagation(), { passive: true });
+  }
 
   document.getElementById('sheet-cut-select').addEventListener('change', (e) => {
     state.selectedCutId = e.target.value;
