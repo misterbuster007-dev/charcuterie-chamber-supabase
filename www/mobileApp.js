@@ -1275,6 +1275,7 @@ function clearEdgeState() {
     state.edgeTimer = null;
   }
   clearDragAutoScroll();
+  clearHoveredNavTabs();
   setEdgeGuideTargetTheme(document.getElementById('edge-guide-left'), null, false);
   setEdgeGuideTargetTheme(document.getElementById('edge-guide-right'), null, false);
   document.body.classList.remove('is-dragging-cut');
@@ -1321,7 +1322,7 @@ function syncEdgeGuidesToCabinet() {
   if (trashEl) {
     const inset = 0;
     const w = Math.max(160, Math.round(r.width - inset * 2));
-    const bottomOffset = Math.max(96, Math.round(window.innerHeight - r.bottom + 10));
+    const bottomOffset = Math.max(72, Math.round(window.innerHeight - r.bottom + 2));
     trashEl.style.width = `${w}px`;
     trashEl.style.left = `${Math.round(r.left + inset)}px`;
     trashEl.style.right = 'auto';
@@ -1412,6 +1413,29 @@ function updateEdgeSwitch(clientX) {
       }, 620);
     }
   }
+}
+
+
+function getHoveredNavTab(clientX, clientY) {
+  let matchedTab = null;
+  document.querySelectorAll('.bottom-nav .nav-tab[data-nav-tab]').forEach((btn) => {
+    const tab = btn.getAttribute('data-nav-tab');
+    const rect = btn.getBoundingClientRect();
+    const isHit = rect.width > 0 && rect.height > 0 &&
+      clientX >= rect.left - 4 && clientX <= rect.right + 4 &&
+      clientY >= rect.top - 8 && clientY <= rect.bottom + 8;
+    btn.classList.toggle('is-drop-hot', Boolean(isHit));
+    if (isHit && CHAMBERS_ORDER.includes(tab)) {
+      matchedTab = tab;
+    }
+  });
+  return matchedTab;
+}
+
+function clearHoveredNavTabs() {
+  document.querySelectorAll('.bottom-nav .nav-tab[data-nav-tab]').forEach((btn) => {
+    btn.classList.remove('is-drop-hot');
+  });
 }
 
 function isOverTrashZone(clientX, clientY) {
@@ -1608,10 +1632,11 @@ function bindGlobalDrag() {
 
     if (state.drag && e.pointerId === state.drag.pointerId) {
       if (e.cancelable) e.preventDefault();
+      const hoveredNavTab = getHoveredNavTab(e.clientX, e.clientY);
       updateEdgeSwitch(e.clientX);
       updateDragAutoScroll(e.clientY);
       const overTrash = isOverTrashZone(e.clientX, e.clientY);
-      if (!overTrash && state.edgeDir === 0) {
+      if (!overTrash && !hoveredNavTab && state.edgeDir === 0) {
         const hitEl = document.elementFromPoint(e.clientX, e.clientY);
         const targetCard = (hitEl ? hitEl.closest('#cuts-grid .cut-card[data-cut-id]') : null) || findNearestCutCard(e.clientX, e.clientY, state.drag.cutId);
         updateCardHoverOnly(targetCard, e.clientX, e.clientY);
@@ -1625,11 +1650,13 @@ function bindGlobalDrag() {
     if (state.drag && e.pointerId === state.drag.pointerId) {
       const d = state.drag;
       const droppedOnTrash = commit && isOverTrashZone(e.clientX, e.clientY);
-      const edgeTargetTab = commit ? getActiveEdgeTargetTab() : null;
-      const landedTab = edgeTargetTab || state.activeTab;
+      const navDropTab = commit && !droppedOnTrash ? getHoveredNavTab(e.clientX, e.clientY) : null;
+      const edgeTargetTab = commit && !droppedOnTrash && !navDropTab ? getActiveEdgeTargetTab() : null;
+      const targetChamberTab = navDropTab || edgeTargetTab || null;
+      const landedTab = targetChamberTab || state.activeTab;
       const wasReordered = Boolean(d.reordered);
-      const savedHoverTargetId = edgeTargetTab ? null : (d.hoverTargetId || null);
-      const savedHoverSide = edgeTargetTab ? null : (d.hoverSide || null);
+      const savedHoverTargetId = targetChamberTab ? null : (d.hoverTargetId || null);
+      const savedHoverSide = targetChamberTab ? null : (d.hoverSide || null);
       const savedDraggedCutId = d.cutId;
       state.drag = null;
       state.holdState = null;
@@ -1703,7 +1730,7 @@ function bindGlobalDrag() {
         await moveCutBetweenChambers(cut, landedTab, state.chambers);
         cut.zone = landedTab;
         await placeCutAtTargetPosition(cut.id, landedTab, savedHoverTargetId, savedHoverSide);
-        if (edgeTargetTab && state.activeTab !== landedTab) {
+        if (targetChamberTab && state.activeTab !== landedTab) {
           switchToTabWithDirection(landedTab, state.edgeDir || 1);
         }
         state.selectedCutId = cut.id;
@@ -1713,7 +1740,7 @@ function bindGlobalDrag() {
       }
 
       if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
-        if (edgeTargetTab && state.activeTab !== landedTab) {
+        if (targetChamberTab && state.activeTab !== landedTab) {
           switchToTabWithDirection(landedTab, -1);
         }
         const draggedId = cut.id;

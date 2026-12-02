@@ -1562,3 +1562,41 @@ body.is-dragging-cut .drag-trash-zone {
   font-weight: 600;
   font-family: ui-monospace, monospace;
 }
+
+/* Per-chamber active & drag-drop highlight colors on bottom nav buttons */
+.bottom-nav .nav-tab[data-nav-tab="fridge"].is-active,
+.bottom-nav .nav-tab[data-nav-tab="fridge"].is-drop-hot,
+.bottom-nav .nav-tab[data-nav-tab="fridge"].is-edge-target {
+  color: var(--sky);
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.bottom-nav .nav-tab[data-nav-tab="curing"].is-active,
+.bottom-nav .nav-tab[data-nav-tab="curing"].is-drop-hot,
+.bottom-nav .nav-tab[data-nav-tab="curing"].is-edge-target {
+  color: var(--amber);
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.bottom-nav .nav-tab[data-nav-tab="fermentation"].is-active,
+.bottom-nav .nav-tab[data-nav-tab="fermentation"].is-drop-hot,
+.bottom-nav .nav-tab[data-nav-tab="fermentation"].is-edge-target {
+  color: var(--emerald);
+  background: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.65);
+}
+
+.bottom-nav .nav-tab[data-nav-tab="completed"].is-active,
+.bottom-nav .nav-tab[data-nav-tab="completed"].is-drop-hot,
+.bottom-nav .nav-tab[data-nav-tab="completed"].is-edge-target {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.22);
+  border-color: rgba(148, 163, 184, 0.65);
+}
+
+.bottom-nav .nav-tab.is-drop-hot {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
