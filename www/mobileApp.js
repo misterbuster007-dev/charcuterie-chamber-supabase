@@ -90,6 +90,21 @@ function computeVisualDimensions(cut) {
   return { silhouette, cssClass, widthPx, heightPx, hookLinePx };
 }
 
+function formatShortDate(isoStr) {
+  if (!isoStr) return '';
+  const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[3]}/${m[2]}/${m[1].slice(-2)}`;
+  return String(isoStr).slice(0, 8);
+}
+
+function fridgePillTone(cut) {
+  const raw = String(cut?.sheet_status || '').toLowerCase();
+  if (raw.includes('post') || raw.includes('done') || raw.includes('finish')) return 'emerald';
+  if (raw.includes('ferment')) return 'rose';
+  if (raw.includes('mid') || raw.includes('cure') && !raw.includes('eq')) return 'amber';
+  return 'sky';
+}
+
 function getCutStageTone(cut, m, ferment = null) {
   if (ferment) {
     return ferment.tone || 'sky';
@@ -177,6 +192,7 @@ function renderFridgeStage(cut) {
         <div class="salt-container-frame">
           <div class="${dim.cssClass} salt-cut-rotated" style="width:${Math.max(24, w)}px;height:${Math.max(46, h)}px;"></div>
           <div class="salt-bed-fill"></div>
+          <div class="salt-specks-layer"></div>
         </div>
       </div>
     `;
@@ -476,7 +492,7 @@ function renderCutsGrid() {
         return `
           <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}" data-completed-id="${cut.id}">
             <div class="cut-card-top">
-              <span>${cut.start_date || ''}</span>
+              <span>${formatShortDate(cut.start_date)}</span>
               <span class="pill-badge emerald">DONE</span>
             </div>
             ${renderHangingStage(cut, 100, 'emerald')}
@@ -518,12 +534,13 @@ function renderCutsGrid() {
       if (state.activeTab === 'fridge') {
         const sched = computeFridgeScheduleInfo(cut);
         const statusLabel = normalizeFridgeStatus(cut.sheet_status);
+        const pillTone = fridgePillTone(cut);
         const skyHex = TONE_HEX.sky;
         return `
           <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
-              <span>${cut.start_date || ''}</span>
-              <span class="pill-badge">${statusLabel}</span>
+              <span>${formatShortDate(cut.start_date)}</span>
+              <span class="pill-badge ${pillTone}">${statusLabel}</span>
             </div>
             ${renderFridgeStage(cut)}
             <div class="cut-card-info">
@@ -544,7 +561,7 @@ function renderCutsGrid() {
       return `
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
           <div class="cut-card-top">
-            <span>${cut.start_date || ''}</span>
+            <span>${formatShortDate(cut.start_date)}</span>
             <span class="pill-badge ${tone}">${m.lossPct.toFixed(1)}%</span>
           </div>
           ${renderHangingStage(cut, completionPct, tone)}
