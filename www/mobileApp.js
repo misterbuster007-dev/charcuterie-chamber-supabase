@@ -245,18 +245,32 @@ function cutsForTab(tab) {
 }
 
 function ensureSelectedCut() {
+  const inCurrent = cutsForTab(state.activeTab);
+  if (inCurrent.length) {
+    if (!inCurrent.some((c) => c.id === state.selectedCutId)) {
+      state.selectedCutId = inCurrent[0].id;
+    }
+    return state.cuts.find((c) => c.id === state.selectedCutId) || inCurrent[0];
+  }
+
   const active = state.cuts.filter((c) => c.status === 'active');
-  if (!active.length) {
-    state.selectedCutId = '';
-    return null;
+  if (active.length) {
+    if (!active.some((c) => c.id === state.selectedCutId)) {
+      state.selectedCutId = active[0].id;
+    }
+    return state.cuts.find((c) => c.id === state.selectedCutId) || active[0];
   }
-  let found = active.find((c) => c.id === state.selectedCutId);
-  if (!found) {
-    const inTab = cutsForTab(state.activeTab);
-    found = inTab[0] || active[0];
-    state.selectedCutId = found.id;
+
+  const completed = state.cuts.filter((c) => c.status === 'completed');
+  if (completed.length) {
+    if (!completed.some((c) => c.id === state.selectedCutId)) {
+      state.selectedCutId = completed[0].id;
+    }
+    return state.cuts.find((c) => c.id === state.selectedCutId) || completed[0];
   }
-  return found;
+
+  state.selectedCutId = '';
+  return null;
 }
 
 function renderTopAndNav() {
@@ -277,42 +291,76 @@ function renderSummaryStrip() {
   const cuts = cutsForTab(state.activeTab);
 
   if (state.activeTab === 'completed') {
-    if (!cuts.length) {
-      strip.innerHTML = `<div class="summary-row"><span class="mono" style="color:var(--muted)">No completed cuts yet.</span></div>`;
-      return;
-    }
-    strip.innerHTML =
-      `<div class="summary-totals"><span>Completed: <strong>${cuts.length}</strong></span></div>` +
-      cuts.map((c) => {
-        const w = getLatestCutWeight(c, c.logs);
-        return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g final` : 'Completed'}</span></div>`;
-      }).join('');
+    const totalFinalG = cuts.reduce((sum, c) => sum + (getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || 0), 0);
+    const rowsHtml = cuts.length
+      ? cuts
+          .map((c) => {
+            const w = getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || 0;
+            const m = computeCutMetrics(c, c.logs);
+            const lossLabel = Number(c.start_weight_g) > 0 && w > 0 ? ` • ${m.lossPct.toFixed(1)}%` : '';
+            return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g${lossLabel}` : 'Completed'}</span></div>`;
+          })
+          .join('')
+      : `<div class="summary-row"><span class="mono" style="color:var(--muted)">No completed cuts yet.</span></div>`;
+
+    strip.innerHTML = `
+      <div class="summary-totals">
+        <span>Completed: <strong>${cuts.length}</strong></span>
+        <span>Final Mass: <strong style="color:var(--emerald)">${totalFinalG.toFixed(0)}g</strong></span>
+      </div>
+      <div class="summary-scroll-body">${rowsHtml}</div>
+    `;
     return;
   }
 
   if (!cuts.length) {
-    strip.innerHTML = `<div class="summary-row"><span class="mono" style="color:var(--muted)">No active cuts in ${getChamberMeta(state.activeTab).title}. Tap <strong>+</strong> to start one.</span></div>`;
+    strip.innerHTML = `
+      <div class="summary-totals">
+        <span>${getChamberMeta(state.activeTab).title}</span>
+        <span>Active: <strong>0</strong></span>
+      </div>
+      <div class="summary-scroll-body">
+        <div class="summary-row"><span class="mono" style="color:var(--muted)">No active cuts. Tap <strong>+</strong> to add one.</span></div>
+      </div>
+    `;
     return;
   }
 
   if (state.activeTab === 'fridge') {
-    strip.innerHTML = cuts
-      .map((c) => {
-        const sched = computeFridgeScheduleInfo(c);
-        const w = getLatestCutWeight(c, c.logs);
-        return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g • ` : ''}${sched.countdownLabel}</span></div>`;
-      })
-      .join('');
+    const totalMeatG = cuts.reduce((sum, c) => sum + (getLatestCutWeight(c, c.logs) || 0), 0);
+    strip.innerHTML = `
+      <div class="summary-totals">
+        <span>EQ Fridge: <strong>${cuts.length}</strong></span>
+        <span>Total: <strong style="color:var(--sky)">${totalMeatG.toFixed(0)}g</strong></span>
+      </div>
+      <div class="summary-scroll-body">
+        ${cuts
+          .map((c) => {
+            const sched = computeFridgeScheduleInfo(c);
+            const w = getLatestCutWeight(c, c.logs);
+            return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g • ` : ''}${sched.countdownLabel}</span></div>`;
+          })
+          .join('')}
+      </div>
+    `;
     return;
   }
 
   if (state.activeTab === 'fermentation') {
-    strip.innerHTML = cuts
-      .map((c) => {
-        const f = computeFermentationInfo(c);
-        return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${f ? f.badgeText : '48–72h'}</span></div>`;
-      })
-      .join('');
+    strip.innerHTML = `
+      <div class="summary-totals">
+        <span>Fermenting: <strong>${cuts.length}</strong></span>
+        <span style="color:var(--emerald)">20–24°C • 85–90% RH</span>
+      </div>
+      <div class="summary-scroll-body">
+        ${cuts
+          .map((c) => {
+            const f = computeFermentationInfo(c);
+            return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${f ? f.badgeText : '48–72h'}</span></div>`;
+          })
+          .join('')}
+      </div>
+    `;
     return;
   }
 
@@ -332,12 +380,14 @@ function renderSummaryStrip() {
       <span>Curr: <strong style="color:var(--amber)">${currTotal.toFixed(0)}g</strong></span>
       <span>Target: <strong style="color:var(--emerald)">${expTotal.toFixed(0)}g</strong></span>
     </div>
-    ${cuts
-      .map((c) => {
-        const m = computeCutMetrics(c, c.logs);
-        return `<div class="summary-row"><span>${c.name}</span><span class="mono">${m.lossPct.toFixed(1)}% • ${m.estFinishText}</span></div>`;
-      })
-      .join('')}
+    <div class="summary-scroll-body">
+      ${cuts
+        .map((c) => {
+          const m = computeCutMetrics(c, c.logs);
+          return `<div class="summary-row"><span>${c.name}</span><span class="mono">${m.lossPct.toFixed(1)}% • ${m.estFinishText}</span></div>`;
+        })
+        .join('')}
+    </div>
   `;
 }
 
@@ -370,10 +420,11 @@ function renderCutsGrid() {
   if (state.activeTab === 'completed') {
     grid.innerHTML = cuts
       .map((cut) => {
-        const w = getLatestCutWeight(cut, cut.logs);
+        const isSelected = cut.id === state.selectedCutId;
+        const w = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
         const m = computeCutMetrics(cut, cut.logs);
         return `
-          <div class="cut-card cut-card--completed" data-completed-id="${cut.id}">
+          <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}" data-completed-id="${cut.id}">
             <div class="cut-card-top">
               <span>${cut.start_date || ''}</span>
               <span class="pill-badge emerald">DONE</span>
@@ -381,7 +432,7 @@ function renderCutsGrid() {
             ${renderHangingStage(cut, 100, 'emerald', `${Math.round(m.lossPct)}%`)}
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
-              <div class="cut-weight">${w > 0 ? `${w}g` : `${cut.start_weight_g || ''}g`}</div>
+              <div class="cut-weight">${w > 0 ? `${w}g` : 'Completed'}</div>
             </div>
             <button type="button" class="mini-btn" data-restore-cut-id="${cut.id}">Restore</button>
           </div>
@@ -390,6 +441,7 @@ function renderCutsGrid() {
       .join('');
 
     grid.querySelectorAll('[data-restore-cut-id]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => e.stopPropagation());
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const target = state.cuts.find((c) => c.id === btn.getAttribute('data-restore-cut-id'));
@@ -400,6 +452,10 @@ function renderCutsGrid() {
         await refreshWorkspace();
         showToast(`Restored "${target.name}".`);
       });
+    });
+
+    grid.querySelectorAll('.cut-card[data-cut-id]').forEach((card) => {
+      bindCardPressGestures(card, card.getAttribute('data-cut-id'));
     });
     return;
   }
@@ -506,7 +562,10 @@ function gridHighlightSelected(cutId) {
 }
 
 function renderInspectorSheet() {
-  const active = state.cuts.filter((c) => c.status === 'active');
+  const candidates = state.activeTab === 'completed'
+    ? state.cuts.filter((c) => c.status === 'completed')
+    : state.cuts.filter((c) => c.status === 'active');
+
   const select = document.getElementById('sheet-cut-select');
   const weightForm = document.getElementById('sheet-weight-form');
   const prepBtn = document.getElementById('btn-sheet-prep-hang');
@@ -515,34 +574,52 @@ function renderInspectorSheet() {
   const editBtn = document.getElementById('btn-sheet-edit-cut');
   const delBtn = document.getElementById('btn-sheet-delete-cut');
 
-  select.innerHTML = active.length
-    ? active.map((c) => `<option value="${c.id}" ${c.id === state.selectedCutId ? 'selected' : ''}>${c.name}</option>`).join('')
-    : `<option value="">No active cuts</option>`;
+  select.innerHTML = candidates.length
+    ? candidates.map((c) => `<option value="${c.id}" ${c.id === state.selectedCutId ? 'selected' : ''}>${c.name}</option>`).join('')
+    : `<option value="">No cuts</option>`;
 
-  const cut = active.find((c) => c.id === state.selectedCutId) || null;
+  const cut = candidates.find((c) => c.id === state.selectedCutId) || state.cuts.find((c) => c.id === state.selectedCutId) || null;
+  const isCompletedCut = cut?.status === 'completed';
   const hasAnyActionTarget = Boolean(cut);
+
   pullBtn.disabled = !hasAnyActionTarget;
   editBtn.disabled = !hasAnyActionTarget;
   delBtn.disabled = !hasAnyActionTarget;
 
   if (!cut) {
-    document.getElementById('sheet-cut-name').textContent = 'No Active Cut';
-    document.getElementById('sheet-cut-meta').textContent = 'Add a cut to get started';
+    document.getElementById('sheet-cut-name').textContent = 'No Cut Selected';
+    document.getElementById('sheet-cut-meta').textContent = 'Add or select a cut';
     document.getElementById('sheet-metrics-box').innerHTML = '';
     weightForm.classList.add('hidden');
     prepBtn.classList.add('hidden');
     moveBtn.classList.add('hidden');
+    pullBtn.textContent = 'Pull / Complete';
     document.getElementById('sheet-history-list').innerHTML = '';
     renderCompletedSection();
     return;
   }
 
-  const isFridge = cut.zone === 'fridge';
-  const latestW = getLatestCutWeight(cut, cut.logs);
+  const isFridge = !isCompletedCut && cut.zone === 'fridge';
+  const latestW = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
   document.getElementById('sheet-cut-name').textContent = cut.name;
-  document.getElementById('sheet-cut-badge').textContent = isFridge ? normalizeFridgeStatus(cut.sheet_status) : cut.zone.toUpperCase();
+  document.getElementById('sheet-cut-badge').textContent = isCompletedCut
+    ? 'COMPLETED'
+    : (isFridge ? normalizeFridgeStatus(cut.sheet_status) : cut.zone.toUpperCase());
 
-  if (isFridge) {
+  if (isCompletedCut) {
+    const m = computeCutMetrics(cut, cut.logs);
+    document.getElementById('sheet-cut-meta').textContent = `Completed • Final: ${latestW > 0 ? `${latestW}g` : '—'}`;
+    document.getElementById('sheet-metrics-box').innerHTML = `
+      <div class="summary-row"><span>Final Weight</span><strong class="mono">${latestW > 0 ? `${latestW}g` : '—'}</strong></div>
+      <div class="summary-row"><span>Start Weight</span><span class="mono">${cut.start_weight_g || '—'}g</span></div>
+      <div class="summary-row"><span>Total Loss</span><span class="mono">${m.lossPct.toFixed(1)}%</span></div>
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+    `;
+    weightForm.classList.add('hidden');
+    prepBtn.classList.add('hidden');
+    moveBtn.classList.add('hidden');
+    pullBtn.textContent = 'Restore Cut';
+  } else if (isFridge) {
     const sched = computeFridgeScheduleInfo(cut);
     document.getElementById('sheet-cut-meta').textContent = `${formatCureMethodName(cut.cure_method)} • ${sched.countdownLabel}`;
     document.getElementById('sheet-metrics-box').innerHTML = `
@@ -553,6 +630,7 @@ function renderInspectorSheet() {
     weightForm.classList.add('hidden');
     prepBtn.classList.remove('hidden');
     moveBtn.classList.add('hidden');
+    pullBtn.textContent = 'Pull / Complete';
   } else {
     const m = computeCutMetrics(cut, cut.logs);
     const ferment = cut.zone === 'fermentation' ? computeFermentationInfo(cut) : null;
@@ -567,6 +645,7 @@ function renderInspectorSheet() {
     prepBtn.classList.add('hidden');
     moveBtn.classList.remove('hidden');
     moveBtn.textContent = cut.zone === 'fermentation' ? 'Move to Curing' : 'Move to Ferment';
+    pullBtn.textContent = 'Pull / Complete';
 
     const weightInput = document.getElementById('sheet-weight-input');
     if (document.activeElement !== weightInput) {
@@ -680,20 +759,38 @@ function setActiveTab(tab) {
 }
 
 function openInspectorSheet() {
-  const panel = document.querySelector('#inspector-sheet .sheet-panel');
-  if (panel) {
-    panel.style.transform = '';
-    panel.scrollTop = 0;
-  }
+  const sheet = document.getElementById('inspector-sheet');
+  const panel = sheet?.querySelector('.sheet-panel');
+  if (!sheet || !panel) return;
+  panel.style.transform = '';
+  panel.scrollTop = 0;
+  state.sheetSwipe = null;
   renderInspectorSheet();
-  document.getElementById('inspector-sheet').classList.remove('hidden');
+  sheet.classList.remove('is-closing', 'is-rising', 'hidden');
+  void sheet.offsetWidth;
+  sheet.classList.add('is-rising');
 }
 
-function closeInspectorSheet() {
-  const panel = document.querySelector('#inspector-sheet .sheet-panel');
-  if (panel) panel.style.transform = '';
+function closeInspectorSheet(animated = true) {
+  const sheet = document.getElementById('inspector-sheet');
+  const panel = sheet?.querySelector('.sheet-panel');
+  if (!sheet || sheet.classList.contains('hidden')) return;
   state.sheetSwipe = null;
-  document.getElementById('inspector-sheet').classList.add('hidden');
+  if (panel) panel.style.transform = '';
+
+  if (!animated) {
+    sheet.classList.remove('is-rising', 'is-closing');
+    sheet.classList.add('hidden');
+    return;
+  }
+
+  sheet.classList.remove('is-rising');
+  sheet.classList.add('is-closing');
+  setTimeout(() => {
+    sheet.classList.remove('is-closing');
+    sheet.classList.add('hidden');
+    if (panel) panel.style.transform = '';
+  }, 210);
 }
 
 function openAddCutModal() {
@@ -716,19 +813,31 @@ function openAddCutModal() {
   document.getElementById('new-ferment-hours').value = '48';
   toggleAddZoneFields();
 
-  modal.classList.remove('is-rising');
-  modal.classList.remove('hidden');
+  modal.classList.remove('is-closing', 'is-rising', 'hidden');
   void modal.offsetWidth;
   modal.classList.add('is-rising');
 }
 
-function closeAddCutModal() {
+function closeAddCutModal(animated = true) {
   const modal = document.getElementById('add-cut-modal');
   const card = modal.querySelector('.modal-card');
-  if (card) card.style.transform = '';
+  if (!modal || modal.classList.contains('hidden')) return;
   state.addModalSwipe = null;
+  if (card) card.style.transform = '';
+
+  if (!animated) {
+    modal.classList.remove('is-rising', 'is-closing');
+    modal.classList.add('hidden');
+    return;
+  }
+
   modal.classList.remove('is-rising');
-  modal.classList.add('hidden');
+  modal.classList.add('is-closing');
+  setTimeout(() => {
+    modal.classList.remove('is-closing');
+    modal.classList.add('hidden');
+    if (card) card.style.transform = '';
+  }, 210);
 }
 
 /* Plus (+) Tap or Swipe Up -> Rise from Bottom */
@@ -785,14 +894,14 @@ function bindPlusFabGestures() {
   });
 }
 
-/* Close Add Cut Sheet on Backdrop Tap or Swipe Down */
+/* Close Add Cut Sheet on Backdrop Tap or Swipe Down with Slide Animation */
 function bindAddCutDismissGestures() {
   const modal = document.getElementById('add-cut-modal');
   const card = modal?.querySelector('.modal-card');
   if (!modal || !card) return;
 
   modal.addEventListener('click', (e) => {
-    if (e.target === modal) closeAddCutModal();
+    if (e.target === modal) closeAddCutModal(true);
   });
 
   card.addEventListener(
@@ -828,8 +937,8 @@ function bindAddCutDismissGestures() {
     if (!state.addModalSwipe) return;
     const { draggingDown, deltaY } = state.addModalSwipe;
     state.addModalSwipe = null;
-    if (draggingDown && deltaY > 110) {
-      closeAddCutModal();
+    if (draggingDown && deltaY > 95) {
+      closeAddCutModal(true);
     } else {
       card.style.transform = '';
     }
@@ -891,7 +1000,7 @@ function bindChamberHorizontalSwipe() {
   scrollArea.addEventListener('touchcancel', resetSwipe, { passive: true });
 }
 
-/* Swipe Down on Logging Sheet to Minimize/Close */
+/* Swipe Down on Logging Sheet to Close with Slide Animation */
 function bindSheetSwipeToClose() {
   const sheet = document.getElementById('inspector-sheet');
   const panel = sheet?.querySelector('.sheet-panel');
@@ -932,8 +1041,8 @@ function bindSheetSwipeToClose() {
     if (!state.sheetSwipe) return;
     const { draggingDown, deltaY } = state.sheetSwipe;
     state.sheetSwipe = null;
-    if (draggingDown && deltaY > 110) {
-      closeInspectorSheet();
+    if (draggingDown && deltaY > 95) {
+      closeInspectorSheet(true);
     } else {
       panel.style.transform = '';
     }
@@ -1025,7 +1134,22 @@ function bindGlobalDrag() {
 
       if (!commit) return;
       const cut = state.cuts.find((c) => c.id === d.cutId);
-      if (!cut || cut.zone === landedTab || landedTab === 'completed') return;
+      if (!cut) return;
+
+      if (cut.status === 'completed') {
+        if (landedTab !== 'completed') {
+          await restoreCutToActive(cut, state.chambers);
+          if (cut.zone !== landedTab && ['fridge', 'curing', 'fermentation'].includes(landedTab)) {
+            await moveCutBetweenChambers({ ...cut, status: 'active' }, landedTab, state.chambers);
+          }
+          state.selectedCutId = cut.id;
+          await refreshWorkspace();
+          showToast(`Restored "${cut.name}" to ${getChamberMeta(landedTab).title}.`);
+        }
+        return;
+      }
+
+      if (cut.zone === landedTab || landedTab === 'completed') return;
 
       if (cut.zone === 'fridge' && (landedTab === 'curing' || landedTab === 'fermentation')) {
         openPrepHangModalForCut(cut, landedTab);
@@ -1175,9 +1299,9 @@ function bindUIEvents() {
     btn.addEventListener('click', () => setActiveTab(btn.getAttribute('data-nav-tab')));
   });
 
-  document.getElementById('btn-close-inspector-sheet').addEventListener('click', closeInspectorSheet);
+  document.getElementById('btn-close-inspector-sheet').addEventListener('click', () => closeInspectorSheet(true));
   document.getElementById('inspector-sheet').addEventListener('click', (e) => {
-    if (e.target.id === 'inspector-sheet') closeInspectorSheet();
+    if (e.target.id === 'inspector-sheet') closeInspectorSheet(true);
   });
 
   document.getElementById('sheet-cut-select').addEventListener('change', (e) => {
@@ -1202,7 +1326,7 @@ function bindUIEvents() {
       await addWeightLog(cut.id, { weightG, loggedDate, note });
       document.getElementById('sheet-log-note').value = '';
       await refreshWorkspace();
-      closeInspectorSheet();
+      closeInspectorSheet(true);
       showToast(`Logged ${weightG}g for "${cut.name}".`);
     } catch (err) {
       showToast(err.message);
@@ -1223,14 +1347,22 @@ function bindUIEvents() {
     showToast(`Moved "${cut.name}" to ${getChamberMeta(nextZone).title}.`);
   });
 
-  document.getElementById('btn-sheet-pull-complete').addEventListener('click', () => {
+  document.getElementById('btn-sheet-pull-complete').addEventListener('click', async () => {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (!cut) return;
+    if (cut.status === 'completed') {
+      await restoreCutToActive(cut, state.chambers);
+      state.activeTab = cut.zone || 'curing';
+      closeInspectorSheet(false);
+      await refreshWorkspace();
+      showToast(`Restored "${cut.name}".`);
+      return;
+    }
     if (cut.zone === 'fridge') {
-      completeCut(cut).then(async () => {
-        await refreshWorkspace();
-        showToast(`Completed "${cut.name}".`);
-      });
+      await completeCut(cut);
+      closeInspectorSheet(false);
+      await refreshWorkspace();
+      showToast(`Completed "${cut.name}".`);
     } else {
       openPullModalForCut(cut, 'finish_complete');
     }
@@ -1246,7 +1378,7 @@ function bindUIEvents() {
     if (!cut) return;
     if (!window.confirm(`Delete "${cut.name}"?`)) return;
     await deleteCut(cut.id);
-    closeInspectorSheet();
+    closeInspectorSheet(false);
     await refreshWorkspace();
     showToast(`Deleted "${cut.name}".`);
   });
@@ -1260,8 +1392,8 @@ function bindUIEvents() {
   bindPlusFabGestures();
   bindAddCutDismissGestures();
   document.getElementById('new-cut-zone').addEventListener('change', toggleAddZoneFields);
-  document.getElementById('btn-close-add-cut').addEventListener('click', closeAddCutModal);
-  document.getElementById('btn-cancel-add-cut').addEventListener('click', closeAddCutModal);
+  document.getElementById('btn-close-add-cut').addEventListener('click', () => closeAddCutModal(true));
+  document.getElementById('btn-cancel-add-cut').addEventListener('click', () => closeAddCutModal(true));
 
   document.getElementById('add-cut-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1286,7 +1418,7 @@ function bindUIEvents() {
         },
         state.chambers
       );
-      closeAddCutModal();
+      closeAddCutModal(false);
       state.activeTab = zone;
       state.selectedCutId = created.id;
       await refreshWorkspace();
@@ -1321,7 +1453,7 @@ function bindUIEvents() {
         state.chambers
       );
       document.getElementById('prep-hang-modal').classList.add('hidden');
-      closeInspectorSheet();
+      closeInspectorSheet(false);
       state.activeTab = zone;
       await refreshWorkspace();
       showToast(`Hung "${cut.name}".`);
@@ -1358,7 +1490,7 @@ function bindUIEvents() {
     }
 
     document.getElementById('pull-modal').classList.add('hidden');
-    closeInspectorSheet();
+    closeInspectorSheet(false);
     await refreshWorkspace();
   });
 
