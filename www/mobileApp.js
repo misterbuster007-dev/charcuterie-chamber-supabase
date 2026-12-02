@@ -636,8 +636,6 @@ function renderInspectorSheet() {
   const candidates = state.activeTab === 'completed'
     ? state.cuts.filter((c) => c.status === 'completed')
     : state.cuts.filter((c) => c.status === 'active');
-
-  const select =;
   const weightForm = document.getElementById('sheet-weight-form');
   const prepBtn = document.getElementById('btn-sheet-prep-hang');
   const moveBtn = document.getElementById('btn-sheet-move-chamber');
@@ -1430,12 +1428,6 @@ function bindUIEvents() {
   document.getElementById('inspector-sheet').addEventListener('click', (e) => {
     if (e.target.id === 'inspector-sheet') closeInspectorSheet(true);
   });
-
-      state.selectedCutId = e.target.value;
-    renderInspectorSheet();
-    renderCutsGrid();
-  });
-
   document.getElementById('sheet-weight-input').addEventListener('input', () => {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     updateLossPreview(cut);
