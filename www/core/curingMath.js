@@ -193,7 +193,7 @@ export function computeCutMetrics(cut, logs = []) {
 
   const zone = cut?.zone || 'curing';
   let statusColor = 'amber';
-  let statusText = zone === 'fermentation' ? 'Fermenting' : 'Curing';
+  let statusText = zone === 'fermentation' ? 'Fermentation' : 'Curing';
 
   if (clampedLoss >= Math.min(lossMin, lossMax) && clampedLoss <= Math.max(lossMin, lossMax) + 2) {
     statusColor = 'emerald';
@@ -247,7 +247,8 @@ export function computeFridgeScheduleInfo(cut, refIsoDate = todayIsoDate()) {
 }
 
 export function computeFermentationInfo(cut, nowMs = Date.now()) {
-  if ((cut?.zone || '') !== 'fermentation') return null;
+  if ((cut?.zone || "") !== "fermentation") return null;
+  const targetHours = Math.max(1, Number(cut?.fermentation_target_hours ?? cut?.fermentationTargetHours ?? 48) || 48);
   const startRaw =
     cut?.fermentation_started_at ??
     cut?.fermentationStartedAt ??
@@ -259,36 +260,42 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
   if (!startObj) {
     return {
       elapsedHours: 0,
-      startedText: '—',
-      window48hText: '—',
-      window72hText: '—',
-      badgeText: '0.0h / 48–72h',
-      statusLabel: 'Awaiting start timestamp',
-      tone: 'amber',
+      targetHours,
+      progressPct: 0,
+      startedText: "—",
+      endDateText: "—",
+      window48hText: "—",
+      window72hText: "—",
+      badgeText: `0% · 0.0h / ${targetHours}h`,
+      statusLabel: "Fermentation — awaiting start",
+      tone: "amber",
     };
   }
 
   const elapsedHours = Math.max(0, (nowMs - startObj.getTime()) / 3600000);
+  const progressPct = Math.min(100, Math.max(0, (elapsedHours / targetHours) * 100));
+  const endObj = new Date(startObj.getTime() + targetHours * 3600000);
   const date48 = new Date(startObj.getTime() + 48 * 3600000);
   const date72 = new Date(startObj.getTime() + 72 * 3600000);
+  const remainingHours = Math.max(0, targetHours - elapsedHours);
 
-  let statusLabel = `${Math.max(0, 48 - elapsedHours).toFixed(1)}h until 48h window`;
-  let tone = 'sky';
+  let statusLabel = `Fermentation · ${remainingHours.toFixed(1)}h left (${targetHours}h target)`;
+  let tone = "sky";
 
-  if (elapsedHours >= 48 && elapsedHours <= 72) {
-    statusLabel = `In 48–72h window (${(72 - elapsedHours).toFixed(1)}h left before 72h)`;
-    tone = 'emerald';
-  } else if (elapsedHours > 72) {
-    statusLabel = `Past 72h by ${(elapsedHours - 72).toFixed(1)}h — transfer to curing`;
-    tone = 'rose';
+  if (elapsedHours >= targetHours) {
+    statusLabel = `Fermentation target reached (${targetHours}h)`;
+    tone = "emerald";
   }
 
   return {
     elapsedHours,
+    targetHours,
+    progressPct,
     startedText: formatShortDateTime(startObj),
+    endDateText: formatShortDateTime(endObj),
     window48hText: formatShortDateTime(date48),
     window72hText: formatShortDateTime(date72),
-    badgeText: `${elapsedHours.toFixed(1)}h / 48–72h`,
+    badgeText: `${Math.round(progressPct)}% · ${elapsedHours.toFixed(1)}h / ${targetHours}h`,
     statusLabel,
     tone,
   };
