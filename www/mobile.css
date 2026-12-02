@@ -644,15 +644,15 @@ body {
   z-index: 10;
 }
 
-/* Stationary Salt Bed: Even Translucent White Across Full Bed + Sparkling Crystals */
+/* Stationary Salt Bed: Full-Bed Opaque White -> Translucent Reveal + Sparkling Crystals */
 @keyframes saltEvenFadeSparkle {
   0%, 100% {
-    opacity: 0.42;
-    filter: brightness(1);
+    opacity: 0.24;
+    filter: brightness(0.98);
   }
   50% {
-    opacity: 0.72;
-    filter: brightness(1.16);
+    opacity: 0.99;
+    filter: brightness(1.08);
   }
 }
 
@@ -686,33 +686,33 @@ body {
     0% 100%
   );
   background:
-    conic-gradient(from 45deg at 11% 24%, rgba(255, 255, 255, 0.96) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 25% 42%, rgba(255, 255, 255, 0.90) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 39% 28%, rgba(255, 255, 255, 0.98) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 53% 46%, rgba(255, 255, 255, 0.88) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 67% 26%, rgba(255, 255, 255, 0.96) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 81% 44%, rgba(255, 255, 255, 0.92) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 18% 68%, rgba(255, 255, 255, 0.94) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 46% 72%, rgba(255, 255, 255, 0.96) 0deg 90deg, transparent 90deg 360deg),
-    conic-gradient(from 45deg at 74% 69%, rgba(255, 255, 255, 0.92) 0deg 90deg, transparent 90deg 360deg),
-    radial-gradient(circle at 8% 36%, rgba(255, 255, 255, 0.98) 0px, rgba(255, 255, 255, 0.98) 1.4px, transparent 1.7px),
-    radial-gradient(circle at 22% 56%, rgba(255, 255, 255, 0.92) 0px, rgba(255, 255, 255, 0.92) 1.5px, transparent 1.8px),
-    radial-gradient(circle at 34% 38%, rgba(255, 255, 255, 0.98) 0px, rgba(255, 255, 255, 0.98) 1.4px, transparent 1.7px),
-    radial-gradient(circle at 50% 58%, rgba(255, 255, 255, 0.94) 0px, rgba(255, 255, 255, 0.94) 1.5px, transparent 1.8px),
-    radial-gradient(circle at 62% 39%, rgba(255, 255, 255, 0.98) 0px, rgba(255, 255, 255, 0.98) 1.4px, transparent 1.7px),
-    radial-gradient(circle at 78% 55%, rgba(255, 255, 255, 0.92) 0px, rgba(255, 255, 255, 0.92) 1.5px, transparent 1.8px),
-    radial-gradient(circle at 90% 37%, rgba(255, 255, 255, 0.98) 0px, rgba(255, 255, 255, 0.98) 1.4px, transparent 1.7px),
-    radial-gradient(circle at 29% 82%, rgba(255, 255, 255, 0.95) 0px, rgba(255, 255, 255, 0.95) 1.4px, transparent 1.7px),
-    radial-gradient(circle at 66% 83%, rgba(255, 255, 255, 0.95) 0px, rgba(255, 255, 255, 0.95) 1.4px, transparent 1.7px),
-    rgba(255, 255, 255, 0.78);
+    conic-gradient(from 45deg at 11% 24%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 25% 42%, #f8fafc 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 39% 28%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 53% 46%, #f1f5f9 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 67% 26%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 81% 44%, #f8fafc 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 18% 68%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 46% 72%, #ffffff 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 74% 69%, #f8fafc 0deg 90deg, transparent 90deg 360deg),
+    radial-gradient(circle at 8% 36%, #ffffff 0px, #ffffff 1.4px, transparent 1.7px),
+    radial-gradient(circle at 22% 56%, #ffffff 0px, #ffffff 1.5px, transparent 1.8px),
+    radial-gradient(circle at 34% 38%, #ffffff 0px, #ffffff 1.4px, transparent 1.7px),
+    radial-gradient(circle at 50% 58%, #ffffff 0px, #ffffff 1.5px, transparent 1.8px),
+    radial-gradient(circle at 62% 39%, #ffffff 0px, #ffffff 1.4px, transparent 1.7px),
+    radial-gradient(circle at 78% 55%, #ffffff 0px, #ffffff 1.5px, transparent 1.8px),
+    radial-gradient(circle at 90% 37%, #ffffff 0px, #ffffff 1.4px, transparent 1.7px),
+    radial-gradient(circle at 29% 82%, #ffffff 0px, #ffffff 1.4px, transparent 1.7px),
+    radial-gradient(circle at 66% 83%, #ffffff 0px, #ffffff 1.4px, transparent 1.7px),
+    #ffffff;
   background-size:
     7px 7px, 7px 7px, 7px 7px, 7px 7px, 7px 7px, 7px 7px,
     7px 7px, 7px 7px, 7px 7px,
     100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
     100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%;
   background-repeat: no-repeat;
-  box-shadow: 0 -1px 8px rgba(255, 255, 255, 0.35), inset 0 1px 4px rgba(255, 255, 255, 0.75);
-  animation: saltEvenFadeSparkle 2.8s ease-in-out infinite;
+  box-shadow: 0 -1px 8px rgba(255, 255, 255, 0.45), inset 0 1px 4px rgba(255, 255, 255, 0.9);
+  animation: saltEvenFadeSparkle 3s ease-in-out infinite;
   z-index: 20;
   pointer-events: none;
 }
