@@ -28,7 +28,7 @@ import {
   computeFermentationInfo,
 } from './core/curingMath.js';
 
-const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation'];
+const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
 const state = {
   session: null,
@@ -37,6 +37,7 @@ const state = {
   activeTab: 'fridge',
   selectedCutId: '',
   completedOpen: false,
+  holdState: null,
   drag: null,
   chamberSwipe: null,
   sheetSwipe: null,
@@ -157,6 +158,19 @@ function renderFridgeStage(cut) {
   `;
 }
 
+function ensureBottomNavFourthTab() {
+  const nav = document.querySelector('.bottom-nav');
+  if (!nav) return;
+  if (!nav.querySelector('[data-nav-tab="completed"]')) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nav-tab';
+    btn.setAttribute('data-nav-tab', 'completed');
+    btn.innerHTML = `<span class="nav-label">Done</span>`;
+    nav.appendChild(btn);
+  }
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast');
   const txt = document.getElementById('toast-text');
@@ -180,6 +194,9 @@ function setAuthError(msg) {
 }
 
 function getChamberMeta(zone) {
+  if (zone === 'completed') {
+    return { title: 'Completed Cuts', env: 'Finished & Archived' };
+  }
   const found = state.chambers.find((c) => c.zone_key === zone);
   if (found) {
     return {
@@ -192,8 +209,11 @@ function getChamberMeta(zone) {
   return { title: 'EQ Fridge', env: '2–4°C • EQ / Brine' };
 }
 
-function activeCutsInZone(zone) {
-  return state.cuts.filter((c) => c.status === 'active' && c.zone === zone);
+function cutsForTab(tab) {
+  if (tab === 'completed') {
+    return state.cuts.filter((c) => c.status === 'completed');
+  }
+  return state.cuts.filter((c) => c.status === 'active' && c.zone === tab);
 }
 
 function ensureSelectedCut() {
@@ -204,7 +224,7 @@ function ensureSelectedCut() {
   }
   let found = active.find((c) => c.id === state.selectedCutId);
   if (!found) {
-    const inTab = activeCutsInZone(state.activeTab);
+    const inTab = cutsForTab(state.activeTab);
     found = inTab[0] || active[0];
     state.selectedCutId = found.id;
   }
@@ -212,6 +232,7 @@ function ensureSelectedCut() {
 }
 
 function renderTopAndNav() {
+  ensureBottomNavFourthTab();
   const meta = getChamberMeta(state.activeTab);
   document.getElementById('active-chamber-title').textContent = meta.title;
   document.getElementById('active-chamber-env').textContent = meta.env;
@@ -224,7 +245,20 @@ function renderTopAndNav() {
 
 function renderSummaryStrip() {
   const strip = document.getElementById('chamber-summary-strip');
-  const cuts = activeCutsInZone(state.activeTab);
+  const cuts = cutsForTab(state.activeTab);
+
+  if (state.activeTab === 'completed') {
+    if (!cuts.length) {
+      strip.innerHTML = `<span class="mono" style="color:var(--muted)">No completed cuts yet.</span>`;
+      return;
+    }
+    strip.innerHTML = `<div class="summary-totals"><span>Completed: <strong>${cuts.length}</strong></span></div>` +
+      cuts.slice(0, 3).map((c) => {
+        const w = getLatestCutWeight(c, c.logs);
+        return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g final` : 'Completed'}</span></div>`;
+      }).join('');
+    return;
+  }
 
   if (!cuts.length) {
     strip.innerHTML = `<span class="mono" style="color:var(--muted)">No active cuts in ${getChamberMeta(state.activeTab).title}. Tap <strong>+</strong> below to start one.</span>`;
@@ -282,7 +316,7 @@ function renderSummaryStrip() {
 
 function renderCutsGrid() {
   const grid = document.getElementById('cuts-grid');
-  const cuts = activeCutsInZone(state.activeTab);
+  const cuts = cutsForTab(state.activeTab);
   const meta = getChamberMeta(state.activeTab);
 
   let cabinet = grid.closest('.fridge-cabinet-shell');
@@ -303,6 +337,43 @@ function renderCutsGrid() {
 
   if (!cuts.length) {
     grid.innerHTML = `<div class="empty-state">Nothing in ${meta.title} right now. Swipe left/right to switch chambers.</div>`;
+    return;
+  }
+
+  if (state.activeTab === 'completed') {
+    grid.innerHTML = cuts
+      .map((cut) => {
+        const w = getLatestCutWeight(cut, cut.logs);
+        const m = computeCutMetrics(cut, cut.logs);
+        return `
+          <div class="cut-card cut-card--completed" data-completed-id="${cut.id}">
+            <div class="cut-card-top">
+              <span>${cut.start_date || ''}</span>
+              <span class="pill-badge emerald">DONE</span>
+            </div>
+            ${renderHangingStage(cut, 100, 'emerald', `${Math.round(m.lossPct)}%`)}
+            <div class="cut-card-info">
+              <div class="cut-name">${cut.name}</div>
+              <div class="cut-weight">${w > 0 ? `${w}g` : `${cut.start_weight_g || ''}g`}</div>
+            </div>
+            <button type="button" class="mini-btn" data-restore-cut-id="${cut.id}">Restore</button>
+          </div>
+        `;
+      })
+      .join('');
+
+    grid.querySelectorAll('[data-restore-cut-id]').forEach((btn) => {
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const target = state.cuts.find((c) => c.id === btn.getAttribute('data-restore-cut-id'));
+        if (!target) return;
+        await restoreCutToActive(target, state.chambers);
+        state.selectedCutId = target.id;
+        state.activeTab = target.zone || 'curing';
+        await refreshWorkspace();
+        showToast(`Restored "${target.name}".`);
+      });
+    });
     return;
   }
 
@@ -353,15 +424,60 @@ function renderCutsGrid() {
     })
     .join('');
 
-  grid.querySelectorAll('.cut-card').forEach((card) => {
+  grid.querySelectorAll('.cut-card[data-cut-id]').forEach((card) => {
     const cutId = card.getAttribute('data-cut-id');
-    card.addEventListener('click', () => {
-      if (Date.now() < state.suppressClickUntil) return;
+    bindCardPressGestures(card, cutId);
+  });
+}
+
+function triggerCardWiggle(card) {
+  card.classList.remove('is-wiggling');
+  void card.offsetWidth;
+  card.classList.add('is-wiggling');
+  setTimeout(() => card.classList.remove('is-wiggling'), 450);
+}
+
+function clearHoldTimer() {
+  if (state.holdState?.timer) {
+    clearTimeout(state.holdState.timer);
+  }
+}
+
+/* Tap = Wiggle | Hold (without dragging) = Open Log Menu | Hold + Drag = Move Between Chambers */
+function bindCardPressGestures(card, cutId) {
+  card.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    clearHoldTimer();
+    card.classList.remove('is-holding');
+
+    const holdEntry = {
+      pointerId: e.pointerId,
+      cutId,
+      card,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+      holdReady: false,
+      timer: null,
+    };
+
+    holdEntry.timer = setTimeout(() => {
+      if (!state.holdState || state.holdState.pointerId !== e.pointerId) return;
+      holdEntry.holdReady = true;
       state.selectedCutId = cutId;
-      renderAll();
-      openInspectorSheet();
-    });
-    bindCardTouchDrag(card, cutId);
+      card.classList.add('is-holding');
+      renderTopAndNav();
+      renderSummaryStrip();
+      gridHighlightSelected(cutId);
+    }, 360);
+
+    state.holdState = holdEntry;
+  });
+}
+
+function gridHighlightSelected(cutId) {
+  document.querySelectorAll('#cuts-grid .cut-card[data-cut-id]').forEach((el) => {
+    el.classList.toggle('is-selected', el.getAttribute('data-cut-id') === cutId);
   });
 }
 
@@ -586,6 +702,7 @@ function bindChamberHorizontalSwipe() {
 
       if (!state.chamberSwipe.lockedHorizontal && Math.abs(dx) > 14 && Math.abs(dx) > Math.abs(dy) * 1.45) {
         state.chamberSwipe.lockedHorizontal = true;
+        clearHoldTimer();
       }
 
       if (state.chamberSwipe.lockedHorizontal && !state.chamberSwipe.triggered && Math.abs(dx) > 64) {
@@ -681,9 +798,10 @@ function updateEdgeSwitch(clientX) {
   document.getElementById('edge-guide-left')?.classList.toggle('is-hot', dir === -1);
   document.getElementById('edge-guide-right')?.classList.toggle('is-hot', dir === 1);
 
-  const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
-  const nextIdx = (curIdx + dir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
-  const targetTab = CHAMBERS_ORDER[nextIdx];
+  const activeChambers = ['fridge', 'curing', 'fermentation'];
+  const curIdx = Math.max(0, activeChambers.indexOf(state.activeTab));
+  const nextIdx = (curIdx + dir + activeChambers.length) % activeChambers.length;
+  const targetTab = activeChambers[nextIdx];
 
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
     const t = btn.getAttribute('data-nav-tab');
@@ -703,71 +821,88 @@ function updateEdgeSwitch(clientX) {
   }
 }
 
-function bindCardTouchDrag(card, cutId) {
-  card.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0 && e.pointerType === 'mouse') return;
-    state.drag = {
-      pointerId: e.pointerId,
-      cutId,
-      card,
-      startX: e.clientX,
-      startY: e.clientY,
-      active: false,
-    };
-  });
-}
-
 function bindGlobalDrag() {
   document.addEventListener('pointermove', (e) => {
-    if (!state.drag || e.pointerId !== state.drag.pointerId) return;
-    const dist = Math.hypot(e.clientX - state.drag.startX, e.clientY - state.drag.startY);
-    if (!state.drag.active && dist > 8) {
-      state.drag.active = true;
-      state.suppressClickUntil = Date.now() + 500;
-      state.drag.card.classList.add('is-dragging');
-      document.body.classList.add('is-dragging-cut');
+    if (state.holdState && e.pointerId === state.holdState.pointerId && !state.drag) {
+      const dist = Math.hypot(e.clientX - state.holdState.startX, e.clientY - state.holdState.startY);
+      if (dist > 10) {
+        state.holdState.moved = true;
+        if (!state.holdState.holdReady) {
+          clearHoldTimer();
+          state.holdState = null;
+          return;
+        }
+        state.drag = {
+          pointerId: e.pointerId,
+          cutId: state.holdState.cutId,
+          card: state.holdState.card,
+        };
+        state.holdState.card.classList.remove('is-holding');
+        state.holdState.card.classList.add('is-dragging');
+        document.body.classList.add('is-dragging-cut');
+        state.suppressClickUntil = Date.now() + 500;
+      }
     }
-    if (state.drag.active) {
+
+    if (state.drag && e.pointerId === state.drag.pointerId) {
       updateEdgeSwitch(e.clientX);
     }
   });
 
-  const finishDrag = async (commit) => {
-    if (!state.drag) return;
-    const d = state.drag;
-    state.drag = null;
-    d.card.classList.remove('is-dragging');
-    const landedTab = state.activeTab;
-    clearEdgeState();
+  const finishPressOrDrag = async (e, commit) => {
+    if (state.drag && e.pointerId === state.drag.pointerId) {
+      const d = state.drag;
+      state.drag = null;
+      state.holdState = null;
+      d.card.classList.remove('is-dragging', 'is-holding');
+      const landedTab = state.activeTab;
+      clearEdgeState();
 
-    if (!d.active || !commit) return;
-    const cut = state.cuts.find((c) => c.id === d.cutId);
-    if (!cut || cut.zone === landedTab) return;
+      if (!commit) return;
+      const cut = state.cuts.find((c) => c.id === d.cutId);
+      if (!cut || cut.zone === landedTab || landedTab === 'completed') return;
 
-    if (cut.zone === 'fridge' && (landedTab === 'curing' || landedTab === 'fermentation')) {
-      openPrepHangModalForCut(cut, landedTab);
+      if (cut.zone === 'fridge' && (landedTab === 'curing' || landedTab === 'fermentation')) {
+        openPrepHangModalForCut(cut, landedTab);
+        return;
+      }
+
+      if ((cut.zone === 'curing' || cut.zone === 'fermentation') && (landedTab === 'curing' || landedTab === 'fermentation')) {
+        await moveCutBetweenChambers(cut, landedTab, state.chambers);
+        state.selectedCutId = cut.id;
+        await refreshWorkspace();
+        showToast(`Moved "${cut.name}" to ${getChamberMeta(landedTab).title}.`);
+        return;
+      }
+
+      if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
+        openPullModalForCut(cut, 'eq_mid_cure');
+      }
       return;
     }
 
-    if ((cut.zone === 'curing' || cut.zone === 'fermentation') && (landedTab === 'curing' || landedTab === 'fermentation')) {
-      await moveCutBetweenChambers(cut, landedTab, state.chambers);
-      state.selectedCutId = cut.id;
-      await refreshWorkspace();
-      showToast(`Moved "${cut.name}" to ${getChamberMeta(landedTab).title}.`);
-      return;
-    }
+    if (state.holdState && e.pointerId === state.holdState.pointerId) {
+      const h = state.holdState;
+      clearHoldTimer();
+      state.holdState = null;
+      h.card.classList.remove('is-holding');
 
-    if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
-      openPullModalForCut(cut, 'eq_mid_cure');
+      if (!commit || h.moved) return;
+
+      if (h.holdReady) {
+        state.selectedCutId = h.cutId;
+        state.suppressClickUntil = Date.now() + 350;
+        openInspectorSheet();
+      } else {
+        state.selectedCutId = h.cutId;
+        gridHighlightSelected(h.cutId);
+        triggerCardWiggle(h.card);
+      }
     }
   };
 
-  document.addEventListener('pointerup', (e) => {
-    if (state.drag && e.pointerId === state.drag.pointerId) finishDrag(true);
-  });
-  document.addEventListener('pointercancel', (e) => {
-    if (state.drag && e.pointerId === state.drag.pointerId) finishDrag(false);
-  });
+  document.addEventListener('pointerup', (e) => finishPressOrDrag(e, true));
+  document.addEventListener('pointercancel', (e) => finishPressOrDrag(e, false));
 }
 
 /* Modals */
@@ -830,6 +965,8 @@ function openEditModalForCut(cut) {
 }
 
 function bindUIEvents() {
+  ensureBottomNavFourthTab();
+
   document.getElementById('auth-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     setAuthError('');
@@ -952,7 +1089,8 @@ function bindUIEvents() {
   /* Add Cut Modal */
   document.getElementById('btn-open-add-cut').addEventListener('click', () => {
     document.getElementById('add-cut-form').reset();
-    document.getElementById('new-cut-zone').value = CHAMBERS_ORDER.includes(state.activeTab) ? state.activeTab : 'fridge';
+    const defaultZone = ['fridge', 'curing', 'fermentation'].includes(state.activeTab) ? state.activeTab : 'fridge';
+    document.getElementById('new-cut-zone').value = defaultZone;
     document.getElementById('new-fridge-start').value = todayIsoDate();
     document.getElementById('new-fridge-ready').value = formatOffsetIsoDate(7);
     document.getElementById('new-chamber-start').value = todayIsoDate();
