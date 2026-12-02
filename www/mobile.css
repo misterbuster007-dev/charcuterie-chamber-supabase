@@ -1505,3 +1505,48 @@ body.is-dragging-cut .drag-trash-zone {
   color: #fff1f2;
   transform: scale(1.01) !important;
 }
+
+/* Translucent edge-guide zone colors per target chamber */
+.edge-guide.edge-theme--fridge {
+  background: rgba(56, 189, 248, 0.20);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+.edge-guide.edge-theme--fridge.is-hot {
+  background: rgba(56, 189, 248, 0.38);
+  border-color: #38bdf8;
+  color: #f0f9ff;
+}
+
+.edge-guide.edge-theme--curing {
+  background: rgba(245, 158, 11, 0.20);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+}
+.edge-guide.edge-theme--curing.is-hot {
+  background: rgba(245, 158, 11, 0.38);
+  border-color: #f59e0b;
+  color: #fffbeb;
+}
+
+.edge-guide.edge-theme--fermentation {
+  background: rgba(52, 211, 153, 0.20);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+.edge-guide.edge-theme--fermentation.is-hot {
+  background: rgba(52, 211, 153, 0.38);
+  border-color: #34d399;
+  color: #ecfdf5;
+}
+
+.edge-guide.edge-theme--completed {
+  background: rgba(148, 163, 184, 0.22);
+  border-color: rgba(148, 163, 184, 0.55);
+  color: #e2e8f0;
+}
+.edge-guide.edge-theme--completed.is-hot {
+  background: rgba(148, 163, 184, 0.40);
+  border-color: #cbd5e1;
+  color: #f8fafc;
+}

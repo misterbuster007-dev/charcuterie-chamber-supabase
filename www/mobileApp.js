@@ -1268,7 +1268,8 @@ function clearEdgeState() {
     state.edgeTimer = null;
   }
   clearDragAutoScroll();
-  applyCabinetPreviewZone(null);
+  setEdgeGuideTargetTheme(document.getElementById('edge-guide-left'), null, false);
+  setEdgeGuideTargetTheme(document.getElementById('edge-guide-right'), null, false);
   document.body.classList.remove('is-dragging-cut');
   const leftEl = document.getElementById('edge-guide-left');
   const rightEl = document.getElementById('edge-guide-right');
@@ -1292,38 +1293,50 @@ function syncEdgeGuidesToCabinet() {
   const trashEl = document.getElementById('drag-trash-zone');
   if (!cab) return;
   const r = cab.getBoundingClientRect();
-  if (!r.height) return;
+  if (!r.height || !r.width) return;
+
+  const topPx = Math.round(r.top + 8);
+  const hPx = Math.max(120, Math.round(r.height - 68));
+
   if (leftEl) {
-    leftEl.style.top = `${Math.round(r.top)}px`;
-    leftEl.style.height = `${Math.round(r.height)}px`;
+    leftEl.style.left = `${Math.round(r.left + 2)}px`;
+    leftEl.style.top = `${topPx}px`;
+    leftEl.style.height = `${hPx}px`;
     leftEl.style.bottom = 'auto';
   }
   if (rightEl) {
-    rightEl.style.top = `${Math.round(r.top)}px`;
-    rightEl.style.height = `${Math.round(r.height)}px`;
+    rightEl.style.right = 'auto';
+    rightEl.style.left = `${Math.round(r.right - 40)}px`;
+    rightEl.style.top = `${topPx}px`;
+    rightEl.style.height = `${hPx}px`;
     rightEl.style.bottom = 'auto';
   }
   if (trashEl) {
-    const pad = 10;
-    const w = Math.max(160, Math.round(r.width - pad * 2));
+    const inset = 10;
+    const w = Math.max(160, Math.round(r.width - inset * 2));
+    const bottomOffset = Math.max(96, Math.round(window.innerHeight - r.bottom + 10));
     trashEl.style.width = `${w}px`;
-    trashEl.style.left = `${Math.round(r.left + pad)}px`;
+    trashEl.style.left = `${Math.round(r.left + inset)}px`;
+    trashEl.style.right = 'auto';
     trashEl.style.transform = 'none';
-    trashEl.style.bottom = '96px';
+    trashEl.style.bottom = `${bottomOffset}px`;
   }
 }
 
-function applyCabinetPreviewZone(previewTab = null) {
-  const cab = document.querySelector('#chamber-scroll-area .fridge-cabinet-shell');
-  if (!cab) return;
-  cab.classList.remove(
-    'preview-zone--fridge',
-    'preview-zone--curing',
-    'preview-zone--fermentation',
-    'preview-zone--completed'
+function setEdgeGuideTargetTheme(el, targetTab, isHot) {
+  if (!el) return;
+  el.classList.remove(
+    'is-hot',
+    'edge-theme--fridge',
+    'edge-theme--curing',
+    'edge-theme--fermentation',
+    'edge-theme--completed'
   );
-  if (previewTab && ['fridge', 'curing', 'fermentation', 'completed'].includes(previewTab)) {
-    cab.classList.add(`preview-zone--${previewTab}`);
+  if (targetTab && ['fridge', 'curing', 'fermentation', 'completed'].includes(targetTab)) {
+    el.classList.add(`edge-theme--${targetTab}`);
+  }
+  if (isHot) {
+    el.classList.add('is-hot');
   }
 }
 
@@ -1346,17 +1359,16 @@ function updateEdgeGuideLabels(activeDir = 0) {
   const rightEl = document.getElementById('edge-guide-right');
   if (leftEl) {
     leftEl.textContent = `‹ ${chamberDisplayLabel(prevTab)}`;
-    leftEl.classList.toggle('is-hot', activeDir === -1);
     leftEl.classList.toggle('hidden', activeDir !== -1);
+    setEdgeGuideTargetTheme(leftEl, prevTab, activeDir === -1);
   }
   if (rightEl) {
     rightEl.textContent = `${chamberDisplayLabel(nextTab)} ›`;
-    rightEl.classList.toggle('is-hot', activeDir === 1);
     rightEl.classList.toggle('hidden', activeDir !== 1);
+    setEdgeGuideTargetTheme(rightEl, nextTab, activeDir === 1);
   }
 
   const targetTab = activeDir === -1 ? prevTab : (activeDir === 1 ? nextTab : null);
-  applyCabinetPreviewZone(targetTab);
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
     const t = btn.getAttribute('data-nav-tab');
     btn.classList.toggle('is-edge-target', Boolean(targetTab && t === targetTab));
@@ -1656,6 +1668,8 @@ function bindGlobalDrag() {
       }
 
       if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
+        const draggedId = cut.id;
+        state.selectedCutId = draggedId;
         openPullModalForCut(cut, 'eq_mid_cure', { equalizationOnly: true });
         return;
       }
@@ -1753,7 +1767,9 @@ function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {})
   document.getElementById('pull-eq-ready-date').value = formatOffsetIsoDate(7);
   document.getElementById('pull-notes').value = cut.notes || '';
   document.getElementById('pull-eq-options').classList.toggle('hidden', resolvedMode === 'finish_complete');
-  document.getElementById('pull-modal').classList.remove('hidden');
+  const pm = document.getElementById('pull-modal');
+  pm.dataset.targetCutId = cut.id;
+  pm.classList.remove('hidden');
 }
 
 function openEditModalForCut(cut) {
@@ -1985,7 +2001,8 @@ function bindUIEvents() {
 
   document.getElementById('pull-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    const targetId = document.getElementById('pull-modal').dataset.targetCutId || state.selectedCutId;
+    const cut = state.cuts.find((c) => c.id === targetId);
     if (!cut) return;
     const mode = document.getElementById('pull-mode').value;
     const notes = document.getElementById('pull-notes').value.trim();
