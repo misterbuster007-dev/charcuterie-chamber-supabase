@@ -668,6 +668,8 @@ function renderInspectorSheet() {
     document.getElementById('sheet-cut-name').textContent = 'No Cut Selected';
     document.getElementById('sheet-cut-meta').textContent = 'Add or select a cut';
     document.getElementById('sheet-metrics-box').innerHTML = '';
+    const fermentEditor = document.getElementById('sheet-ferment-hours-box');
+    if (fermentEditor) fermentEditor.classList.add('hidden');
     weightForm.classList.add('hidden');
     prepBtn.classList.add('hidden');
     moveBtn.classList.add('hidden');
@@ -708,20 +710,70 @@ function renderInspectorSheet() {
     prepBtn.classList.remove('hidden');
     moveBtn.classList.add('hidden');
     pullBtn.textContent = 'Pull / Complete';
+  } else if (cut.zone === 'fermentation') {
+    const ferment = computeFermentationInfo(cut);
+    const currentHours = Number(cut.fermentation_target_hours) || 48;
+    document.getElementById('sheet-cut-meta').textContent = `Fermentation • ${currentHours}h target`;
+    document.getElementById('sheet-metrics-box').innerHTML = `
+      <div class="summary-row"><span>Target Duration</span><strong class="mono">${currentHours}h</strong></div>
+      <div class="summary-row"><span>Start</span><span class="mono">${formatShortDate(cut.start_date) || '—'}</span></div>
+      <div class="summary-row"><span>Expected End</span><strong class="mono" style="color:var(--rose)">${ferment ? ferment.statusLabel : `${currentHours}h from start`}</strong></div>
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+    `;
+
+    weightForm.classList.add('hidden');
+    prepBtn.classList.add('hidden');
+    moveBtn.classList.remove('hidden');
+    moveBtn.textContent = 'Move to Curing';
+    pullBtn.textContent = 'Pull / Complete';
+
+    let fermentEditor = document.getElementById('sheet-ferment-hours-box');
+    if (!fermentEditor) {
+      fermentEditor = document.createElement('div');
+      fermentEditor.id = 'sheet-ferment-hours-box';
+      fermentEditor.className = 'card-box stack-gap compact-gap';
+      document.getElementById('sheet-metrics-box').insertAdjacentElement('afterend', fermentEditor);
+    }
+    fermentEditor.classList.remove('hidden');
+    fermentEditor.innerHTML = `
+      <label class="field-label">
+        Fermentation Hours
+        <div class="ferment-custom-row">
+          <input type="number" id="sheet-ferment-hours-input" class="input-field" min="1" max="500" step="1" value="${currentHours}" />
+          <button type="button" class="btn-primary-sm" id="btn-save-ferment-hours">Update</button>
+        </div>
+      </label>
+    `;
+
+    document.getElementById('btn-save-ferment-hours')?.addEventListener('click', async () => {
+      const nextHours = parseInt(document.getElementById('sheet-ferment-hours-input')?.value, 10);
+      if (isNaN(nextHours) || nextHours <= 0) {
+        showToast('Enter a valid number of hours.');
+        return;
+      }
+      try {
+        await updateCut(cut.id, { fermentation_target_hours: nextHours });
+        await refreshWorkspace();
+        showToast(`Updated fermentation to ${nextHours}h.`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
   } else {
+    const fermentEditor = document.getElementById('sheet-ferment-hours-box');
+    if (fermentEditor) fermentEditor.classList.add('hidden');
     const m = computeCutMetrics(cut, cut.logs);
-    const ferment = cut.zone === 'fermentation' ? computeFermentationInfo(cut) : null;
     document.getElementById('sheet-cut-meta').textContent = `[${latestW}g / ${cut.start_weight_g}g] • ${m.lossPct.toFixed(1)}% loss`;
     document.getElementById('sheet-metrics-box').innerHTML = `
       <div class="summary-row"><span>Target (${m.targetLossPct}%)</span><strong class="mono">${m.targetWeight}g (rem ${m.remainingGrams}g)</strong></div>
       <div class="summary-row"><span>Est. Finish</span><span class="mono">${m.estFinishText}</span></div>
-      ${ferment ? `<div class="summary-row"><span>Fermentation</span><span class="mono">${ferment.statusLabel}</span></div>` : ''}
       ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
     `;
+
     weightForm.classList.remove('hidden');
     prepBtn.classList.add('hidden');
     moveBtn.classList.remove('hidden');
-    moveBtn.textContent = cut.zone === 'fermentation' ? 'Move to Curing' : 'Move to Ferment';
+    moveBtn.textContent = 'Move to Ferment';
     pullBtn.textContent = 'Pull / Complete';
 
     const weightInput = document.getElementById('sheet-weight-input');
@@ -1285,7 +1337,8 @@ function toggleAddZoneFields() {
   const isFerment = z === 'fermentation';
   document.getElementById('new-fridge-fields').classList.toggle('hidden', !isFridge);
   document.getElementById('new-chamber-fields').classList.toggle('hidden', isFridge);
-  document.getElementById('new-ferment-target-wrap').classList.toggle('hidden', !isFerment);
+  const fermentWrap = document.getElementById('new-ferment-target-wrap');
+  if (fermentWrap) fermentWrap.classList.toggle('hidden', !isFerment);
 }
 
 function togglePrepHangZoneFields() {
