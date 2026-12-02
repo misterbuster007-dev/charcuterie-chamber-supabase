@@ -35,8 +35,8 @@ const state = {
   chambers: [],
   cuts: [],
   activeTab: 'fridge',
+  chamberSlideDir: 0,
   selectedCutId: '',
-  completedOpen: false,
   holdState: null,
   drag: null,
   chamberSwipe: null,
@@ -201,6 +201,12 @@ function ensureBottomNavFourthTab() {
   }
 }
 
+function removeCompletedAccordionFromSheet() {
+  const toggleBtn = document.getElementById('btn-toggle-completed');
+  const container = toggleBtn?.closest('.card-box');
+  if (container) container.remove();
+}
+
 function showToast(msg) {
   const el = document.getElementById('toast');
   const txt = document.getElementById('toast-text');
@@ -278,6 +284,7 @@ function ensureSelectedCut() {
 function renderTopAndNav() {
   syncHeaderChrome();
   ensureBottomNavFourthTab();
+  removeCompletedAccordionFromSheet();
   const meta = getChamberMeta(state.activeTab);
   document.getElementById('active-chamber-title').textContent = meta.title;
   document.getElementById('active-chamber-env').textContent = meta.env;
@@ -411,6 +418,14 @@ function renderCutsGrid() {
   }
 
   cabinet.className = `fridge-cabinet-shell zone--${state.activeTab}`;
+  if (state.chamberSlideDir !== 0) {
+    const animClass = state.chamberSlideDir > 0 ? 'slide-from-right' : 'slide-from-left';
+    state.chamberSlideDir = 0;
+    cabinet.classList.remove('slide-from-right', 'slide-from-left');
+    void cabinet.offsetWidth;
+    cabinet.classList.add(animClass);
+  }
+
   const zoneLabel = cabinet.querySelector('#cabinet-zone-label');
   if (zoneLabel) zoneLabel.textContent = meta.title;
 
@@ -572,6 +587,8 @@ function gridHighlightSelected(cutId) {
 }
 
 function renderInspectorSheet() {
+  removeCompletedAccordionFromSheet();
+
   const candidates = state.activeTab === 'completed'
     ? state.cuts.filter((c) => c.status === 'completed')
     : state.cuts.filter((c) => c.status === 'active');
@@ -605,7 +622,6 @@ function renderInspectorSheet() {
     moveBtn.classList.add('hidden');
     pullBtn.textContent = 'Pull / Complete';
     document.getElementById('sheet-history-list').innerHTML = '';
-    renderCompletedSection();
     return;
   }
 
@@ -689,42 +705,6 @@ function renderInspectorSheet() {
       showToast('Deleted weight log.');
     });
   });
-
-  renderCompletedSection();
-}
-
-function renderCompletedSection() {
-  const completed = state.cuts.filter((c) => c.status === 'completed');
-  document.getElementById('completed-badge-count').textContent = String(completed.length);
-  const list = document.getElementById('completed-cuts-list');
-  list.classList.toggle('hidden', !state.completedOpen);
-
-  if (!completed.length) {
-    list.innerHTML = `<div class="cut-meta">No completed cuts yet.</div>`;
-    return;
-  }
-
-  list.innerHTML = completed
-    .map((c) => {
-      const w = getLatestCutWeight(c, c.logs);
-      return `
-        <div class="history-row">
-          <span><strong>${c.name}</strong> (${w > 0 ? `${w}g` : 'Done'})</span>
-          <button type="button" class="mini-btn" data-restore-id="${c.id}">Restore</button>
-        </div>`;
-    })
-    .join('');
-
-  list.querySelectorAll('[data-restore-id]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const target = state.cuts.find((c) => c.id === btn.getAttribute('data-restore-id'));
-      if (!target) return;
-      await restoreCutToActive(target, state.chambers);
-      state.selectedCutId = target.id;
-      await refreshWorkspace();
-      showToast(`Restored "${target.name}".`);
-    });
-  });
 }
 
 function updateLossPreview(cut) {
@@ -757,15 +737,28 @@ async function refreshWorkspace() {
   renderAll();
 }
 
+function switchToTabWithDirection(nextTab, explicitDir = null) {
+  if (!CHAMBERS_ORDER.includes(nextTab)) return;
+  if (nextTab === state.activeTab) return;
+
+  if (explicitDir !== null) {
+    state.chamberSlideDir = explicitDir;
+  } else {
+    const oldIdx = CHAMBERS_ORDER.indexOf(state.activeTab);
+    const newIdx = CHAMBERS_ORDER.indexOf(nextTab);
+    state.chamberSlideDir = newIdx > oldIdx ? 1 : -1;
+  }
+
+  state.activeTab = nextTab;
+  renderAll();
+}
+
 function setActiveTab(tab) {
   if (tab === 'inspector') {
     openInspectorSheet();
     return;
   }
-  if (CHAMBERS_ORDER.includes(tab)) {
-    state.activeTab = tab;
-    renderAll();
-  }
+  switchToTabWithDirection(tab, null);
 }
 
 function openInspectorSheet() {
@@ -966,7 +959,7 @@ function bindAddCutDismissGestures() {
   card.addEventListener('touchcancel', finishAddSwipe, { passive: true });
 }
 
-/* Horizontal Swipe on Chamber Area to Jump Between Chambers (no toast) */
+/* Horizontal Swipe on Chamber Area to Jump Between Chambers with Slide Animation */
 function bindChamberHorizontalSwipe() {
   const scrollArea = document.getElementById('chamber-scroll-area');
   if (!scrollArea) return;
@@ -1001,11 +994,11 @@ function bindChamberHorizontalSwipe() {
 
       if (state.chamberSwipe.lockedHorizontal && !state.chamberSwipe.triggered && Math.abs(dx) > 64) {
         const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
-        const nextIdx = dx < 0 ? (curIdx + 1) % CHAMBERS_ORDER.length : (curIdx - 1 + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
+        const dir = dx < 0 ? 1 : -1;
+        const nextIdx = (curIdx + dir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
         state.chamberSwipe.triggered = true;
         state.suppressClickUntil = Date.now() + 450;
-        state.activeTab = CHAMBERS_ORDER[nextIdx];
-        renderAll();
+        switchToTabWithDirection(CHAMBERS_ORDER[nextIdx], dir);
       }
     },
     { passive: true }
@@ -1107,8 +1100,7 @@ function updateEdgeSwitch(clientX) {
     state.edgeTimer = null;
     if (dir !== 0) {
       state.edgeTimer = setTimeout(() => {
-        state.activeTab = targetTab;
-        renderAll();
+        switchToTabWithDirection(targetTab, dir);
       }, 400);
     }
   }
@@ -1271,6 +1263,7 @@ function openEditModalForCut(cut) {
 function bindUIEvents() {
   syncHeaderChrome();
   ensureBottomNavFourthTab();
+  removeCompletedAccordionFromSheet();
 
   document.getElementById('auth-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -1394,11 +1387,6 @@ function bindUIEvents() {
     showToast(`Deleted "${cut.name}".`);
   });
 
-  document.getElementById('btn-toggle-completed').addEventListener('click', () => {
-    state.completedOpen = !state.completedOpen;
-    renderCompletedSection();
-  });
-
   /* Add Cut Modal */
   bindPlusFabGestures();
   bindAddCutDismissGestures();
@@ -1490,7 +1478,6 @@ function bindUIEvents() {
 
     if (mode === 'finish_complete') {
       await completeCut(cut, notes);
-      state.completedOpen = true;
       showToast(`Completed "${cut.name}".`);
     } else {
       const days = parseInt(document.getElementById('pull-eq-days').value, 10) || 7;
