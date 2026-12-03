@@ -1600,3 +1600,12 @@ body.is-dragging-cut .drag-trash-zone {
   transform: translateY(-3px) scale(1.03);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
 }
+
+#drag-floating-ghost.is-floating-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 85;
+  opacity: 0.94;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  will-change: transform;
+}

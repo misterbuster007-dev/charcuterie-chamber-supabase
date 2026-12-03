@@ -1278,7 +1278,8 @@ function clearEdgeState() {
   clearHoveredNavTabs();
   setEdgeGuideTargetTheme(document.getElementById('edge-guide-left'), null, false);
   setEdgeGuideTargetTheme(document.getElementById('edge-guide-right'), null, false);
-  document.body.classList.remove('is-dragging-cut');
+  removeDragGhost();
+      document.body.classList.remove('is-dragging-cut');
   const leftEl = document.getElementById('edge-guide-left');
   const rightEl = document.getElementById('edge-guide-right');
   if (leftEl) {
@@ -1604,6 +1605,51 @@ async function persistCurrentTabOrder() {
     }
   }, true);
 
+
+let _dragGhostEl = null;
+let _dragGhostOffsetX = 0;
+let _dragGhostOffsetY = 0;
+
+function ensureDragGhost(sourceCard, clientX, clientY) {
+  removeDragGhost();
+  if (!sourceCard) return;
+  const rect = sourceCard.getBoundingClientRect();
+  const ghost = sourceCard.cloneNode(true);
+  ghost.id = 'drag-floating-ghost';
+  ghost.classList.remove('is-selected', 'is-dragging');
+  ghost.classList.add('is-floating-ghost');
+  ghost.style.position = 'fixed';
+  ghost.style.left = '0px';
+  ghost.style.top = '0px';
+  ghost.style.width = `${Math.round(rect.width)}px`;
+  ghost.style.height = `${Math.round(rect.height)}px`;
+  ghost.style.margin = '0';
+  ghost.style.pointerEvents = 'none';
+  ghost.style.zIndex = '85';
+
+  _dragGhostOffsetX = clientX - (rect.left + rect.width / 2);
+  _dragGhostOffsetY = clientY - (rect.top + rect.height / 2);
+  document.body.appendChild(ghost);
+  _dragGhostEl = ghost;
+  moveDragGhost(clientX, clientY);
+}
+
+function moveDragGhost(clientX, clientY) {
+  if (!_dragGhostEl) return;
+  const x = Math.round(clientX - _dragGhostOffsetX - _dragGhostEl.offsetWidth / 2);
+  const y = Math.round(clientY - _dragGhostOffsetY - _dragGhostEl.offsetHeight / 2);
+  _dragGhostEl.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.04) rotate(-1.5deg)`;
+}
+
+function removeDragGhost() {
+  if (_dragGhostEl && _dragGhostEl.parentNode) {
+    _dragGhostEl.parentNode.removeChild(_dragGhostEl);
+  }
+  _dragGhostEl = null;
+  _dragGhostOffsetX = 0;
+  _dragGhostOffsetY = 0;
+}
+
 function bindGlobalDrag() {
   document.addEventListener('pointermove', (e) => {
     if (state.holdState && e.pointerId === state.holdState.pointerId && !state.drag) {
@@ -1624,6 +1670,7 @@ function bindGlobalDrag() {
           hoverTargetId: null,
           hoverSide: null,
         };
+      ensureDragGhost(card, e.clientX, e.clientY);
         state.holdState.card.classList.add('is-dragging');
         document.body.classList.add('is-dragging-cut');
         state.suppressClickUntil = Date.now() + 500;
