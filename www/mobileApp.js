@@ -964,106 +964,124 @@ function closeInspectorSheet(animated = true) {
 
 let _flyingFabEl = null;
 let _flyingFabStart = null;
-let _flyingFabEnd = null;
-let _flyingFabRaf = null;
+let _flyingFabAnimId = null;
 
-function getFabAnchorRect() {
+function getFabAnchorCenter() {
   const fab = document.getElementById('btn-open-add-cut');
   if (fab) {
     const r = fab.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) return r;
+    if (r.width > 0 && r.height > 0) {
+      return {
+        cx: r.left + r.width / 2,
+        cy: r.top + r.height / 2,
+      };
+    }
   }
   const vw = window.innerWidth || 390;
   const vh = window.innerHeight || 844;
-  return {
-    left: Math.round(vw / 2 - 28),
-    top: Math.round(vh - 76),
-    width: 56,
-    height: 56,
-  };
+  return { cx: vw / 2, cy: vh - 46 };
 }
 
-function getAddModalFabDest(card) {
-  const vw = window.innerWidth || 390;
-  const vh = window.innerHeight || 844;
+function ensureFlyingFabEl() {
   const size = 54;
-  const cardRect = card ? card.getBoundingClientRect() : null;
-  const topEdge = cardRect && cardRect.top > 0 ? cardRect.top : Math.round(vh * 0.12);
-  return {
-    x: Math.round(vw / 2 - size / 2),
-    y: Math.max(8, Math.round(topEdge - size / 2)),
-    size,
-  };
-}
-
-function ensureFlyingFab(mode = 'open', card = null) {
-  if (_flyingFabRaf) {
-    cancelAnimationFrame(_flyingFabRaf);
-    _flyingFabRaf = null;
-  }
-  const fabBtn = document.getElementById('btn-open-add-cut');
-  const anchor = getFabAnchorRect();
-  const dest = getAddModalFabDest(card);
-  const size = dest.size;
-
-  _flyingFabStart = {
-    x: Math.round(anchor.left + anchor.width / 2 - size / 2),
-    y: Math.round(anchor.top + anchor.height / 2 - size / 2),
-    size,
-  };
-  _flyingFabEnd = dest;
-
   if (!_flyingFabEl) {
     const el = document.createElement('div');
     el.id = 'add-cut-flying-fab';
-    el.className = 'add-cut-flying-fab';
+    el.className = 'add-cut-flying-fab hidden';
     el.setAttribute('aria-hidden', 'true');
     el.textContent = '+';
     document.body.appendChild(el);
     _flyingFabEl = el;
   }
-
-  if (fabBtn) fabBtn.style.opacity = '0';
-
-  const from = mode === 'open' ? _flyingFabStart : _flyingFabEnd;
-  const to = mode === 'open' ? _flyingFabEnd : _flyingFabStart;
-
-  _flyingFabEl.style.transition = 'none';
   _flyingFabEl.style.width = `${size}px`;
   _flyingFabEl.style.height = `${size}px`;
-  _flyingFabEl.style.transform = `translate3d(${from.x}px, ${from.y}px, 0)`;
-  _flyingFabEl.classList.remove('hidden');
+  return { el: _flyingFabEl, size };
+}
 
-  _flyingFabRaf = requestAnimationFrame(() => {
-    _flyingFabRaf = requestAnimationFrame(() => {
-      _flyingFabRaf = null;
-      if (!_flyingFabEl) return;
-      _flyingFabEl.style.transition = 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1)';
-      _flyingFabEl.style.transform = `translate3d(${to.x}px, ${to.y}px, 0)`;
-    });
-  });
+function setFlyingFabAtModalTop(card, extraDeltaY = 0) {
+  const { el, size } = ensureFlyingFabEl();
+  const vw = window.innerWidth || 390;
+  const vh = window.innerHeight || 844;
+  const rect = card ? card.getBoundingClientRect() : null;
+  const topEdge = rect && rect.top > 0 ? rect.top : vh;
+  const x = Math.round(vw / 2 - size / 2);
+  const y = Math.round(topEdge - size / 2 + Math.max(0, extraDeltaY));
+  el.style.transition = 'none';
+  el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  el.classList.remove('hidden');
+  return { x, y };
+}
+
+function stopFlyingFabLoop() {
+  if (_flyingFabAnimId !== null) {
+    cancelAnimationFrame(_flyingFabAnimId);
+    _flyingFabAnimId = null;
+  }
+}
+
+function trackFlyingFabWithCard(card, durationMs, onDone = null) {
+  stopFlyingFabLoop();
+  const fabBtn = document.getElementById('btn-open-add-cut');
+  if (fabBtn) fabBtn.style.opacity = '0';
+
+  const { el, size } = ensureFlyingFabEl();
+  const anchor = getFabAnchorCenter();
+  const vw = window.innerWidth || 390;
+  const vh = window.innerHeight || 844;
+  const startX = Math.round(anchor.cx - size / 2);
+  const startY = Math.round(anchor.cy - size / 2);
+  _flyingFabStart = { x: startX, y: startY };
+
+  el.style.transition = 'none';
+  el.classList.remove('hidden');
+
+  const t0 = performance.now();
+  const step = (now) => {
+    const rawT = Math.min(1, Math.max(0, (now - t0) / Math.max(1, durationMs)));
+    const rect = card ? card.getBoundingClientRect() : null;
+    const modalTop = rect && rect.top > 0 ? rect.top : vh;
+    const targetX = Math.round(vw / 2 - size / 2);
+    const targetY = Math.round(modalTop - size / 2);
+
+    // Blend smoothly between nav anchor and live modal top rim
+    const x = Math.round(startX + (targetX - startX) * rawT);
+    const y = Math.round(startY + (targetY - startY) * rawT);
+    el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+
+    if (rawT < 1) {
+      _flyingFabAnimId = requestAnimationFrame(step);
+    } else {
+      _flyingFabAnimId = null;
+      if (onDone) onDone();
+    }
+  };
+  _flyingFabAnimId = requestAnimationFrame(step);
 }
 
 function syncFlyingFabWithSwipe(deltaY = 0) {
-  if (!_flyingFabEl || !_flyingFabEnd) return;
-  const clamped = Math.max(0, Math.min(280, deltaY));
-  _flyingFabEl.style.transition = 'none';
-  _flyingFabEl.style.transform = `translate3d(${_flyingFabEnd.x}px, ${_flyingFabEnd.y + clamped}px, 0)`;
+  stopFlyingFabLoop();
+  const modal = document.getElementById('add-cut-modal');
+  const card = modal?.querySelector('.modal-card');
+  setFlyingFabAtModalTop(card, deltaY);
 }
 
 function resetFlyingFabToModalTop(card = null) {
-  if (!_flyingFabEl) return;
-  const dest = getAddModalFabDest(card);
-  _flyingFabEnd = dest;
-  _flyingFabEl.style.transition = 'transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)';
-  _flyingFabEl.style.transform = `translate3d(${dest.x}px, ${dest.y}px, 0)`;
+  stopFlyingFabLoop();
+  const targetCard = card || document.getElementById('add-cut-modal')?.querySelector('.modal-card');
+  const { el, size } = ensureFlyingFabEl();
+  const vw = window.innerWidth || 390;
+  const vh = window.innerHeight || 844;
+  const rect = targetCard ? targetCard.getBoundingClientRect() : null;
+  const modalTop = rect && rect.top > 0 ? rect.top : vh * 0.12;
+  const x = Math.round(vw / 2 - size / 2);
+  const y = Math.max(8, Math.round(modalTop - size / 2));
+  el.style.transition = 'transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)';
+  el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  el.classList.remove('hidden');
 }
 
 function hideFlyingFab() {
-  if (_flyingFabRaf) {
-    cancelAnimationFrame(_flyingFabRaf);
-    _flyingFabRaf = null;
-  }
+  stopFlyingFabLoop();
   const fabBtn = document.getElementById('btn-open-add-cut');
   if (fabBtn) fabBtn.style.opacity = '';
   if (_flyingFabEl) {
@@ -1096,7 +1114,7 @@ function openAddCutModal() {
   modal.classList.remove('is-closing', 'is-rising', 'hidden');
   void modal.offsetWidth;
   modal.classList.add('is-rising');
-  ensureFlyingFab('open', card);
+  trackFlyingFabWithCard(card, 280);
 }
 
 function closeAddCutModal(animated = true) {
@@ -1118,15 +1136,17 @@ function closeAddCutModal(animated = true) {
     return;
   }
 
-  ensureFlyingFab('close', card);
   modal.classList.remove('is-rising');
   modal.classList.add('is-closing');
+  trackFlyingFabWithCard(card, 220, () => {
+    hideFlyingFab();
+  });
   state.addModalCloseTimer = setTimeout(() => {
     modal.classList.remove('is-closing');
     modal.classList.add('hidden');
     if (card) card.style.transform = '';
     hideFlyingFab();
-  }, 220);
+  }, 225);
 }
 
 /* Plus (+) Tap or Swipe Up -> Rise from Bottom */
@@ -1916,12 +1936,12 @@ function bindGlobalDrag() {
 
       if (landedTab === 'completed') {
         if (cut.status !== 'completed') {
-          await completeCut(cut, cut.notes || '');
           state.selectedCutId = cut.id;
-          await refreshWorkspace();
-          showToast(`Marked "${cut.name}" as completed.`);
+          gridHighlightSelected(cut.id);
+          openPullModalForCut(cut, 'finish_complete', { completeOnly: true });
         } else if (wasReordered) {
           await persistCurrentTabOrder();
+          renderAll();
         }
         return;
       }
@@ -1947,16 +1967,17 @@ function bindGlobalDrag() {
       }
 
       if ((cut.zone === 'curing' || cut.zone === 'fermentation') && (landedTab === 'curing' || landedTab === 'fermentation')) {
-        await moveCutBetweenChambers(cut, landedTab, state.chambers);
-        cut.zone = landedTab;
-        await placeCutAtTargetPosition(cut.id, landedTab, savedHoverTargetId, savedHoverSide);
-        const dir = CHAMBERS_ORDER.indexOf(landedTab) >= CHAMBERS_ORDER.indexOf(state.activeTab) ? 1 : -1;
-        state.selectedCutId = cut.id;
-        if (state.activeTab !== landedTab) {
-          switchToTabWithDirection(landedTab, dir);
+        if (cut.zone === landedTab) {
+          const didReorder = commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId) || wasReordered;
+          if (didReorder) {
+            await persistCurrentTabOrder();
+            renderAll();
+          }
+          return;
         }
-        await refreshWorkspace();
-        showToast(`Moved "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
+        state.selectedCutId = cut.id;
+        gridHighlightSelected(cut.id);
+        openPrepHangModalForCut(cut, landedTab);
         return;
       }
 
@@ -2057,18 +2078,26 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
 
 function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {}) {
   const eqOnly = Boolean(options.equalizationOnly);
+  const completeOnly = Boolean(options.completeOnly);
   const titleEl = document.getElementById('pull-modal-title');
   const modeSelect = document.getElementById('pull-mode');
-  const resolvedMode = eqOnly && defaultMode === 'finish_complete' ? 'eq_mid_cure' : defaultMode;
+  const resolvedMode = eqOnly && defaultMode === 'finish_complete'
+    ? 'eq_mid_cure'
+    : (completeOnly ? 'finish_complete' : defaultMode);
 
   if (titleEl) {
-    titleEl.textContent = eqOnly ? 'Fridge Equalization' : 'Pull or Complete Cut';
+    titleEl.textContent = eqOnly
+      ? 'Fridge Equalization'
+      : (completeOnly ? 'Confirm Completed Cut' : 'Pull or Complete Cut');
   }
   if (modeSelect) {
     Array.from(modeSelect.options).forEach((opt) => {
       if (opt.value === 'finish_complete') {
         opt.hidden = eqOnly;
         opt.disabled = eqOnly;
+      } else {
+        opt.hidden = completeOnly;
+        opt.disabled = completeOnly;
       }
     });
     modeSelect.value = resolvedMode;
@@ -2179,13 +2208,11 @@ function bindUIEvents() {
     if (cut) openPrepHangModalForCut(cut, 'curing');
   });
 
-  document.getElementById('btn-sheet-move-chamber').addEventListener('click', async () => {
+  document.getElementById('btn-sheet-move-chamber').addEventListener('click', () => {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (!cut) return;
     const nextZone = cut.zone === 'fermentation' ? 'curing' : 'fermentation';
-    await moveCutBetweenChambers(cut, nextZone, state.chambers);
-    await refreshWorkspace();
-    showToast(`Moved "${cut.name}" to ${getChamberMeta(nextZone).title}.`);
+    openPrepHangModalForCut(cut, nextZone);
   });
 
   document.getElementById('btn-sheet-pull-complete').addEventListener('click', async () => {
