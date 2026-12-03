@@ -2026,6 +2026,14 @@ function bindCutPickers() {
   const title = document.getElementById('cut-picker-title');
   const list = document.getElementById('cut-picker-options');
 
+  picker.addEventListener('click', (event) => {
+    if (event.target !== picker) return;
+    const { left, right, top, bottom } = picker.getBoundingClientRect();
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+      picker.close();
+    }
+  });
+
   function bindPicker(triggerId, heading, groups, onSelect) {
     document.getElementById(triggerId).addEventListener('click', () => {
       title.textContent = heading;
