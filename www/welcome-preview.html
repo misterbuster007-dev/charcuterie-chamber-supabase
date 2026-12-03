@@ -32,7 +32,7 @@
       inset: 0;
       display: grid;
       place-items: center;
-      padding-bottom: 13dvh;
+      padding-bottom: 5dvh;
       perspective: 900px;
     }
 
@@ -166,27 +166,20 @@
       background: radial-gradient(ellipse at 55% 40%, transparent 35%, #020406a8 83%, #050609);
     }
 
-    .caption {
-      position: absolute;
-      z-index: 2;
-      inset: auto 20px max(11dvh, 68px);
-      text-align: center;
-    }
-
-    h1 { margin: 0; font: 500 clamp(32px, 9vw, 54px)/1.06 Georgia, serif; }
-
     button {
       position: absolute;
       z-index: 3;
       bottom: max(20px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
-      padding: 9px 16px;
+      width: 44px;
+      height: 44px;
+      padding: 0;
       border: 1px solid #ffffff2e;
       border-radius: 999px;
       background: #11171bdd;
       color: #f3eadc;
-      font: inherit;
+      font: 25px/1 system-ui, sans-serif;
       cursor: pointer;
     }
 
@@ -195,7 +188,6 @@
     .playing .interior { animation: reveal-light 4.7s ease-out both; }
     .playing .cut { animation: sway 1.7s ease-in-out 1.35s both; }
     .playing .cut:nth-child(even) { animation-direction: reverse; }
-    .playing .caption { animation: reveal-title 4.7s ease both; }
 
     @keyframes push-in {
       from { transform: translateX(1%) scale(.91) rotateY(-7deg); }
@@ -218,13 +210,8 @@
       69% { transform: rotate(-1.5deg); }
     }
 
-    @keyframes reveal-title {
-      0%, 63% { opacity: 0; transform: translateY(9px); }
-      86%, 100% { opacity: 1; transform: translateY(0); }
-    }
-
     @media (prefers-reduced-motion: reduce) {
-      .playing .cabinet, .playing .door, .playing .interior, .playing .cut, .playing .caption {
+      .playing .cabinet, .playing .door, .playing .interior, .playing .cut {
         animation: none;
       }
       .door { transform: rotateY(-96deg); }
@@ -253,8 +240,7 @@
       </div>
     </div>
     <div class="vignette"></div>
-    <div class="caption"><h1>Curing Chamber</h1></div>
-    <button id="replay" type="button">Replay</button>
+    <button id="replay" type="button" aria-label="Replay animation">↻</button>
   </main>
   <script>
     const welcome = document.getElementById('welcome');
