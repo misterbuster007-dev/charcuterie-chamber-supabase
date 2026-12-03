@@ -1614,30 +1614,42 @@ function ensureDragGhost(sourceCard, clientX, clientY) {
   removeDragGhost();
   if (!sourceCard) return;
   const rect = sourceCard.getBoundingClientRect();
+  const cx = Number.isFinite(clientX) ? clientX : rect.left + rect.width / 2;
+  const cy = Number.isFinite(clientY) ? clientY : rect.top + rect.height / 2;
+  const w = Math.max(1, Math.round(rect.width));
+  const h = Math.max(1, Math.round(rect.height));
+
   const ghost = sourceCard.cloneNode(true);
   ghost.id = 'drag-floating-ghost';
-  ghost.classList.remove('is-selected', 'is-dragging');
+  ghost.classList.remove('is-selected', 'is-dragging', 'is-wiggling', 'is-drop-target', 'is-shoved-left', 'is-shoved-right');
   ghost.classList.add('is-floating-ghost');
   ghost.style.position = 'fixed';
   ghost.style.left = '0px';
   ghost.style.top = '0px';
-  ghost.style.width = `${Math.round(rect.width)}px`;
-  ghost.style.height = `${Math.round(rect.height)}px`;
+  ghost.style.width = `${w}px`;
+  ghost.style.height = `${h}px`;
   ghost.style.margin = '0';
+  ghost.style.boxSizing = 'border-box';
+  ghost.style.touchAction = 'none';
   ghost.style.pointerEvents = 'none';
+  ghost.style.transition = 'none';
+  ghost.style.animation = 'none';
+  ghost.style.transformOrigin = 'center center';
   ghost.style.zIndex = '85';
 
-  _dragGhostOffsetX = clientX - (rect.left + rect.width / 2);
-  _dragGhostOffsetY = clientY - (rect.top + rect.height / 2);
+  _dragGhostOffsetX = cx - (rect.left + rect.width / 2);
+  _dragGhostOffsetY = cy - (rect.top + rect.height / 2);
   document.body.appendChild(ghost);
   _dragGhostEl = ghost;
-  moveDragGhost(clientX, clientY);
+  moveDragGhost(cx, cy);
 }
 
 function moveDragGhost(clientX, clientY) {
-  if (!_dragGhostEl) return;
-  const x = Math.round(clientX - _dragGhostOffsetX - _dragGhostEl.offsetWidth / 2);
-  const y = Math.round(clientY - _dragGhostOffsetY - _dragGhostEl.offsetHeight / 2);
+  if (!_dragGhostEl || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
+  const gw = _dragGhostEl.offsetWidth || 0;
+  const gh = _dragGhostEl.offsetHeight || 0;
+  const x = Math.round(clientX - _dragGhostOffsetX - gw / 2);
+  const y = Math.round(clientY - _dragGhostOffsetY - gh / 2);
   _dragGhostEl.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.04) rotate(-1.5deg)`;
 }
 

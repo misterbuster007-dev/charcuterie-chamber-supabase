@@ -1411,12 +1411,6 @@ body.is-dragging-cut .drag-trash-zone {
   transform: translateX(-50%) scale(1.05);
 }
 
-.cut-card.is-dragging {
-  opacity: 0.72;
-  transform: scale(1.04);
-  z-index: 30;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.5);
-}
 
 
 .cut-card.is-drop-target {
@@ -1606,6 +1600,8 @@ body.is-dragging-cut .drag-trash-zone {
   pointer-events: none;
   z-index: 85;
   opacity: 0.94;
+  transition: none !important;
+  transform-origin: center center;
   box-shadow: 0 14px 28px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.14);
   will-change: transform;
 }
