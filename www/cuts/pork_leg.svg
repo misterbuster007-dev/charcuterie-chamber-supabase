@@ -23,6 +23,7 @@
                    C40 15, 41 13, 44 13 Z" />
         </clipPath>
       </defs>
+   <path data-hanging-loop="true" d="M43 19Q38 8 38 5Q42 -2 46 5Q46 8 49 19" fill="none" stroke="#cfac7c" stroke-width="1.8" stroke-linecap="round"/>
 
 
       <g clip-path="url(#tiedLegClip)">

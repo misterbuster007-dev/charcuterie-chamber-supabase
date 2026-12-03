@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Curing Chamber · Welcome preview</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 16px system-ui, sans-serif;
+      background: #07090d;
+      color: #f3eadc;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; }
+
+    main {
+      position: relative;
+      isolation: isolate;
+      width: min(100%, 520px);
+      height: 100dvh;
+      max-height: 940px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 50% 40%, #283237 0%, #10171b 43%, transparent 76%),
+        #080a0d;
+    }
+
+    .shot {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding-bottom: 13dvh;
+      perspective: 900px;
+    }
+
+    .cabinet {
+      position: relative;
+      width: min(58vw, 274px, 42dvh);
+      aspect-ratio: 0.65;
+      border: 6px solid #49545a;
+      border-radius: 12px;
+      transform-style: preserve-3d;
+      box-shadow: 0 42px 45px #000b, 0 0 44px #3446495c, inset 0 0 0 2px #12181b;
+      background: #141d22;
+    }
+
+    .interior {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      border-radius: 5px;
+      background:
+        linear-gradient(90deg, #0c1519b8, transparent 12%, transparent 85%, #080e12bc),
+        linear-gradient(#35413e 0%, #1b2426 56%, #0c1419 100%);
+      box-shadow: inset 0 0 23px #06090bd9;
+    }
+
+    .interior::before {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      content: '';
+      background: radial-gradient(ellipse at 50% 0, #ffd59492, #dbb98738 44%, transparent 74%);
+      mix-blend-mode: screen;
+    }
+
+    .lamp {
+      position: absolute;
+      z-index: 2;
+      top: 3%;
+      left: 18%;
+      width: 64%;
+      height: 3px;
+      border-radius: 3px;
+      background: #ffe4b2;
+      box-shadow: 0 0 13px 3px #ffd79580;
+    }
+
+    .rack {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      height: 30%;
+      display: flex;
+      justify-content: space-around;
+      align-items: flex-start;
+      border-top: 3px solid #aeb0a3;
+      border-radius: 3px;
+      box-shadow: 0 -1px 0 #14191a, inset 0 4px 4px #090e0f70;
+    }
+
+    .rack:first-of-type { top: 15%; }
+    .rack + .rack { top: 52%; }
+
+    .cut {
+      position: relative;
+      width: 27%;
+      height: 100%;
+      padding-top: 10px;
+      transform-origin: 50% 0;
+    }
+
+    .cut::before {
+      position: absolute;
+      top: -4px;
+      left: calc(50% - 3px);
+      width: 6px;
+      height: 13px;
+      content: '';
+      border: 1px solid #d5c6a9;
+      border-radius: 6px 6px 5px 5px;
+      border-left-color: transparent;
+    }
+
+    .cut img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      object-position: center top;
+      filter: drop-shadow(4px 6px 4px #070403a8) saturate(.86) brightness(.93);
+    }
+
+    .base {
+      position: absolute;
+      inset: auto 0 0;
+      height: 13%;
+      border-top: 2px solid #697477;
+      background: linear-gradient(125deg, #3c4445, #171d20 72%);
+      box-shadow: 0 -6px 14px #0007;
+    }
+
+    .door {
+      position: absolute;
+      z-index: 3;
+      inset: -5px;
+      border: 1px solid #738083;
+      border-radius: 10px;
+      transform-origin: left center;
+      background:
+        repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 4px),
+        linear-gradient(108deg, #222b30, #475359 34%, #252f33 72%, #172027);
+      box-shadow: 6px 9px 16px #0009, inset -4px 0 5px #11181aa8;
+    }
+
+    .door::after {
+      position: absolute;
+      top: 25%;
+      right: 10%;
+      width: 5%;
+      height: 41%;
+      content: '';
+      border-radius: 6px;
+      background: linear-gradient(90deg, #323d42, #95a0a1 35%, #4f5a5c 65%, #232b2e);
+      box-shadow: 3px 4px 6px #000b;
+    }
+
+    .vignette {
+      position: absolute;
+      z-index: 1;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at 55% 40%, transparent 35%, #020406a8 83%, #050609);
+    }
+
+    .caption {
+      position: absolute;
+      z-index: 2;
+      inset: auto 20px max(11dvh, 68px);
+      text-align: center;
+    }
+
+    h1 { margin: 0; font: 500 clamp(32px, 9vw, 54px)/1.06 Georgia, serif; }
+
+    button {
+      position: absolute;
+      z-index: 3;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 9px 16px;
+      border: 1px solid #ffffff2e;
+      border-radius: 999px;
+      background: #11171bdd;
+      color: #f3eadc;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .playing .cabinet { animation: push-in 4.7s ease-out both; }
+    .playing .door { animation: open-door 4.7s cubic-bezier(.36,.03,.18,1) both; }
+    .playing .interior { animation: reveal-light 4.7s ease-out both; }
+    .playing .cut { animation: sway 1.7s ease-in-out 1.35s both; }
+    .playing .cut:nth-child(even) { animation-direction: reverse; }
+    .playing .caption { animation: reveal-title 4.7s ease both; }
+
+    @keyframes push-in {
+      from { transform: translateX(1%) scale(.91) rotateY(-7deg); }
+      to { transform: translateX(8%) scale(1.05) rotateY(-3deg); }
+    }
+
+    @keyframes open-door {
+      0%, 15% { transform: rotateY(0); }
+      72%, 100% { transform: rotateY(-96deg); }
+    }
+
+    @keyframes reveal-light {
+      0%, 16% { filter: brightness(.48); }
+      62%, 100% { filter: brightness(1.16); }
+    }
+
+    @keyframes sway {
+      0%, 100% { transform: rotate(0); }
+      34% { transform: rotate(3deg); }
+      69% { transform: rotate(-1.5deg); }
+    }
+
+    @keyframes reveal-title {
+      0%, 63% { opacity: 0; transform: translateY(9px); }
+      86%, 100% { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .playing .cabinet, .playing .door, .playing .interior, .playing .cut, .playing .caption {
+        animation: none;
+      }
+      .door { transform: rotateY(-96deg); }
+    }
+  </style>
+</head>
+<body>
+  <main id="welcome" class="playing">
+    <div class="shot" aria-hidden="true">
+      <div class="cabinet">
+        <div class="interior">
+          <div class="lamp"></div>
+          <section class="rack">
+            <div class="cut"><img src="./cuts/coppa.svg" alt=""></div>
+            <div class="cut"><img src="./cuts/pork_leg.svg" alt=""></div>
+            <div class="cut"><img src="./cuts/finocchiona.svg" alt=""></div>
+          </section>
+          <section class="rack">
+            <div class="cut"><img src="./cuts/bresaola.svg" alt=""></div>
+            <div class="cut"><img src="./cuts/loin.svg" alt=""></div>
+            <div class="cut"><img src="./cuts/salami.svg" alt=""></div>
+          </section>
+          <div class="base"></div>
+        </div>
+        <div class="door"></div>
+      </div>
+    </div>
+    <div class="vignette"></div>
+    <div class="caption"><h1>Curing Chamber</h1></div>
+    <button id="replay" type="button">Replay</button>
+  </main>
+  <script>
+    const welcome = document.getElementById('welcome');
+    document.getElementById('replay').addEventListener('click', () => {
+      welcome.classList.remove('playing');
+      void welcome.offsetWidth;
+      welcome.classList.add('playing');
+    });
+  </script>
+</body>
+</html>

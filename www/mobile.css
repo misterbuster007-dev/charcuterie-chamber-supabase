@@ -1237,6 +1237,17 @@ body.is-dragging-cut .edge-guide {
   transform: translateY(-2px) rotate(45deg);
 }
 
+.cut-picker-trigger.cut-picker-trigger--centered {
+  position: relative;
+  justify-content: center;
+  padding-inline: 26px;
+}
+
+.cut-picker-trigger--centered::after {
+  position: absolute;
+  right: 12px;
+}
+
 #cut-picker {
   width: min(calc(100% - 24px), 440px);
   max-height: min(80dvh, 38rem);
@@ -1300,6 +1311,11 @@ body.is-dragging-cut .edge-guide {
 
 .cut-picker-grid:has(> :only-child) {
   grid-template-columns: 1fr;
+}
+
+.cut-picker-grid--text .cut-picker-option {
+  justify-content: center;
+  text-align: center;
 }
 
 .input-field {

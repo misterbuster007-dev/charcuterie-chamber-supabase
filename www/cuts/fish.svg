@@ -6,5 +6,6 @@
  <linearGradient id="fish" x2="100%" y2="44%"><stop stop-color="#f8a16c"/><stop offset=".5" stop-color="#db6649"/><stop offset="1" stop-color="#a63930"/></linearGradient>
  <linearGradient id="casing" x2="100%" y2="55%"><stop stop-color="#dcbaa7"/><stop offset=".42" stop-color="#a96c62"/><stop offset="1" stop-color="#633a39"/></linearGradient>
  </defs>
+   <path data-hanging-loop="true" d="M17 14Q26 8 26 5Q30 -2 34 5Q34 8 23 14" fill="none" stroke="#cfac7c" stroke-width="1.8" stroke-linecap="round"/>
 <path d="M12 5Q28 9 44 25Q53 39 54 49Q47 67 34 81L15 84Q18 68 13 54L8 35Q6 17 12 5Z" fill="url(#fish)" stroke="#3b1a1c" stroke-width="1.15" stroke-linejoin="round"/><path d="M12 5Q9 22 17 39T20 64Q23 72 16 84L12 83Q17 65 11 53L6 35Q5 17 12 5Z" fill="#827573" stroke="#3b1a1c" stroke-width="1.15" stroke-linejoin="round"/><path d="M12 14Q20 18 25 25M12 25Q24 29 34 37M14 36Q32 41 43 49M18 47Q32 49 48 56M20 57Q31 61 41 66M20 68Q30 70 35 73" fill="none" stroke="#ffe0c0" stroke-opacity=".76" stroke-width="2" stroke-linecap="round"/>
 </svg>

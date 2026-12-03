@@ -2047,6 +2047,7 @@ function bindCutPickers() {
         }
         const grid = document.createElement('div');
         grid.className = 'cut-picker-grid';
+        if (options.every(option => !option.artwork)) grid.classList.add('cut-picker-grid--text');
         for (const option of options) {
           const button = document.createElement('button');
           button.type = 'button';
@@ -2079,7 +2080,7 @@ function bindCutPickers() {
     const trigger = document.createElement('button');
     trigger.id = `${selectId}-trigger`;
     trigger.type = 'button';
-    trigger.className = 'input-field cut-picker-trigger';
+    trigger.className = 'input-field cut-picker-trigger cut-picker-trigger--centered';
     trigger.setAttribute('aria-haspopup', 'dialog');
     trigger.append(document.createElement('span'));
     select.after(trigger);
