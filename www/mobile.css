@@ -1646,4 +1646,55 @@ body.is-dragging-cut .drag-trash-zone {
   z-index: 3;
 }
 
+.bottom-nav {
+  position: relative;
+  border-top: none;
+  background: #121722;
+}
+
+#add-cut-modal .modal-card {
+  position: relative;
+  overflow: visible;
+  border-top: none;
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  padding-top: 30px;
+}
+
+.add-cut-top-badge {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  border: 3px solid var(--bg-surface);
+  background: var(--amber);
+  color: #0b1120;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  z-index: 3;
+}
+
+.cradle-rim-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+#add-cut-modal .modal-card > :not(.cradle-rim-svg):not(.add-cut-top-badge),
+.bottom-nav > :not(.cradle-rim-svg) {
+  position: relative;
+  z-index: 2;
+}
 

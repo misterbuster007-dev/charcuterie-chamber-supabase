@@ -327,6 +327,144 @@ function ensureSelectedCut() {
   return null;
 }
 
+function buildCradleSurfacePaths(width, options = {}) {
+  const w = Math.max(120, Math.round(width));
+  const cx = w / 2;
+  const rCircle = options.circleRadius ?? 30;
+  const gap = options.gap ?? 4;
+  const rCradle = rCircle + gap;
+  const dipDepth = options.dipDepth ?? 20;
+  const fillet = options.fillet ?? 10;
+  const topCornerR = options.topCornerR ?? 0;
+  const height = options.height ?? 44;
+  const yTop = 1.5;
+
+  // Center of the cradle arc is placed so the lowest point of the arc reaches yTop + dipDepth
+  const cy = yTop + dipDepth - rCradle;
+  const dx = Math.sqrt(Math.max(4, rCradle * rCradle - Math.pow(yTop - cy, 2)));
+  const leftMeetX = cx - dx;
+  const rightMeetX = cx + dx;
+
+  // Tangent angle at (leftMeetX, yTop) on circle centered at (cx, cy)
+  const leftAngle = Math.atan2(yTop - cy, leftMeetX - cx);
+  const rightAngle = Math.atan2(yTop - cy, rightMeetX - cx);
+
+  const leftShoulderStartX = Math.max(topCornerR + fillet + 4, leftMeetX - fillet);
+  const rightShoulderEndX = Math.min(w - topCornerR - fillet - 4, rightMeetX + fillet);
+
+  const leftArcEndX = cx + rCradle * Math.cos(leftAngle + 0.22);
+  const leftArcEndY = cy + rCradle * Math.sin(leftAngle + 0.22);
+  const rightArcStartX = cx + rCradle * Math.cos(rightAngle - 0.22);
+  const rightArcStartY = cy + rCradle * Math.sin(rightAngle - 0.22);
+
+  const rimEdge = [];
+  if (topCornerR > 0) {
+    rimEdge.push(`M 0 ${topCornerR}`);
+    rimEdge.push(`A ${topCornerR} ${topCornerR} 0 0 1 ${topCornerR} ${yTop}`);
+  } else {
+    rimEdge.push(`M 0 ${yTop}`);
+  }
+
+  rimEdge.push(
+    `L ${leftShoulderStartX.toFixed(1)} ${yTop}`,
+    `Q ${leftMeetX.toFixed(1)} ${yTop}, ${leftArcEndX.toFixed(1)} ${leftArcEndY.toFixed(1)}`,
+    `A ${rCradle} ${rCradle} 0 0 0 ${rightArcStartX.toFixed(1)} ${rightArcStartY.toFixed(1)}`,
+    `Q ${rightMeetX.toFixed(1)} ${yTop}, ${rightShoulderEndX.toFixed(1)} ${yTop}`
+  );
+
+  if (topCornerR > 0) {
+    rimEdge.push(`L ${(w - topCornerR).toFixed(1)} ${yTop}`);
+    rimEdge.push(`A ${topCornerR} ${topCornerR} 0 0 1 ${w} ${topCornerR}`);
+  } else {
+    rimEdge.push(`L ${w} ${yTop}`);
+  }
+
+  const strokeD = rimEdge.join(' ');
+  const fillD = [
+    ...rimEdge,
+    `L ${w} ${height}`,
+    `L 0 ${height}`,
+    `Z`,
+  ].join(' ');
+
+  return { strokeD, fillD, height };
+}
+
+function syncCradleRimSvgs() {
+  const modalCard = document.querySelector('#add-cut-modal .modal-card');
+  const bottomNav = document.querySelector('.bottom-nav');
+
+  const items = [];
+  if (modalCard) {
+    const mw = Math.max(120, Math.round(modalCard.getBoundingClientRect().width || window.innerWidth || 390));
+    items.push({
+      container: modalCard,
+      svgId: 'add-cut-cradle-svg',
+      fill: '#121722',
+      stroke: 'rgba(148, 163, 184, 0.34)',
+      paths: buildCradleSurfacePaths(mw, {
+        circleRadius: 30,
+        gap: 4,
+        dipDepth: 22,
+        fillet: 11,
+        topCornerR: 24,
+        height: 46,
+      }),
+    });
+  }
+
+  if (bottomNav) {
+    const nw = Math.max(120, Math.round(bottomNav.getBoundingClientRect().width || window.innerWidth || 390));
+    items.push({
+      container: bottomNav,
+      svgId: 'bottom-nav-cradle-svg',
+      fill: '#121722',
+      stroke: 'rgba(148, 163, 184, 0.34)',
+      paths: buildCradleSurfacePaths(nw, {
+        circleRadius: 30,
+        gap: 4,
+        dipDepth: 20,
+        fillet: 10,
+        topCornerR: 0,
+        height: 44,
+      }),
+    });
+  }
+
+  for (const item of items) {
+    const w = Math.max(120, Math.round(item.container.getBoundingClientRect().width || window.innerWidth || 390));
+    const h = item.paths.height;
+    let svg = item.container.querySelector(`#${item.svgId}`);
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.id = item.svgId;
+      svg.setAttribute('class', 'cradle-rim-svg');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = `<path class="cradle-fill"></path><path class="cradle-stroke"></path>`;
+      item.container.prepend(svg);
+    }
+    svg.setAttribute('width', String(w));
+    svg.setAttribute('height', String(h));
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.style.height = `${h}px`;
+
+    const fillEl = svg.querySelector('.cradle-fill');
+    const strokeEl = svg.querySelector('.cradle-stroke');
+    if (fillEl) {
+      fillEl.setAttribute('d', item.paths.fillD);
+      fillEl.setAttribute('fill', item.fill);
+    }
+    if (strokeEl) {
+      strokeEl.setAttribute('d', item.paths.strokeD);
+      strokeEl.setAttribute('fill', 'none');
+      strokeEl.setAttribute('stroke', item.stroke);
+      strokeEl.setAttribute('stroke-width', '1.25');
+      strokeEl.setAttribute('stroke-linejoin', 'round');
+      strokeEl.setAttribute('stroke-linecap', 'round');
+    }
+  }
+}
+
 function renderTopAndNav() {
   syncHeaderChrome();
   ensureBottomNavFourthTab();
