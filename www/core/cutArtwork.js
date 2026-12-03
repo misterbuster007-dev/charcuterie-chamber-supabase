@@ -1,5 +1,4 @@
-// Presets fill the name and existing database category. The artwork can be
-// more specific than the category without adding a database field.
+// Presets retain their original category mappings for older saved cuts.
 export const CUT_PRESET_GROUPS = [
   ['Fish & Seafood', [
     ['Gravlax Salmon', 'fish', 'salmon'],
@@ -63,6 +62,38 @@ const ARTWORK = {
   landjager: [29, 73],
 };
 
+const ARTWORK_LABELS = {
+  coppa: 'Coppa',
+  tenderloin: 'Pork tenderloin',
+  pork_leg: 'Boneless pork leg',
+  fish: 'Fish fillet',
+  salmon: 'Salmon fillet',
+  salami: 'Classic salami stick',
+  tuna: 'Tuna loin',
+  loin: 'Lonza / pork loin',
+  speck: 'Speck',
+  belly: 'Pancetta / pork belly',
+  guanciale: 'Guanciale',
+  bresaola: 'Bresaola',
+  breast: 'Cured breast',
+  brisket: 'Brisket',
+  roll: 'Chicken roll',
+  soppressata: 'Soppressata',
+  finocchiona: 'Finocchiona',
+  chorizo: 'Chorizo',
+  fuet: 'Fuet',
+  landjager: 'Landjäger',
+};
+
+export const CUT_ARTWORK_OPTIONS = Object.entries(ARTWORK_LABELS).map(([artwork, label]) => ({
+  label, artwork, value: `artwork:${artwork}`,
+}));
+
+export function getExplicitCutArtwork(cutType) {
+  const key = String(cutType || '').match(/^artwork:([a-z_]+)$/)?.[1];
+  return key && Object.hasOwn(ARTWORK, key) ? key : '';
+}
+
 const NAME_VARIANTS = {
   coppa: [
     [/pancetta|\bbacon\b|pork belly/i, 'belly'],
@@ -88,10 +119,11 @@ const PRESETS_BY_NAME = new Map(
   CUT_PRESET_GROUPS.flatMap(([, cuts]) => cuts.map((cut) => [cut[0].toLowerCase(), cut])),
 );
 
-export function getCutArtwork(category, name) {
+export function getCutArtwork(category, name, cutType) {
   const preset = PRESETS_BY_NAME.get(String(name || '').trim().toLowerCase());
   const variant = NAME_VARIANTS[category]?.find(([pattern]) => pattern.test(name || ''));
-  const artwork = (preset?.[1] === category && preset[2]) || variant?.[1] || category;
-  const [width, height] = ARTWORK[artwork] || ARTWORK.coppa;
-  return { artwork: ARTWORK[artwork] ? artwork : 'coppa', width, height };
+  const match = getExplicitCutArtwork(cutType) || (preset?.[1] === category && preset[2]) || variant?.[1] || category;
+  const artwork = Object.hasOwn(ARTWORK, match) ? match : 'coppa';
+  const [width, height] = ARTWORK[artwork];
+  return { artwork, width, height };
 }

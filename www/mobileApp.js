@@ -31,7 +31,12 @@ import {
   computeFridgeScheduleInfo,
   computeFermentationInfo,
 } from './core/curingMath.js';
-import { CUT_PRESET_GROUPS, getCutArtwork } from './core/cutArtwork.js';
+import {
+  CUT_ARTWORK_OPTIONS,
+  CUT_PRESET_GROUPS,
+  getCutArtwork,
+  getExplicitCutArtwork,
+} from './core/cutArtwork.js';
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
@@ -69,7 +74,7 @@ function computeVisualDimensions(cut) {
   const weightNorm = Math.min(1, Math.max(0, (weightRef - 250) / 2250));
   const scale = 0.8 + weightNorm * 0.34;
 
-  const { artwork, width, height } = getCutArtwork(silhouette, cut?.name);
+  const { artwork, width, height } = getCutArtwork(silhouette, cut?.name, cut?.cut_type);
   const hookLinePx = Math.max(7, Math.round(14 - (scale - 0.8) * 16));
   return {
     artwork,
@@ -260,7 +265,13 @@ function removeCompletedAccordionFromSheet() {
   if (container) container.remove();
 }
 
-function showToast() {}
+function showToast(message) {
+  const toast = document.getElementById('toast');
+  document.getElementById('toast-text').textContent = message;
+  toast.classList.remove('hidden');
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => toast.classList.add('hidden'), 5000);
+}
 
 function setAuthError(msg) {
   const el = document.getElementById('auth-error');
@@ -960,6 +971,8 @@ function openAddCutModal() {
   state.addModalSwipe = null;
 
   document.getElementById('add-cut-form')?.reset();
+  setCutPickerLabel('new-cut-preset', 'Custom cut');
+  setCutShape('new', '');
   const defaultZone = ['fridge', 'curing', 'fermentation'].includes(state.activeTab) ? state.activeTab : 'fridge';
   const zoneEl = document.getElementById('new-cut-zone');
   if (zoneEl) zoneEl.value = defaultZone;
@@ -1969,7 +1982,10 @@ function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {})
 function openEditModalForCut(cut) {
   const isFridge = cut.zone === 'fridge';
   document.getElementById('edit-cut-name').value = cut.name || '';
-  document.getElementById('edit-cut-shape').value = normalizeCutSilhouette(cut.cut_type, cut.name);
+  const category = normalizeCutSilhouette(cut.cut_type, cut.name);
+  const { artwork } = getCutArtwork(category, cut.name, cut.cut_type);
+  const cutType = getExplicitCutArtwork(cut.cut_type) ? cut.cut_type : category;
+  setCutShape('edit', cutType, artwork);
   document.getElementById('edit-cut-start-date').value = cut.start_date || todayIsoDate();
   document.getElementById('edit-cut-notes').value = cut.notes || '';
   document.getElementById('edit-chamber-fields').classList.toggle('hidden', isFridge);
@@ -1984,6 +2000,91 @@ function openEditModalForCut(cut) {
     document.getElementById('edit-cut-max').value = String(cut.target_max_pct || 35);
   }
   document.getElementById('edit-cut-modal').classList.remove('hidden');
+}
+
+function setCutPickerLabel(triggerId, label) {
+  document.getElementById(triggerId).firstElementChild.textContent = label;
+}
+
+function setCutShape(form, value, artwork = getExplicitCutArtwork(value)) {
+  document.getElementById(`${form}-cut-shape`).value = value;
+  const label = CUT_ARTWORK_OPTIONS.find(option => option.artwork === artwork)?.label || 'Automatic';
+  setCutPickerLabel(`${form}-cut-shape-trigger`, label);
+}
+
+function bindCutPickers() {
+  const picker = document.getElementById('cut-picker');
+  const title = document.getElementById('cut-picker-title');
+  const list = document.getElementById('cut-picker-options');
+
+  function bindPicker(triggerId, heading, groups, onSelect) {
+    document.getElementById(triggerId).addEventListener('click', () => {
+      title.textContent = heading;
+      list.replaceChildren();
+      for (const [label, options] of groups) {
+        const group = document.createElement('section');
+        if (label) {
+          const groupHeading = document.createElement('h3');
+          groupHeading.textContent = label;
+          group.append(groupHeading);
+        }
+        const grid = document.createElement('div');
+        grid.className = 'cut-picker-grid';
+        for (const option of options) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'cut-picker-option';
+          if (option.artwork) {
+            const image = document.createElement('img');
+            image.src = `./cuts/${option.artwork}.svg`;
+            image.alt = '';
+            button.append(image);
+          }
+          const label = document.createElement('span');
+          label.textContent = option.label;
+          button.append(label);
+          button.addEventListener('click', () => {
+            onSelect(option);
+            picker.close();
+          });
+          grid.append(button);
+        }
+        group.append(grid);
+        list.append(group);
+      }
+      list.scrollTop = 0;
+      picker.showModal();
+    });
+  }
+
+  const nameInput = document.getElementById('new-cut-name');
+  const presetGroups = [
+    ['', [{ label: 'Custom cut', value: '' }]],
+    ...CUT_PRESET_GROUPS.map(([label, entries]) => [
+      label,
+      entries.map(([name, category]) => ({
+        label: name, value: name, artwork: getCutArtwork(category, name).artwork,
+      })),
+    ]),
+  ];
+  bindPicker('new-cut-preset', 'Choose a cut preset', presetGroups, (option) => {
+    setCutPickerLabel('new-cut-preset', option.label);
+    if (!option.value) return;
+    nameInput.value = option.value;
+    setCutShape('new', `artwork:${option.artwork}`);
+  });
+  const shapeGroups = [
+    ['', [{ label: 'Automatic from cut name', value: '' }]],
+    ['Artwork', CUT_ARTWORK_OPTIONS],
+  ];
+  bindPicker('new-cut-shape-trigger', 'Choose artwork', shapeGroups, (option) => {
+    setCutShape('new', option.value);
+    setCutPickerLabel('new-cut-preset', 'Custom cut');
+  });
+  bindPicker('edit-cut-shape-trigger', 'Choose artwork', shapeGroups, (option) => {
+    setCutShape('edit', option.value);
+  });
+  nameInput.addEventListener('input', () => setCutPickerLabel('new-cut-preset', 'Custom cut'));
 }
 
 function bindUIEvents() {
@@ -2110,29 +2211,7 @@ function bindUIEvents() {
   });
 
   /* Add Cut Modal */
-  const presetSelect = document.getElementById('new-cut-preset');
-  const cutNameInput = document.getElementById('new-cut-name');
-  const cutShapeSelect = document.getElementById('new-cut-shape');
-  for (const [label, cuts] of CUT_PRESET_GROUPS) {
-    const group = document.createElement('optgroup');
-    group.label = label;
-    for (const [name, shape] of cuts) {
-      const option = new Option(name, name);
-      option.dataset.shape = shape;
-      group.append(option);
-    }
-    presetSelect.append(group);
-  }
-  presetSelect.addEventListener('change', () => {
-    const option = presetSelect.selectedOptions[0];
-    if (!option.value) return;
-    cutNameInput.value = option.value;
-    cutShapeSelect.value = option.dataset.shape;
-  });
-  const clearPreset = () => { presetSelect.value = ''; };
-  cutNameInput.addEventListener('input', clearPreset);
-  cutShapeSelect.addEventListener('change', clearPreset);
-
+  bindCutPickers();
   bindPlusFabGestures();
   bindAddCutDismissGestures();
   document.getElementById('new-cut-zone').addEventListener('change', toggleAddZoneFields);
@@ -2271,9 +2350,11 @@ function bindUIEvents() {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (!cut) return;
     const isFridge = cut.zone === 'fridge';
+    const name = document.getElementById('edit-cut-name').value.trim();
+    const cutType = document.getElementById('edit-cut-shape').value;
     const patch = {
-      name: document.getElementById('edit-cut-name').value.trim(),
-      cut_type: document.getElementById('edit-cut-shape').value,
+      name,
+      cut_type: getExplicitCutArtwork(cutType) ? cutType : normalizeCutSilhouette(cutType, name),
       start_date: document.getElementById('edit-cut-start-date').value || cut.start_date,
       notes: document.getElementById('edit-cut-notes').value.trim(),
     };

@@ -1211,6 +1211,97 @@ body.is-dragging-cut .edge-guide {
   color: var(--muted);
 }
 
+.cut-picker-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cut-picker-trigger span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cut-picker-trigger::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  margin-right: 4px;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+#cut-picker {
+  width: min(calc(100% - 24px), 440px);
+  max-height: min(80dvh, 38rem);
+  padding: 14px;
+  color: var(--ink);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+
+#cut-picker[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#cut-picker::backdrop {
+  background: rgba(2, 6, 15, 0.72);
+}
+
+#cut-picker-options {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#cut-picker-options h3 {
+  margin: 14px 0 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.cut-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.cut-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 8px;
+  color: var(--ink);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cut-picker-option img {
+  flex: 0 0 29px;
+  width: 29px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.cut-picker-grid:has(> :only-child) {
+  grid-template-columns: 1fr;
+}
+
 .input-field {
   width: 100%;
   padding: 10px 12px;

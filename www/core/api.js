@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient.js';
+import { getExplicitCutArtwork } from './cutArtwork.js';
 import {
   todayIsoDate,
   formatOffsetIsoDate,
@@ -122,7 +123,9 @@ export async function createCut(input, chambers = []) {
   const zone = ['fridge', 'curing', 'fermentation'].includes(input.zone) ? input.zone : 'fridge';
   const isFridge = zone === 'fridge';
   const chamber = chambers.find((c) => c.zone_key === zone);
-  const shape = normalizeCutSilhouette(input.cutType, input.name);
+  const shape = getExplicitCutArtwork(input.cutType)
+    ? input.cutType
+    : normalizeCutSilhouette(input.cutType, input.name);
   const startDate = input.startDate || todayIsoDate();
   const isFerment = zone === 'fermentation';
   const fermIso = isFerment ? nowIsoTimestamp() : null;

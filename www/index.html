@@ -151,12 +151,10 @@
       </div>
 
       <form id="add-cut-form" class="stack-gap">
-        <label class="field-label">
+        <div class="field-label">
           <span>Cut preset</span>
-          <select id="new-cut-preset" class="input-field">
-            <option value="">Custom cut</option>
-          </select>
-        </label>
+          <button id="new-cut-preset" type="button" class="input-field cut-picker-trigger" aria-haspopup="dialog"><span>Custom cut</span></button>
+        </div>
         <label class="field-label">
           <span>Cut / Batch Name</span>
           <input id="new-cut-name" type="text" required class="input-field" placeholder="e.g., Pork Hind Leg A, Coppa" />
@@ -171,16 +169,11 @@
               <option value="fermentation">Fermentation Chamber</option>
             </select>
           </label>
-          <label class="field-label">
+          <div class="field-label">
             <span>Shape</span>
-            <select id="new-cut-shape" class="input-field">
-              <option value="coppa">Whole Muscle / Coppa</option>
-              <option value="tenderloin">Tenderloin / Lonza</option>
-              <option value="pork_leg">Pork Leg / Ham</option>
-              <option value="salami">Salami / Stick</option>
-              <option value="fish">Fish / Salmon</option>
-            </select>
-          </label>
+            <input id="new-cut-shape" type="hidden" />
+            <button id="new-cut-shape-trigger" type="button" class="input-field cut-picker-trigger" aria-haspopup="dialog"><span>Automatic</span></button>
+          </div>
         </div>
 
         <!-- EQ Fridge Fields -->
@@ -370,16 +363,11 @@
           <input id="edit-cut-name" type="text" required class="input-field" />
         </label>
         <div class="two-col">
-          <label class="field-label">
+          <div class="field-label">
             <span>Shape</span>
-            <select id="edit-cut-shape" class="input-field">
-              <option value="coppa">Whole Muscle / Coppa</option>
-              <option value="tenderloin">Tenderloin / Lonza</option>
-              <option value="pork_leg">Pork Leg / Ham</option>
-              <option value="salami">Salami / Stick</option>
-              <option value="fish">Fish / Salmon</option>
-            </select>
-          </label>
+            <input id="edit-cut-shape" type="hidden" />
+            <button id="edit-cut-shape-trigger" type="button" class="input-field cut-picker-trigger" aria-haspopup="dialog"><span>Automatic</span></button>
+          </div>
           <label class="field-label">
             <span>Start Date</span>
             <input id="edit-cut-start-date" type="date" class="input-field mono" />
@@ -419,6 +407,16 @@
       </form>
     </div>
   </div>
+
+  <dialog id="cut-picker" aria-labelledby="cut-picker-title">
+    <div class="modal-head">
+      <h2 id="cut-picker-title" class="modal-title"></h2>
+      <form method="dialog">
+        <button type="submit" class="icon-btn-muted" aria-label="Close picker" autofocus>✕</button>
+      </form>
+    </div>
+    <div id="cut-picker-options"></div>
+  </dialog>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status">
