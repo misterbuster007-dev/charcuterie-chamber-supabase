@@ -1610,8 +1610,8 @@ body.is-dragging-cut .drag-trash-zone {
   position: fixed;
   left: 0;
   top: 0;
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
   border-radius: 999px;
   border: 3px solid var(--bg-surface);
   background: var(--amber);
@@ -1624,27 +1624,6 @@ body.is-dragging-cut .drag-trash-zone {
   justify-content: center;
   z-index: 96;
   pointer-events: none;
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.52);
   will-change: transform;
-}
-.cut-card.cut-card--fridge {
-  padding: 7px 8px 8px;
-}
-.cut-card.cut-card--fridge .cut-stage-box--fridge {
-  height: 76px;
-  min-height: 76px;
-  max-height: 76px;
-  margin: 2px 0 3px;
-}
-.cut-card.cut-card--fridge .vac-baggie-frame,
-.cut-card.cut-card--fridge .salt-container-frame,
-.cut-card.cut-card--fridge .brine-tank-frame {
-  width: 78px;
-  height: 70px;
-}
-.cut-card.cut-card--fridge .fridge-status-row {
-  margin: 0 0 3px;
-}
-.cut-card.cut-card--fridge .cut-card-info {
-  gap: 1px;
 }
