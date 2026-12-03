@@ -1635,7 +1635,7 @@ function findNearestCutCard(clientX, clientY, excludeCutId = null, maxDist = 96)
   return bestCard;
 }
 
-function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, draggedCutId = null) {
+async function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, draggedCutId = null) {
   const targetCutId = hoverTargetId || state.drag?.hoverTargetId;
   const sourceCutId = draggedCutId || state.drag?.cutId;
   const side = hoverSide || state.drag?.hoverSide || 'after';
@@ -1654,9 +1654,13 @@ function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, dragged
   if (insertIdx === fromIdx) return false;
 
   reordered.splice(insertIdx, 0, moved);
-  const orderMap = new Map();
-  reordered.forEach((item, idx) => orderMap.set(item.id, idx + 1));
-  state.cuts = state.cuts.map((c) => (orderMap.has(c.id) ? { ...c, sort_order: orderMap.get(c.id) } : c));
+  for (const [index, item] of reordered.entries()) {
+    const order = index + 1;
+    if (Number(item.sort_order) !== order) {
+      await updateCut(item.id, { sort_order: order });
+      item.sort_order = order;
+    }
+  }
   return true;
 }
 
@@ -1683,19 +1687,6 @@ async function placeCutAtTargetPosition(cutId, destTab, hoverTargetId = null, ho
     await updateCut(item.id, { sort_order: nextOrder });
   }
 }
-
-async function persistCurrentTabOrder() {
-  const tabCuts = cutsForTab(state.activeTab);
-  for (let i = 0; i < tabCuts.length; i += 1) {
-    const item = tabCuts[i];
-    const nextOrder = i + 1;
-    if (Number(item.sort_order) !== nextOrder) {
-      item.sort_order = nextOrder;
-      await updateCut(item.id, { sort_order: nextOrder });
-    }
-  }
-}
-
 
   document.addEventListener('touchmove', (e) => {
     if (state.drag || state.holdState?.wiggled) {
@@ -1783,7 +1774,6 @@ function bindGlobalDrag() {
           pointerId: e.pointerId,
           cutId: state.holdState.cutId,
           card: state.holdState.card,
-          reordered: false,
           hoverTargetId: null,
           hoverSide: null,
         };
@@ -1831,7 +1821,6 @@ function bindGlobalDrag() {
       const edgeTargetTab = commit && !droppedOnTrash && !navDropTab ? getActiveEdgeTargetTab() : null;
       const targetChamberTab = navDropTab || edgeTargetTab || null;
       const landedTab = targetChamberTab || state.activeTab;
-      const wasReordered = Boolean(d.reordered);
       const savedHoverTargetId = targetChamberTab ? null : (d.hoverTargetId || null);
       const savedHoverSide = targetChamberTab ? null : (d.hoverSide || null);
       const savedDraggedCutId = d.cutId;
@@ -1877,18 +1866,21 @@ function bindGlobalDrag() {
           state.selectedCutId = cut.id;
           gridHighlightSelected(cut.id);
           openPullModalForCut(cut, 'finish_complete', { completeOnly: true });
-        } else if (wasReordered) {
-          await persistCurrentTabOrder();
+        } else if (await commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId)) {
           renderAll();
         }
         return;
       }
 
       if (cut.status === 'completed') {
-        await restoreCutToActive(cut, state.chambers);
-        if (cut.zone !== landedTab && ['fridge', 'curing', 'fermentation'].includes(landedTab)) {
-          await moveCutBetweenChambers({ ...cut, status: 'active' }, landedTab, state.chambers);
+        if (cut.zone === landedTab) {
+          await restoreCutToActive(cut, state.chambers);
+        } else if (landedTab === 'fridge') {
+          await pullCutToFridge(cut, { mode: 'eq_post_cure' }, state.chambers);
+        } else {
+          await moveCutBetweenChambers(cut, landedTab, state.chambers);
         }
+        state.activeTab = landedTab;
         state.selectedCutId = cut.id;
         await refreshWorkspace();
         showToast(`Restored "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
@@ -1896,23 +1888,13 @@ function bindGlobalDrag() {
       }
 
       if (cut.zone === landedTab) {
-        const didReorder = commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId) || wasReordered;
-        if (didReorder) {
-          await persistCurrentTabOrder();
+        if (await commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId)) {
           renderAll();
         }
         return;
       }
 
       if ((cut.zone === 'curing' || cut.zone === 'fermentation') && (landedTab === 'curing' || landedTab === 'fermentation')) {
-        if (cut.zone === landedTab) {
-          const didReorder = commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId) || wasReordered;
-          if (didReorder) {
-            await persistCurrentTabOrder();
-            renderAll();
-          }
-          return;
-        }
         state.selectedCutId = cut.id;
         gridHighlightSelected(cut.id);
         openPrepHangModalForCut(cut, landedTab);
@@ -1947,9 +1929,15 @@ function bindGlobalDrag() {
     }
   };
 
-  document.addEventListener('pointerup', (e) => finishPressOrDrag(e, true));
+  const finishDrop = (e) => {
+    finishPressOrDrag(e, true).catch((err) => {
+      renderAll();
+      alert(err.message || 'Failed to save the drop.');
+    });
+  };
+  document.addEventListener('pointerup', finishDrop);
   window.addEventListener('pointerup', (e) => {
-    if (state.drag && e.pointerId === state.drag.pointerId) finishPressOrDrag(e, true);
+    if (state.drag && e.pointerId === state.drag.pointerId) finishDrop(e);
   });
   document.addEventListener('pointercancel', (e) => finishPressOrDrag(e, false));
   window.addEventListener('pointercancel', () => abortRunawayDrag());
