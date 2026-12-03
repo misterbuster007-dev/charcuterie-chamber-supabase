@@ -331,31 +331,30 @@ function buildCradleSurfacePaths(width, options = {}) {
   const w = Math.max(120, Math.round(width));
   const cx = w / 2;
   const rCircle = options.circleRadius ?? 30;
-  const gap = options.gap ?? 4;
+  const gap = options.gap ?? 2;
   const rCradle = rCircle + gap;
-  const dipDepth = options.dipDepth ?? 20;
-  const fillet = options.fillet ?? 10;
+  const dipDepth = options.dipDepth ?? 15;
+  const fillet = options.fillet ?? 8;
   const topCornerR = options.topCornerR ?? 0;
-  const height = options.height ?? 44;
+  const height = options.height ?? 38;
   const yTop = 1.5;
 
-  // Center of the cradle arc is placed so the lowest point of the arc reaches yTop + dipDepth
   const cy = yTop + dipDepth - rCradle;
-  const dx = Math.sqrt(Math.max(4, rCradle * rCradle - Math.pow(yTop - cy, 2)));
+  const dy = yTop - cy;
+  const dx = Math.sqrt(Math.max(4, rCradle * rCradle - dy * dy));
   const leftMeetX = cx - dx;
   const rightMeetX = cx + dx;
 
-  // Tangent angle at (leftMeetX, yTop) on circle centered at (cx, cy)
-  const leftAngle = Math.atan2(yTop - cy, leftMeetX - cx);
-  const rightAngle = Math.atan2(yTop - cy, rightMeetX - cx);
+  const leftAngle = Math.atan2(dy, -dx);
+  const rightAngle = Math.atan2(dy, dx);
 
   const leftShoulderStartX = Math.max(topCornerR + fillet + 4, leftMeetX - fillet);
   const rightShoulderEndX = Math.min(w - topCornerR - fillet - 4, rightMeetX + fillet);
 
-  const leftArcEndX = cx + rCradle * Math.cos(leftAngle + 0.22);
-  const leftArcEndY = cy + rCradle * Math.sin(leftAngle + 0.22);
-  const rightArcStartX = cx + rCradle * Math.cos(rightAngle - 0.22);
-  const rightArcStartY = cy + rCradle * Math.sin(rightAngle - 0.22);
+  const leftArcEndX = cx + rCradle * Math.cos(leftAngle + 0.16);
+  const leftArcEndY = cy + rCradle * Math.sin(leftAngle + 0.16);
+  const rightArcStartX = cx + rCradle * Math.cos(rightAngle - 0.16);
+  const rightArcStartY = cy + rCradle * Math.sin(rightAngle - 0.16);
 
   const rimEdge = [];
   if (topCornerR > 0) {
@@ -400,15 +399,15 @@ function syncCradleRimSvgs() {
     items.push({
       container: modalCard,
       svgId: 'add-cut-cradle-svg',
-      fill: '#121722',
-      stroke: 'rgba(148, 163, 184, 0.34)',
+      fill: '#0f172a',
+      stroke: 'rgba(148, 163, 184, 0.28)',
       paths: buildCradleSurfacePaths(mw, {
         circleRadius: 30,
-        gap: 4,
-        dipDepth: 22,
-        fillet: 11,
+        gap: 2,
+        dipDepth: 15,
+        fillet: 8,
         topCornerR: 24,
-        height: 46,
+        height: 40,
       }),
     });
   }
@@ -418,15 +417,15 @@ function syncCradleRimSvgs() {
     items.push({
       container: bottomNav,
       svgId: 'bottom-nav-cradle-svg',
-      fill: '#121722',
-      stroke: 'rgba(148, 163, 184, 0.34)',
+      fill: '#0f172a',
+      stroke: 'rgba(148, 163, 184, 0.28)',
       paths: buildCradleSurfacePaths(nw, {
         circleRadius: 30,
-        gap: 4,
-        dipDepth: 20,
-        fillet: 10,
+        gap: 2,
+        dipDepth: 14,
+        fillet: 8,
         topCornerR: 0,
-        height: 44,
+        height: 38,
       }),
     });
   }
@@ -458,7 +457,7 @@ function syncCradleRimSvgs() {
       strokeEl.setAttribute('d', item.paths.strokeD);
       strokeEl.setAttribute('fill', 'none');
       strokeEl.setAttribute('stroke', item.stroke);
-      strokeEl.setAttribute('stroke-width', '1.25');
+      strokeEl.setAttribute('stroke-width', '1.15');
       strokeEl.setAttribute('stroke-linejoin', 'round');
       strokeEl.setAttribute('stroke-linecap', 'round');
     }

@@ -1698,3 +1698,15 @@ body.is-dragging-cut .drag-trash-zone {
   z-index: 2;
 }
 
+html, body, #app, .app-shell, .cabinet-viewport, .cut-card, .modal-card, .bottom-nav {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input, textarea, select, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
