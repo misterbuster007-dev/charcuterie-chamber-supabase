@@ -152,6 +152,12 @@
 
       <form id="add-cut-form" class="stack-gap">
         <label class="field-label">
+          <span>Cut preset</span>
+          <select id="new-cut-preset" class="input-field">
+            <option value="">Custom cut</option>
+          </select>
+        </label>
+        <label class="field-label">
           <span>Cut / Batch Name</span>
           <input id="new-cut-name" type="text" required class="input-field" placeholder="e.g., Pork Hind Leg A, Coppa" />
         </label>
@@ -168,7 +174,7 @@
           <label class="field-label">
             <span>Shape</span>
             <select id="new-cut-shape" class="input-field">
-              <option value="whole_muscle">Whole Muscle / Coppa</option>
+              <option value="coppa">Whole Muscle / Coppa</option>
               <option value="tenderloin">Tenderloin / Lonza</option>
               <option value="pork_leg">Pork Leg / Ham</option>
               <option value="salami">Salami / Stick</option>
@@ -367,7 +373,7 @@
           <label class="field-label">
             <span>Shape</span>
             <select id="edit-cut-shape" class="input-field">
-              <option value="whole_muscle">Whole Muscle / Coppa</option>
+              <option value="coppa">Whole Muscle / Coppa</option>
               <option value="tenderloin">Tenderloin / Lonza</option>
               <option value="pork_leg">Pork Leg / Ham</option>
               <option value="salami">Salami / Stick</option>

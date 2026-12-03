@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 62 80">
+<defs>
+ <linearGradient id="meat" x2="90%" y2="80%"><stop stop-color="#df7463"/><stop offset=".45" stop-color="#ad4439"/><stop offset="1" stop-color="#57211e"/></linearGradient>
+ <linearGradient id="dark" x2="100%" y2="65%"><stop stop-color="#b6584e"/><stop offset=".48" stop-color="#7b302e"/><stop offset="1" stop-color="#3b1419"/></linearGradient>
+ <linearGradient id="fat" x2="90%" y2="100%"><stop stop-color="#fff0d4"/><stop offset=".58" stop-color="#e2bb99"/><stop offset="1" stop-color="#ad795e"/></linearGradient>
+ <linearGradient id="fish" x2="100%" y2="44%"><stop stop-color="#f8a16c"/><stop offset=".5" stop-color="#db6649"/><stop offset="1" stop-color="#a63930"/></linearGradient>
+ <linearGradient id="casing" x2="100%" y2="55%"><stop stop-color="#dcbaa7"/><stop offset=".42" stop-color="#a96c62"/><stop offset="1" stop-color="#633a39"/></linearGradient>
+ </defs>
+<path d="M10 12L39 5L55 18L58 60L43 74L16 76L5 64L6 26Z" fill="url(#dark)" stroke="#3b1a1c" stroke-width="1.15" stroke-linejoin="round"/><path d="M10 12L39 5L55 18L49 23L38 15L12 22L6 31L6 26Z" fill="url(#fat)" stroke="#3b1a1c" stroke-width="1.15" stroke-linejoin="round"/><path d="M5 58L14 56L25 63L41 58L57 50L58 60L43 74L16 76L5 64Z" fill="url(#fat)" stroke="#3b1a1c" stroke-width="1.15" stroke-linejoin="round"/><path d="M15 29q18-10 36-2M11 39q19 1 36-5M12 50l11-3m11 1 19-8" fill="none" stroke="#c5836d" stroke-opacity=".58" stroke-width="1.25" stroke-linecap="round"/>
+</svg>

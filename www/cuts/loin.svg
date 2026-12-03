@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 46 88">
+   <defs>
+     <linearGradient id="pork" x2="100%" y2="55%"><stop stop-color="#c96d60"/><stop offset=".54" stop-color="#9f423b"/><stop offset="1" stop-color="#632b27"/></linearGradient>
+     <linearGradient id="fat" x2="90%" y2="80%"><stop stop-color="#fff0d9"/><stop offset="1" stop-color="#cb9877"/></linearGradient>
+   </defs>
+   <path d="M10 15C13 8 28 6 35 12Q39 15 39 23L37 67Q35 78 29 81Q20 86 13 81Q8 78 7 71L7 31Q7 21 10 15Z" fill="url(#pork)" stroke="#582c28" stroke-width="1.4"/>
+   <path d="M10 15Q14 9 22 9Q14 14 14 24L13 64Q14 75 20 82Q10 82 8 73L7 32Q7 22 10 15Z" fill="url(#fat)"/>
+   <path d="M10 28Q24 33 39 27m-30 20q13 5 29-1M8 66Q22 71 37 64" fill="none" stroke="#d2a576" stroke-opacity=".78" stroke-width="1.8" stroke-linecap="round"/>
+   <path d="M22 18Q28 14 33 19m-11 21 9-2m-11 22 8-2" fill="none" stroke="#e4a393" stroke-opacity=".6" stroke-width="1.2" stroke-linecap="round"/>
+ </svg>

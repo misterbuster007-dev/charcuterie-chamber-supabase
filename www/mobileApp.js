@@ -31,6 +31,7 @@ import {
   computeFridgeScheduleInfo,
   computeFermentationInfo,
 } from './core/curingMath.js';
+import { CUT_PRESET_GROUPS, getCutArtwork } from './core/cutArtwork.js';
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
@@ -68,30 +69,18 @@ function computeVisualDimensions(cut) {
   const weightNorm = Math.min(1, Math.max(0, (weightRef - 250) / 2250));
   const scale = 0.8 + weightNorm * 0.34;
 
-  let widthPx = Math.round(42 * scale);
-  let heightPx = Math.round(68 * scale);
-  let cssClass = 'cut-coppa';
-
-  if (silhouette === 'tenderloin') {
-    cssClass = 'cut-tenderloin';
-    widthPx = Math.round(17 * scale);
-    heightPx = Math.round(78 * scale);
-  } else if (silhouette === 'pork_leg') {
-    cssClass = 'cut-pork-leg';
-    widthPx = Math.round(54 * scale);
-    heightPx = Math.round(80 * scale);
-  } else if (silhouette === 'salami') {
-    cssClass = 'cut-salami';
-    widthPx = Math.round(23 * scale);
-    heightPx = Math.round(74 * scale);
-  } else if (silhouette === 'fish') {
-    cssClass = 'cut-fish';
-    widthPx = Math.round(50 * scale);
-    heightPx = Math.round(60 * scale);
-  }
-
+  const { artwork, width, height } = getCutArtwork(silhouette, cut?.name);
   const hookLinePx = Math.max(7, Math.round(14 - (scale - 0.8) * 16));
-  return { silhouette, cssClass, widthPx, heightPx, hookLinePx };
+  return {
+    artwork,
+    widthPx: Math.round(width * scale),
+    heightPx: Math.round(height * scale),
+    hookLinePx,
+  };
+}
+
+function renderCutArtwork(artwork, width, height, className = '') {
+  return `<img class="cut-artwork ${className}" src="./cuts/${artwork}.svg" width="${width}" height="${height}" alt="" draggable="false">`;
 }
 
 function formatShortDate(isoStr) {
@@ -161,7 +150,7 @@ function renderHangingStage(cut, completionPct, ringColor) {
         <div class="hook-line" style="height: ${dim.hookLinePx}px;"></div>
       </div>
       <div class="cut-visual-wrap" style="height: ${dim.heightPx}px;">
-        <div class="${dim.cssClass}" style="width: ${dim.widthPx}px; height: ${dim.heightPx}px;"></div>
+        ${renderCutArtwork(dim.artwork, dim.widthPx, dim.heightPx)}
         ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
       </div>
     </div>
@@ -169,11 +158,11 @@ function renderHangingStage(cut, completionPct, ringColor) {
 }
 
 function renderCompletedStage(cut) {
-  const { cssClass, widthPx, heightPx } = computeVisualDimensions(cut);
+  const { artwork, widthPx, heightPx } = computeVisualDimensions(cut);
   return `
     <div class="cut-stage-box cut-stage-box--completed" aria-hidden="true">
       <div class="completed-cut-rest" style="width:${heightPx}px;height:${widthPx}px;">
-        <div class="${cssClass}" style="width:${widthPx}px;height:${heightPx}px;"></div>
+        ${renderCutArtwork(artwork, widthPx, heightPx)}
       </div>
       <div class="completed-cut-shelf"></div>
     </div>
@@ -190,7 +179,7 @@ function renderFridgeStage(cut) {
     return `
       <div class="cut-stage-box cut-stage-box--fridge">
         <div class="brine-tank-frame">
-          <div class="${dim.cssClass} brine-cut-in-tank" style="width:${w}px;height:${Math.min(h, 52)}px;"></div>
+          ${renderCutArtwork(dim.artwork, w, Math.min(h, 52), 'brine-cut-in-tank')}
           <div class="brine-liquid-fill"></div>
           <svg class="brine-wave-anim" viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true">
             <path d="M0,8 C12,2 24,14 36,8 C48,2 60,14 72,8 C84,2 96,14 108,8 C114,5 117,6 120,8 L120,16 L0,16 Z" fill="rgba(56, 189, 248, 0.34)" />
@@ -206,7 +195,7 @@ function renderFridgeStage(cut) {
     return `
       <div class="cut-stage-box cut-stage-box--fridge">
         <div class="salt-container-frame">
-          <div class="${dim.cssClass} salt-cut-rotated" style="width:${Math.max(24, w)}px;height:${Math.max(46, h)}px;"></div>
+          ${renderCutArtwork(dim.artwork, Math.max(24, w), Math.max(46, h), 'salt-cut-rotated')}
           <div class="salt-bed-fill"></div>
           <div class="salt-specks-layer"></div>
         </div>
@@ -219,7 +208,7 @@ function renderFridgeStage(cut) {
       <div class="vac-baggie-frame">
         <div class="vac-baggie-seal"></div>
         <div class="vac-baggie-inner">
-          <div class="${dim.cssClass}" style="width:${w}px;height:${Math.min(h, 62)}px;"></div>
+          ${renderCutArtwork(dim.artwork, w, Math.min(h, 62))}
         </div>
       </div>
     </div>
@@ -2121,6 +2110,29 @@ function bindUIEvents() {
   });
 
   /* Add Cut Modal */
+  const presetSelect = document.getElementById('new-cut-preset');
+  const cutNameInput = document.getElementById('new-cut-name');
+  const cutShapeSelect = document.getElementById('new-cut-shape');
+  for (const [label, cuts] of CUT_PRESET_GROUPS) {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    for (const [name, shape] of cuts) {
+      const option = new Option(name, name);
+      option.dataset.shape = shape;
+      group.append(option);
+    }
+    presetSelect.append(group);
+  }
+  presetSelect.addEventListener('change', () => {
+    const option = presetSelect.selectedOptions[0];
+    if (!option.value) return;
+    cutNameInput.value = option.value;
+    cutShapeSelect.value = option.dataset.shape;
+  });
+  const clearPreset = () => { presetSelect.value = ''; };
+  cutNameInput.addEventListener('input', clearPreset);
+  cutShapeSelect.addEventListener('change', clearPreset);
+
   bindPlusFabGestures();
   bindAddCutDismissGestures();
   document.getElementById('new-cut-zone').addEventListener('change', toggleAddZoneFields);

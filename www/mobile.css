@@ -426,7 +426,7 @@ body {
   z-index: 1;
 }
 
-.completed-cut-rest > div {
+.completed-cut-rest > .cut-artwork {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -476,75 +476,11 @@ body {
   flex-shrink: 0;
 }
 
-.cut-tenderloin {
-  border-radius: 999px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(0, 0, 0, 0.35) 100%),
-    linear-gradient(135deg, #c75442 0%, #8c2f23 100%);
-  border: 2px solid #5a1c14;
-  box-shadow: inset -4px -5px 8px rgba(0, 0, 0, 0.45), 0 6px 10px rgba(0, 0, 0, 0.35);
-}
-
-.cut-coppa {
-  border-radius: 44% 46% 42% 40% / 38% 36% 44% 42%;
-  background:
-    radial-gradient(circle at 30% 28%, rgba(255, 245, 238, 0.24), transparent 45%),
-    repeating-linear-gradient(
-      -18deg,
-      #b34636 0px,
-      #b34636 8px,
-      rgba(248, 226, 214, 0.24) 8px,
-      rgba(248, 226, 214, 0.24) 10px
-    );
-  border: 2px solid #5b2118;
-  box-shadow: inset -6px -7px 11px rgba(0, 0, 0, 0.45), 0 6px 10px rgba(0, 0, 0, 0.35);
-}
-
-.cut-pork-leg {
-  border-radius: 34% 34% 58% 54% / 22% 24% 64% 62%;
-  clip-path: polygon(34% 0%, 66% 0%, 76% 32%, 100% 72%, 86% 98%, 14% 98%, 0% 72%, 24% 32%);
-  background:
-    radial-gradient(circle at 35% 74%, rgba(255, 246, 238, 0.26), transparent 46%),
-    repeating-linear-gradient(
-      -24deg,
-      #b84a39 0px,
-      #b84a39 8px,
-      rgba(244, 224, 212, 0.26) 8px,
-      rgba(244, 224, 212, 0.26) 10px
-    );
-  border: 2px solid #5e2319;
-  box-shadow: inset -6px -8px 12px rgba(0, 0, 0, 0.45), 0 6px 10px rgba(0, 0, 0, 0.35);
-}
-
-.cut-fish {
-  border-radius: 52% 48% 50% 46% / 44% 40% 46% 42%;
-  clip-path: polygon(8% 50%, 28% 12%, 76% 18%, 100% 50%, 76% 82%, 28% 88%);
-  background:
-    repeating-linear-gradient(
-      -16deg,
-      #e57373 0px,
-      #e57373 7px,
-      rgba(255, 241, 242, 0.42) 7px,
-      rgba(255, 241, 242, 0.42) 9px
-    ),
-    linear-gradient(135deg, #f48fb1 0%, #c94a5a 100%);
-  border: 2px solid #7f1d2d;
-  box-shadow: inset -4px -5px 9px rgba(0, 0, 0, 0.38), 0 6px 10px rgba(0, 0, 0, 0.35);
-}
-
-.cut-salami {
-  border-radius: 14px;
-  background:
-    repeating-linear-gradient(
-      90deg,
-      rgba(220, 214, 204, 0.52) 0px,
-      rgba(220, 214, 204, 0.52) 2px,
-      transparent 2px,
-      transparent 11px
-    ),
-    linear-gradient(135deg, #9d4330 0%, #6d291c 100%);
-  border: 2px solid #491910;
-  box-shadow: inset -4px -5px 9px rgba(0, 0, 0, 0.45), 0 6px 10px rgba(0, 0, 0, 0.35);
+.cut-artwork {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 3px 4px #0007);
 }
 
 .ring-overlay {

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 47 94">
+   <defs>
+     <linearGradient id="casing" x2="100%" y2="50%"><stop stop-color="#aa826b"/><stop offset=".39" stop-color="#8f6252"/><stop offset=".73" stop-color="#70453f"/><stop offset="1" stop-color="#482d2b"/></linearGradient>
+   </defs>
+   <path d="M21 13Q16 5 23 3Q29 4 26 13" fill="none" stroke="#c09e72" stroke-width="1.8" stroke-linecap="round"/>
+   <path d="M17 13Q23 9 29 13L31 18Q39 21 41 33L41 69Q40 82 33 87Q24 91 14 87Q6 82 5 70L5 34Q7 23 15 19Z" fill="url(#casing)" stroke="#56392f" stroke-width="1.35"/>
+   <path d="M16 18Q23 21 31 18M10 31Q24 37 38 30M7 48Q24 55 40 47M7 65Q23 73 40 65M11 79Q24 86 36 79" fill="none" stroke="#e1c39b" stroke-opacity=".76" stroke-width="1.35" stroke-linecap="round"/>
+   <path d="M15 27Q10 43 13 69l4 10m9-53q-4 18-3 44l3 11m7-52q4 17 1 43" fill="none" stroke="#764d44" stroke-opacity=".53" stroke-width="1.4" stroke-linecap="round"/>
+   <path d="M14 39l5-1m7 4 5-1m-17 16 6 1m8-1 4 1m-13 18 5 2" fill="none" stroke="#f2e6d6" stroke-opacity=".72" stroke-width="2.3" stroke-linecap="round"/>
+   <path d="M19 32l1 2m10 11 1 2m-14 7 1 2m11 10 1 2m-12 5 1 1" stroke="#685547" stroke-opacity=".75" stroke-linecap="round"/>
+ </svg>
