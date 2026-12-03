@@ -327,120 +327,52 @@ function ensureSelectedCut() {
   return null;
 }
 
-function buildCradleSurfacePaths(width, options = {}) {
-  const w = Math.max(120, Math.round(width));
-  const cx = w / 2;
-  const rCircle = options.circleRadius ?? 30;
-  const gap = options.gap ?? 2;
-  const rCradle = rCircle + gap;
-  const dipDepth = options.dipDepth ?? 15;
-  const fillet = options.fillet ?? 8;
-  const topCornerR = options.topCornerR ?? 0;
-  const height = options.height ?? 38;
-  const yTop = 1.5;
-
-  const cy = yTop + dipDepth - rCradle;
-  const dy = yTop - cy;
-  const dx = Math.sqrt(Math.max(4, rCradle * rCradle - dy * dy));
-  const leftMeetX = cx - dx;
-  const rightMeetX = cx + dx;
-
-  const leftAngle = Math.atan2(dy, -dx);
-  const rightAngle = Math.atan2(dy, dx);
-
-  const leftShoulderStartX = Math.max(topCornerR + fillet + 4, leftMeetX - fillet);
-  const rightShoulderEndX = Math.min(w - topCornerR - fillet - 4, rightMeetX + fillet);
-
-  const leftArcEndX = cx + rCradle * Math.cos(leftAngle + 0.16);
-  const leftArcEndY = cy + rCradle * Math.sin(leftAngle + 0.16);
-  const rightArcStartX = cx + rCradle * Math.cos(rightAngle - 0.16);
-  const rightArcStartY = cy + rCradle * Math.sin(rightAngle - 0.16);
-
-  const rimEdge = [];
-  if (topCornerR > 0) {
-    rimEdge.push(`M 0 ${topCornerR}`);
-    rimEdge.push(`A ${topCornerR} ${topCornerR} 0 0 1 ${topCornerR} ${yTop}`);
-  } else {
-    rimEdge.push(`M 0 ${yTop}`);
-  }
-
-  rimEdge.push(
-    `L ${leftShoulderStartX.toFixed(1)} ${yTop}`,
-    `Q ${leftMeetX.toFixed(1)} ${yTop}, ${leftArcEndX.toFixed(1)} ${leftArcEndY.toFixed(1)}`,
-    `A ${rCradle} ${rCradle} 0 0 0 ${rightArcStartX.toFixed(1)} ${rightArcStartY.toFixed(1)}`,
-    `Q ${rightMeetX.toFixed(1)} ${yTop}, ${rightShoulderEndX.toFixed(1)} ${yTop}`
-  );
-
-  if (topCornerR > 0) {
-    rimEdge.push(`L ${(w - topCornerR).toFixed(1)} ${yTop}`);
-    rimEdge.push(`A ${topCornerR} ${topCornerR} 0 0 1 ${w} ${topCornerR}`);
-  } else {
-    rimEdge.push(`L ${w} ${yTop}`);
-  }
-
-  const strokeD = rimEdge.join(' ');
-  const fillD = [
-    ...rimEdge,
-    `L ${w} ${height}`,
-    `L 0 ${height}`,
-    `Z`,
-  ].join(' ');
-
-  return { strokeD, fillD, height };
-}
-
 function syncCradleRimSvgs() {
   const modalCard = document.querySelector('#add-cut-modal .modal-card');
   const bottomNav = document.querySelector('.bottom-nav');
+  const screenBg = getComputedStyle(document.body).backgroundColor || '#080c14';
+  const cardBorder = getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#263146';
 
-  const items = [];
-  if (modalCard) {
-    const mw = Math.max(120, Math.round(modalCard.getBoundingClientRect().width || window.innerWidth || 390));
-    items.push({
-      container: modalCard,
-      svgId: 'add-cut-cradle-svg',
-      fill: '#0f172a',
-      stroke: 'rgba(148, 163, 184, 0.28)',
-      paths: buildCradleSurfacePaths(mw, {
-        circleRadius: 30,
-        gap: 2,
-        dipDepth: 15,
-        fillet: 8,
-        topCornerR: 24,
-        height: 40,
-      }),
-    });
-  }
+  const targets = [
+    { container: modalCard, id: 'add-cut-cradle-svg', wFallback: 390, h: 44, rCut: 35, cy: 14 },
+    { container: bottomNav, id: 'bottom-nav-cradle-svg', wFallback: 390, h: 42, rCut: 35, cy: 12 },
+  ];
 
-  if (bottomNav) {
-    const nw = Math.max(120, Math.round(bottomNav.getBoundingClientRect().width || window.innerWidth || 390));
-    items.push({
-      container: bottomNav,
-      svgId: 'bottom-nav-cradle-svg',
-      fill: '#0f172a',
-      stroke: 'rgba(148, 163, 184, 0.28)',
-      paths: buildCradleSurfacePaths(nw, {
-        circleRadius: 30,
-        gap: 2,
-        dipDepth: 14,
-        fillet: 8,
-        topCornerR: 0,
-        height: 38,
-      }),
-    });
-  }
+  for (const t of targets) {
+    if (!t.container) continue;
+    const w = Math.max(120, Math.round(t.container.getBoundingClientRect().width || window.innerWidth || t.wFallback));
+    const cx = w / 2;
+    const h = t.h;
+    const r = t.rCut;
+    const cy = t.cy;
 
-  for (const item of items) {
-    const w = Math.max(120, Math.round(item.container.getBoundingClientRect().width || window.innerWidth || 390));
-    const h = item.paths.height;
-    let svg = item.container.querySelector(`#${item.svgId}`);
+    // Lower-half arc only (from right intersection around bottom to left intersection),
+    // closed along the top clipping line so nothing draws over the upper protruding half of '+'
+    const clipY = 0;
+    const dy = Math.max(-r + 1, Math.min(r - 1, clipY - cy));
+    const dx = Math.sqrt(Math.max(1, r * r - dy * dy));
+    const xLeft = cx - dx;
+    const xRight = cx + dx;
+
+    const cutoutFillD = [
+      `M ${xLeft.toFixed(1)} ${clipY}`,
+      `A ${r} ${r} 0 0 0 ${xRight.toFixed(1)} ${clipY}`,
+      `Z`,
+    ].join(' ');
+
+    const cutoutStrokeD = [
+      `M ${xLeft.toFixed(1)} ${clipY}`,
+      `A ${r} ${r} 0 0 0 ${xRight.toFixed(1)} ${clipY}`,
+    ].join(' ');
+
+    let svg = t.container.querySelector(`#${t.id}`);
     if (!svg) {
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.id = item.svgId;
+      svg.id = t.id;
       svg.setAttribute('class', 'cradle-rim-svg');
       svg.setAttribute('aria-hidden', 'true');
       svg.innerHTML = `<path class="cradle-fill"></path><path class="cradle-stroke"></path>`;
-      item.container.prepend(svg);
+      t.container.prepend(svg);
     }
     svg.setAttribute('width', String(w));
     svg.setAttribute('height', String(h));
@@ -450,15 +382,14 @@ function syncCradleRimSvgs() {
     const fillEl = svg.querySelector('.cradle-fill');
     const strokeEl = svg.querySelector('.cradle-stroke');
     if (fillEl) {
-      fillEl.setAttribute('d', item.paths.fillD);
-      fillEl.setAttribute('fill', item.fill);
+      fillEl.setAttribute('d', cutoutFillD);
+      fillEl.setAttribute('fill', screenBg);
     }
     if (strokeEl) {
-      strokeEl.setAttribute('d', item.paths.strokeD);
+      strokeEl.setAttribute('d', cutoutStrokeD);
       strokeEl.setAttribute('fill', 'none');
-      strokeEl.setAttribute('stroke', item.stroke);
-      strokeEl.setAttribute('stroke-width', '1.15');
-      strokeEl.setAttribute('stroke-linejoin', 'round');
+      strokeEl.setAttribute('stroke', cardBorder);
+      strokeEl.setAttribute('stroke-width', '1.25');
       strokeEl.setAttribute('stroke-linecap', 'round');
     }
   }
@@ -2461,6 +2392,18 @@ function bindUIEvents() {
   bindGlobalDrag();
   bindChamberHorizontalSwipe();
   bindSheetSwipeToClose();
+  if (!window._pinchGuardBound) {
+    window._pinchGuardBound = true;
+    document.addEventListener('gesturestart', (ev) => ev.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', (ev) => {
+      if (ev.touches && ev.touches.length > 1) {
+        const tag = ev.target && ev.target.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+          ev.preventDefault();
+        }
+      }
+    }, { passive: false });
+  }
 }
 
 async function syncAuthScreen(session) {
