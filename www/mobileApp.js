@@ -962,6 +962,106 @@ function closeInspectorSheet(animated = true) {
   }, 210);
 }
 
+let _flyingFabEl = null;
+let _flyingFabStart = null;
+let _flyingFabEnd = null;
+
+function getFabAnchorRect() {
+  const fab = document.getElementById('btn-open-add-cut');
+  if (fab) {
+    const r = fab.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) return r;
+  }
+  const vw = window.innerWidth || 390;
+  const vh = window.innerHeight || 844;
+  return {
+    left: Math.round(vw / 2 - 30),
+    top: Math.round(vh - 78),
+    width: 60,
+    height: 60,
+  };
+}
+
+function getAddModalFabDest(card) {
+  const vw = window.innerWidth || 390;
+  const vh = window.innerHeight || 844;
+  const cardRect = card ? card.getBoundingClientRect() : null;
+  const topY = cardRect && cardRect.top > 0 ? Math.max(16, Math.round(cardRect.top - 26)) : Math.round(vh * 0.14);
+  return {
+    x: Math.round(vw / 2 - 26),
+    y: topY,
+    size: 52,
+  };
+}
+
+function ensureFlyingFab(mode = 'open', card = null) {
+  const fabBtn = document.getElementById('btn-open-add-cut');
+  const anchor = getFabAnchorRect();
+  const dest = getAddModalFabDest(card);
+  const size = 52;
+
+  _flyingFabStart = {
+    x: Math.round(anchor.left + anchor.width / 2 - size / 2),
+    y: Math.round(anchor.top + anchor.height / 2 - size / 2),
+    size,
+  };
+  _flyingFabEnd = dest;
+
+  if (!_flyingFabEl) {
+    const el = document.createElement('div');
+    el.id = 'add-cut-flying-fab';
+    el.className = 'add-cut-flying-fab';
+    el.setAttribute('aria-hidden', 'true');
+    el.textContent = '+';
+    document.body.appendChild(el);
+    _flyingFabEl = el;
+  }
+
+  if (fabBtn) fabBtn.style.opacity = '0';
+
+  const from = mode === 'open' ? _flyingFabStart : _flyingFabEnd;
+  const to = mode === 'open' ? _flyingFabEnd : _flyingFabStart;
+
+  _flyingFabEl.style.transition = 'none';
+  _flyingFabEl.style.width = `${size}px`;
+  _flyingFabEl.style.height = `${size}px`;
+  _flyingFabEl.style.transform = `translate3d(${from.x}px, ${from.y}px, 0) scale(1)`;
+  _flyingFabEl.classList.remove('hidden');
+  void _flyingFabEl.offsetWidth;
+
+  requestAnimationFrame(() => {
+    if (!_flyingFabEl) return;
+    _flyingFabEl.style.transition = 'transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease';
+    _flyingFabEl.style.transform = `translate3d(${to.x}px, ${to.y}px, 0) scale(1)`;
+  });
+}
+
+function syncFlyingFabWithSwipe(deltaY = 0) {
+  if (!_flyingFabEl || !_flyingFabStart || !_flyingFabEnd) return;
+  const clamped = Math.max(0, Math.min(280, deltaY));
+  const progress = Math.min(1, clamped / 180);
+  const x = Math.round(_flyingFabEnd.x + (_flyingFabStart.x - _flyingFabEnd.x) * progress);
+  const y = Math.round(_flyingFabEnd.y + (_flyingFabStart.y - _flyingFabEnd.y) * progress + clamped * 0.25);
+  _flyingFabEl.style.transition = 'none';
+  _flyingFabEl.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1)`;
+}
+
+function resetFlyingFabToModalTop(card = null) {
+  if (!_flyingFabEl || !_flyingFabStart) return;
+  const dest = getAddModalFabDest(card);
+  _flyingFabEnd = dest;
+  _flyingFabEl.style.transition = 'transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)';
+  _flyingFabEl.style.transform = `translate3d(${dest.x}px, ${dest.y}px, 0) scale(1)`;
+}
+
+function hideFlyingFab() {
+  const fabBtn = document.getElementById('btn-open-add-cut');
+  if (fabBtn) fabBtn.style.opacity = '';
+  if (_flyingFabEl) {
+    _flyingFabEl.classList.add('hidden');
+  }
+}
+
 function openAddCutModal() {
   clearTimeout(state.addModalCloseTimer);
   state.addModalCloseTimer = null;
@@ -987,6 +1087,7 @@ function openAddCutModal() {
   modal.classList.remove('is-closing', 'is-rising', 'hidden');
   void modal.offsetWidth;
   modal.classList.add('is-rising');
+  ensureFlyingFab('open', card);
 }
 
 function closeAddCutModal(animated = true) {
@@ -994,23 +1095,29 @@ function closeAddCutModal(animated = true) {
   state.addModalCloseTimer = null;
   const modal = document.getElementById('add-cut-modal');
   const card = modal.querySelector('.modal-card');
-  if (!modal || modal.classList.contains('hidden')) return;
+  if (!modal || modal.classList.contains('hidden')) {
+    hideFlyingFab();
+    return;
+  }
   state.addModalSwipe = null;
   if (card) card.style.transform = '';
 
   if (!animated) {
     modal.classList.remove('is-rising', 'is-closing');
     modal.classList.add('hidden');
+    hideFlyingFab();
     return;
   }
 
+  ensureFlyingFab('close', card);
   modal.classList.remove('is-rising');
   modal.classList.add('is-closing');
   state.addModalCloseTimer = setTimeout(() => {
     modal.classList.remove('is-closing');
     modal.classList.add('hidden');
     if (card) card.style.transform = '';
-  }, 210);
+    hideFlyingFab();
+  }, 220);
 }
 
 /* Plus (+) Tap or Swipe Up -> Rise from Bottom */
@@ -1100,7 +1207,9 @@ function bindAddCutDismissGestures() {
       if (card.scrollTop <= 2 && dy > 10) {
         state.addModalSwipe.draggingDown = true;
         state.addModalSwipe.deltaY = dy;
-        card.style.transform = `translateY(${Math.min(280, dy)}px)`;
+        const clampedDy = Math.min(280, dy);
+        card.style.transform = `translateY(${clampedDy}px)`;
+        syncFlyingFabWithSwipe(clampedDy);
       }
     },
     { passive: true }
@@ -1114,6 +1223,7 @@ function bindAddCutDismissGestures() {
       closeAddCutModal(true);
     } else {
       card.style.transform = '';
+      resetFlyingFabToModalTop(card);
     }
   };
 
@@ -1361,7 +1471,15 @@ function stepChamberFromEdge(dir) {
   const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
   const nextIdx = (curIdx + dir + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length;
   const targetTab = DRAG_CHAMBER_SEQUENCE[nextIdx];
+  const activeDragCutId = state.drag?.cutId || null;
   switchToTabWithDirection(targetTab, dir);
+  if (state.drag && activeDragCutId) {
+    const nextCard = document.querySelector(`#cuts-grid .cut-card[data-cut-id="${activeDragCutId}"]`);
+    if (nextCard) {
+      state.drag.card = nextCard;
+      nextCard.classList.add('is-dragging');
+    }
+  }
   syncEdgeGuidesToCabinet();
   updateEdgeGuideLabels(dir);
 }
@@ -1635,7 +1753,7 @@ function ensureDragGhost(sourceCard, clientX, clientY) {
   ghost.style.transition = 'none';
   ghost.style.animation = 'none';
   ghost.style.transformOrigin = 'center center';
-  ghost.style.zIndex = '85';
+  ghost.style.zIndex = '95';
 
   _dragGhostOffsetX = cx - (rect.left + rect.width / 2);
   _dragGhostOffsetY = cy - (rect.top + rect.height / 2);
@@ -1836,7 +1954,19 @@ function bindGlobalDrag() {
   };
 
   document.addEventListener('pointerup', (e) => finishPressOrDrag(e, true));
-  document.addEventListener('pointercancel', (e) => finishPressOrDrag(e, false));
+  document.addEventListener('pointercancel', (e) => {
+    if (state.drag && e.pointerId === state.drag.pointerId) {
+      const vw = window.innerWidth || 390;
+      const nearEdge = Number.isFinite(e.clientX) && (e.clientX <= 36 || e.clientX >= vw - 36);
+      if (nearEdge || state.edgeDir !== 0) {
+        if (Number.isFinite(e.clientX) && Number.isFinite(e.clientY)) {
+          moveDragGhost(e.clientX, e.clientY);
+        }
+        return;
+      }
+    }
+    finishPressOrDrag(e, false);
+  });
 }
 
 /* Modals */

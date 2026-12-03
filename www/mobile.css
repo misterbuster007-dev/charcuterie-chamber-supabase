@@ -1598,11 +1598,33 @@ body.is-dragging-cut .drag-trash-zone {
 #drag-floating-ghost.is-floating-ghost {
   position: fixed;
   pointer-events: none;
-  z-index: 85;
+  z-index: 95;
   opacity: 0.94;
   transition: none !important;
   transform-origin: center center;
   box-shadow: 0 14px 28px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  will-change: transform;
+}
+
+.add-cut-flying-fab {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  border: 3px solid var(--bg-surface);
+  background: var(--amber);
+  color: #0b1120;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 96;
+  pointer-events: none;
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.55);
   will-change: transform;
 }
 .cut-card.cut-card--fridge {
