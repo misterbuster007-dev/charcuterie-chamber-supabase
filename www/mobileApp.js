@@ -327,43 +327,47 @@ function ensureSelectedCut() {
   return null;
 }
 
-function buildCutoutPathD(width, circleRadius = 30, gap = 5, dipDepth = 36) {
+function buildTightRimStrokeD(width, circleRadius = 30, gap = 2, dipY = 14) {
   const w = Math.max(120, Math.round(width));
   const cx = w / 2;
-  const rOut = circleRadius + gap;
-  const rInner = Math.max(4, rOut - 8);
-  const leftStart = Math.max(24, cx - rOut - 14);
-  const rightEnd = Math.min(w - 24, cx + rOut + 14);
-  const ctrlY = Math.min(dipDepth, rOut + 6);
-
-  return [
-    `M 0 0`,
-    `L ${leftStart} 0`,
-    `C ${cx - rOut - 5} 0, ${cx - rOut} ${ctrlY * 0.45}, ${cx - rOut} ${ctrlY}`,
-    `A ${rOut} ${rOut} 0 0 0 ${cx + rOut} ${ctrlY}`,
-    `C ${cx + rOut} ${ctrlY * 0.45}, ${cx + rOut + 5} 0, ${rightEnd} 0`,
-    `L ${w} 0`,
-    `L ${w} 68`,
-    `L 0 68`,
-    `Z`,
-  ].join(' ');
-}
-
-function buildBorderStrokeD(width, circleRadius = 30, gap = 5, dipDepth = 36) {
-  const w = Math.max(120, Math.round(width));
-  const cx = w / 2;
-  const rOut = circleRadius + gap;
-  const leftStart = Math.max(24, cx - rOut - 14);
-  const rightEnd = Math.min(w - 24, cx + rOut + 14);
-  const ctrlY = Math.min(dipDepth, rOut + 6);
+  const rArc = circleRadius + gap;
+  const dx = Math.sqrt(Math.max(4, rArc * rArc - dipY * dipY));
+  const leftX = cx - dx;
+  const rightX = cx + dx;
+  const shoulderLeft = leftX - 8;
+  const shoulderRight = rightX + 8;
 
   return [
     `M 0 1`,
-    `L ${leftStart} 1`,
-    `C ${cx - rOut - 5} 1, ${cx - rOut} ${ctrlY * 0.45}, ${cx - rOut} ${ctrlY}`,
-    `A ${rOut} ${rOut} 0 0 0 ${cx + rOut} ${ctrlY}`,
-    `C ${cx + rOut} ${ctrlY * 0.45}, ${cx + rOut + 5} 1, ${rightEnd} 1`,
+    `L ${shoulderLeft.toFixed(1)} 1`,
+    `C ${(shoulderLeft + 4).toFixed(1)} 1, ${leftX.toFixed(1)} ${(dipY * 0.45).toFixed(1)}, ${leftX.toFixed(1)} ${dipY.toFixed(1)}`,
+    `A ${rArc} ${rArc} 0 0 0 ${rightX.toFixed(1)} ${dipY.toFixed(1)}`,
+    `C ${rightX.toFixed(1)} ${(dipY * 0.45).toFixed(1)}, ${(shoulderRight - 4).toFixed(1)} 1, ${shoulderRight.toFixed(1)} 1`,
     `L ${w} 1`,
+  ].join(' ');
+}
+
+function buildTightRimFillD(width, circleRadius = 30, gap = 2, dipY = 14) {
+  const w = Math.max(120, Math.round(width));
+  const cx = w / 2;
+  const rArc = circleRadius + gap;
+  const dx = Math.sqrt(Math.max(4, rArc * rArc - dipY * dipY));
+  const leftX = cx - dx;
+  const rightX = cx + dx;
+  const shoulderLeft = leftX - 8;
+  const shoulderRight = rightX + 8;
+  const h = 24;
+
+  return [
+    `M 0 0`,
+    `L ${shoulderLeft.toFixed(1)} 0`,
+    `C ${(shoulderLeft + 4).toFixed(1)} 0, ${leftX.toFixed(1)} ${(dipY * 0.45).toFixed(1)}, ${leftX.toFixed(1)} ${dipY.toFixed(1)}`,
+    `A ${rArc} ${rArc} 0 0 0 ${rightX.toFixed(1)} ${dipY.toFixed(1)}`,
+    `C ${rightX.toFixed(1)} ${(dipY * 0.45).toFixed(1)}, ${(shoulderRight - 4).toFixed(1)} 0, ${shoulderRight.toFixed(1)} 0`,
+    `L ${w} 0`,
+    `L ${w} ${h}`,
+    `L 0 ${h}`,
+    `Z`,
   ].join(' ');
 }
 
@@ -373,15 +377,15 @@ function syncCutoutRimSvgs() {
       container: document.querySelector('#add-cut-modal .modal-card'),
       svgId: 'add-cut-rim-svg',
       fill: '#121722',
-      stroke: '#263146',
-      dipDepth: 34,
+      stroke: '#2b3850',
+      dipY: 13,
     },
     {
       container: document.querySelector('.bottom-nav'),
       svgId: 'bottom-nav-rim-svg',
       fill: '#121722',
-      stroke: '#263146',
-      dipDepth: 32,
+      stroke: '#2b3850',
+      dipY: 11,
     },
   ];
 
@@ -399,20 +403,20 @@ function syncCutoutRimSvgs() {
       t.container.prepend(svg);
     }
     svg.setAttribute('width', String(w));
-    svg.setAttribute('height', '68');
-    svg.setAttribute('viewBox', `0 0 ${w} 68`);
+    svg.setAttribute('height', '24');
+    svg.setAttribute('viewBox', `0 0 ${w} 24`);
 
     const fillPath = svg.querySelector('.rim-cutout-fill');
     const strokePath = svg.querySelector('.rim-cutout-stroke');
     if (fillPath) {
-      fillPath.setAttribute('d', buildCutoutPathD(w, 30, 5, t.dipDepth));
+      fillPath.setAttribute('d', buildTightRimFillD(w, 30, 2, t.dipY));
       fillPath.setAttribute('fill', t.fill);
     }
     if (strokePath) {
-      strokePath.setAttribute('d', buildBorderStrokeD(w, 30, 5, t.dipDepth));
+      strokePath.setAttribute('d', buildTightRimStrokeD(w, 30, 2, t.dipY));
       strokePath.setAttribute('fill', 'none');
       strokePath.setAttribute('stroke', t.stroke);
-      strokePath.setAttribute('stroke-width', '1.5');
+      strokePath.setAttribute('stroke-width', '1.25');
     }
   }
 }
