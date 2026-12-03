@@ -570,7 +570,6 @@ function renderCutsGrid() {
       .map((cut) => {
         const isSelected = cut.id === state.selectedCutId;
         const w = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
-        const emeraldHex = TONE_HEX.emerald;
         return `
           <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
@@ -580,7 +579,7 @@ function renderCutsGrid() {
             ${renderCompletedStage(cut)}
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
-              <div class="cut-weight tone-emerald" style="color:${emeraldHex}">${w > 0 ? `${w}g` : 'Completed'}</div>
+              <div class="cut-weight cut-weight--final">${w > 0 ? `${w}g` : 'Completed'}</div>
             </div>
           </div>
         `;
@@ -602,8 +601,6 @@ function renderCutsGrid() {
         const sched = computeFridgeScheduleInfo(cut);
         const statusLabel = normalizeFridgeStatus(cut.sheet_status);
         const pillTone = fridgePillTone(cut);
-        const amberHex = TONE_HEX.amber;
-        const skyHex = TONE_HEX.sky;
         const formattedReady = cut.ready_date
           ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date))
           : '';
@@ -611,13 +608,13 @@ function renderCutsGrid() {
           <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
               <span>${formatShortDate(cut.start_date)}</span>
+              <span class="pill-badge ${pillTone}">${statusLabel}</span>
             </div>
             ${renderFridgeStage(cut)}
-            <div class="fridge-status-row"><span class="pill-badge ${pillTone}">${statusLabel}</span></div>
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
-              ${w > 0 ? `<div class="cut-weight tone-amber" style="color:${amberHex}">${w}g</div>` : ''}
-              <div class="fridge-days-label" style="color:${skyHex}">${sched.countdownLabel}</div>
+              <div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>
+              <div class="cut-meta cut-meta--countdown">${sched.countdownLabel}</div>
               ${formattedReady ? `<div class="cut-meta">Target: ${formattedReady}</div>` : ''}
             </div>
           </div>
@@ -627,8 +624,8 @@ function renderCutsGrid() {
       const m = computeCutMetrics(cut, cut.logs);
       const ferment = state.activeTab === 'fermentation' ? computeFermentationInfo(cut) : null;
       const tone = getCutStageTone(cut, m, ferment);
-      const toneHex = TONE_HEX[tone] || TONE_HEX.amber;
       const completionPct = computeCompletionPct(cut, m, ferment);
+      const startWeight = Number(cut.start_weight_g);
 
       return `
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
@@ -639,7 +636,11 @@ function renderCutsGrid() {
           ${renderHangingStage(cut, completionPct, tone)}
           <div class="cut-card-info">
             <div class="cut-name">${cut.name}</div>
-            <div class="cut-weight tone-${tone}" style="color:${toneHex}">[${w}g / ${cut.start_weight_g}g]</div>
+            <div class="cut-weight">
+              <span title="Current weight">${w > 0 ? `${w}g` : '—'}</span>
+              <span class="cut-weight-reference" aria-hidden="true">/</span>
+              <span class="cut-weight-reference" title="Starting weight">${startWeight > 0 ? `${startWeight}g` : '—'}</span>
+            </div>
             <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
           </div>
         </div>

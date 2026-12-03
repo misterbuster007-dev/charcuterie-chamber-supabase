@@ -10,6 +10,8 @@
   --sky: #38bdf8;
   --emerald: #34d399;
   --rose: #fb7185;
+  --add-button-size: 48px;
+  --add-notch-radius: calc(var(--add-button-size) / 2 + 5px);
 }
 
 * {
@@ -401,10 +403,9 @@ body {
   border: 1px solid rgba(71, 85, 105, 0.85);
   border-radius: 14px;
   padding: 8px 8px 9px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 18px 100px minmax(0, 1fr);
   touch-action: pan-y;
   user-select: none;
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
@@ -437,6 +438,17 @@ body {
   color: var(--muted);
   font-family: ui-monospace, monospace;
   flex-shrink: 0;
+}
+
+.cut-card-top > span:first-child {
+  flex-shrink: 0;
+}
+
+.cut-card-top .pill-badge {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Fixed-height Stage Box so varying silhouettes never shift bottom text */
@@ -820,12 +832,11 @@ body {
 .cut-card-info {
   width: 100%;
   min-width: 0;
-  margin-top: auto;
   text-align: center;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: 16px 15px;
+  grid-auto-rows: 14px;
   gap: 2px;
-  flex-shrink: 0;
 }
 
 .cut-name {
@@ -841,22 +852,16 @@ body {
   font-weight: 700;
   color: var(--amber);
   font-family: ui-monospace, monospace;
+  white-space: nowrap;
 }
 
-.cut-weight.tone-amber {
-  color: #f59e0b !important;
+.cut-weight-reference {
+  color: var(--muted);
+  font-weight: 500;
 }
 
-.cut-weight.tone-sky {
-  color: #38bdf8 !important;
-}
-
-.cut-weight.tone-emerald {
-  color: #34d399 !important;
-}
-
-.cut-weight.tone-rose {
-  color: #fb7185 !important;
+.cut-weight--final {
+  color: var(--emerald);
 }
 
 .cut-meta {
@@ -866,6 +871,10 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.cut-meta--countdown {
+  color: var(--sky);
 }
 
 .pill-badge {
@@ -947,11 +956,11 @@ body.is-dragging-cut .edge-guide {
 .bottom-nav {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr auto 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 5px;
   padding: 8px 9px calc(9px + env(safe-area-inset-bottom, 0px));
-  background: radial-gradient(circle at 50% 20px, transparent 35px, var(--border) 36px, var(--bg-surface) 37px);
+  background: radial-gradient(circle at 50% 20px, transparent var(--add-notch-radius), var(--border) calc(var(--add-notch-radius) + 1px), var(--bg-surface) calc(var(--add-notch-radius) + 2px));
   border-radius: 22px 22px 0 0;
   overflow: visible;
   flex-shrink: 0;
@@ -961,19 +970,20 @@ body.is-dragging-cut .edge-guide {
 .nav-fab-circle {
   position: relative;
   z-index: 3;
-  width: 60px;
-  height: 60px;
+  width: var(--add-button-size);
+  height: var(--add-button-size);
   border-radius: 999px;
   border: 0;
   background: var(--amber);
   color: #0b1120;
-  font-size: 34px;
+  font-size: 29px;
   font-weight: 700;
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  transform: translateY(-18px);
+  align-self: start;
+  transform: translateY(-12px);
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
   cursor: pointer;
   touch-action: none;
@@ -981,12 +991,7 @@ body.is-dragging-cut .edge-guide {
 }
 
 .nav-fab-circle.is-swiping-up {
-  transform: translateY(-24px) scale(1.06);
-  box-shadow: 0 14px 26px rgba(245, 158, 11, 0.35);
-}
-
-.nav-fab-circle.is-swiping-up {
-  transform: translateY(-24px) scale(1.06);
+  transform: translateY(-18px) scale(1.06);
   box-shadow: 0 14px 26px rgba(245, 158, 11, 0.35);
 }
 
@@ -1663,18 +1668,6 @@ body.is-dragging-cut .drag-trash-zone {
   color: #f8fafc;
 }
 
-.fridge-status-row {
-  margin: 1px 0 2px;
-  display: flex;
-  justify-content: center;
-}
-
-.fridge-days-label {
-  font-size: 11px;
-  font-weight: 600;
-  font-family: ui-monospace, monospace;
-}
-
 /* Per-chamber active & drag-drop highlight colors on bottom nav buttons */
 .bottom-nav .nav-tab[data-nav-tab="fridge"].is-active,
 .bottom-nav .nav-tab[data-nav-tab="fridge"].is-drop-hot,
@@ -1728,24 +1721,24 @@ body.is-dragging-cut .drag-trash-zone {
   position: relative;
   overflow: visible;
   border-top: 0;
-  padding-top: 48px;
-  background: radial-gradient(circle at 50% 8px, transparent 35px, var(--border) 36px, var(--bg-surface) 37px);
+  padding-top: 42px;
+  background: radial-gradient(circle at 50% 8px, transparent var(--add-notch-radius), var(--border) calc(var(--add-notch-radius) + 1px), var(--bg-surface) calc(var(--add-notch-radius) + 2px));
 }
 
 .add-cut-top-badge {
   position: absolute;
-  top: -22px;
+  top: calc(8px - var(--add-button-size) / 2);
   left: 50%;
   z-index: 3;
   transform: translateX(-50%);
-  width: 60px;
-  height: 60px;
+  width: var(--add-button-size);
+  height: var(--add-button-size);
   padding: 0;
   border: 0;
   border-radius: 50%;
   background: var(--amber);
   color: #0b1120;
-  font-size: 34px;
+  font-size: 29px;
   font-weight: 700;
   line-height: 1;
   cursor: pointer;
