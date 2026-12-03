@@ -976,6 +976,8 @@ function openAddCutModal() {
   const defaultZone = ['fridge', 'curing', 'fermentation'].includes(state.activeTab) ? state.activeTab : 'fridge';
   const zoneEl = document.getElementById('new-cut-zone');
   if (zoneEl) zoneEl.value = defaultZone;
+  syncChoicePicker('new-cut-zone');
+  syncChoicePicker('new-cure-method');
   const fridgeStartEl = document.getElementById('new-fridge-start');
   if (fridgeStartEl) fridgeStartEl.value = todayIsoDate();
   const fridgeReadyEl = document.getElementById('new-fridge-ready');
@@ -1932,6 +1934,7 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
   const latestW = getLatestCutWeight(cut, cut.logs);
   document.getElementById('prep-hang-subtitle').textContent = `${cut.name} • ${formatCureMethodName(cut.cure_method)}`;
   document.getElementById('prep-hang-zone').value = presetZone;
+  syncChoicePicker('prep-hang-zone');
   document.getElementById('prep-hang-weight').value = latestW > 0 ? String(latestW) : '';
   document.getElementById('prep-hang-date').value = todayIsoDate();
   document.getElementById('prep-hang-min').value = String(cut.target_min_pct || 30);
@@ -1967,6 +1970,7 @@ function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {})
       }
     });
     modeSelect.value = resolvedMode;
+    syncChoicePicker('pull-mode');
   }
 
   document.getElementById('pull-modal-subtitle').textContent = `${cut.name} • Current: ${getLatestCutWeight(cut, cut.logs)}g`;
@@ -2012,6 +2016,11 @@ function setCutShape(form, value, artwork = getExplicitCutArtwork(value)) {
   setCutPickerLabel(`${form}-cut-shape-trigger`, label);
 }
 
+function syncChoicePicker(selectId) {
+  const select = document.getElementById(selectId);
+  setCutPickerLabel(`${selectId}-trigger`, select.selectedOptions[0]?.textContent.trim() || 'Choose');
+}
+
 function bindCutPickers() {
   const picker = document.getElementById('cut-picker');
   const title = document.getElementById('cut-picker-title');
@@ -2021,7 +2030,7 @@ function bindCutPickers() {
     document.getElementById(triggerId).addEventListener('click', () => {
       title.textContent = heading;
       list.replaceChildren();
-      for (const [label, options] of groups) {
+      for (const [label, options] of groups()) {
         const group = document.createElement('section');
         if (label) {
           const groupHeading = document.createElement('h3');
@@ -2057,6 +2066,32 @@ function bindCutPickers() {
     });
   }
 
+  function bindChoicePicker(selectId, heading) {
+    const select = document.getElementById(selectId);
+    const trigger = document.createElement('button');
+    trigger.id = `${selectId}-trigger`;
+    trigger.type = 'button';
+    trigger.className = 'input-field cut-picker-trigger';
+    trigger.setAttribute('aria-haspopup', 'dialog');
+    trigger.append(document.createElement('span'));
+    select.after(trigger);
+    select.classList.add('hidden');
+    const label = select.closest('label');
+    if (label) label.htmlFor = trigger.id;
+    syncChoicePicker(selectId);
+
+    bindPicker(trigger.id, heading, () => {
+      const options = Array.from(select.options)
+        .filter(option => !option.disabled && !option.hidden)
+        .map(option => ({ label: option.textContent.trim(), value: option.value }));
+      return [['', options]];
+    }, (option) => {
+      select.value = option.value;
+      syncChoicePicker(selectId);
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+  }
+
   const nameInput = document.getElementById('new-cut-name');
   const presetGroups = [
     ['', [{ label: 'Custom cut', value: '' }]],
@@ -2067,7 +2102,7 @@ function bindCutPickers() {
       })),
     ]),
   ];
-  bindPicker('new-cut-preset', 'Choose a cut preset', presetGroups, (option) => {
+  bindPicker('new-cut-preset', 'Choose a cut preset', () => presetGroups, (option) => {
     setCutPickerLabel('new-cut-preset', option.label);
     if (!option.value) return;
     nameInput.value = option.value;
@@ -2077,14 +2112,18 @@ function bindCutPickers() {
     ['', [{ label: 'Automatic from cut name', value: '' }]],
     ['Artwork', CUT_ARTWORK_OPTIONS],
   ];
-  bindPicker('new-cut-shape-trigger', 'Choose artwork', shapeGroups, (option) => {
+  bindPicker('new-cut-shape-trigger', 'Choose artwork', () => shapeGroups, (option) => {
     setCutShape('new', option.value);
     setCutPickerLabel('new-cut-preset', 'Custom cut');
   });
-  bindPicker('edit-cut-shape-trigger', 'Choose artwork', shapeGroups, (option) => {
+  bindPicker('edit-cut-shape-trigger', 'Choose artwork', () => shapeGroups, (option) => {
     setCutShape('edit', option.value);
   });
   nameInput.addEventListener('input', () => setCutPickerLabel('new-cut-preset', 'Custom cut'));
+  bindChoicePicker('new-cut-zone', 'Starting chamber');
+  bindChoicePicker('new-cure-method', 'Curing method');
+  bindChoicePicker('prep-hang-zone', 'Destination chamber');
+  bindChoicePicker('pull-mode', 'Choose an action');
 }
 
 function bindUIEvents() {
