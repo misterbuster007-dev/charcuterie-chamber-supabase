@@ -1670,7 +1670,7 @@ function bindGlobalDrag() {
           hoverTargetId: null,
           hoverSide: null,
         };
-      ensureDragGhost(card, e.clientX, e.clientY);
+      ensureDragGhost(state.holdState.card, e.clientX, e.clientY);
         state.holdState.card.classList.add('is-dragging');
         document.body.classList.add('is-dragging-cut');
         state.suppressClickUntil = Date.now() + 500;
@@ -1679,6 +1679,7 @@ function bindGlobalDrag() {
 
     if (state.drag && e.pointerId === state.drag.pointerId) {
       if (e.cancelable) e.preventDefault();
+      moveDragGhost(e.clientX, e.clientY);
       const hoveredNavTab = getHoveredNavTab(e.clientX, e.clientY);
       updateEdgeSwitch(e.clientX);
       updateDragAutoScroll(e.clientY);
@@ -1707,6 +1708,7 @@ function bindGlobalDrag() {
       const savedDraggedCutId = d.cutId;
       state.drag = null;
       state.holdState = null;
+      removeDragGhost();
       document.body.classList.remove('is-dragging-cut', 'is-wiggling-armed');
       if (d.card) {
         d.card.style.touchAction = '';
