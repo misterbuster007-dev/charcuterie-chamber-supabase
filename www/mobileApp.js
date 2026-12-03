@@ -49,6 +49,7 @@ const TONE_HEX = {
 
 const state = {
   session: null,
+  authInProgress: false,
   chambers: [],
   cuts: [],
   activeTab: 'fridge',
@@ -282,6 +283,77 @@ function setAuthError(msg) {
   } else {
     el.textContent = msg;
     el.classList.remove('hidden');
+  }
+}
+
+function playWelcome() {
+  const intro = document.getElementById('welcome-intro');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timeout);
+      window.removeEventListener('message', onMessage);
+      intro.classList.add('hidden');
+      intro.removeAttribute('src');
+      resolve();
+    };
+    const onMessage = (event) => {
+      if (event.origin === location.origin && event.source === intro.contentWindow
+          && event.data === 'curing-intro-finished') finish();
+    };
+    const timeout = setTimeout(finish, 5800);
+    window.addEventListener('message', onMessage);
+    intro.src = './welcome-preview.html?intro=1';
+    intro.classList.remove('hidden');
+  });
+}
+
+function setAuthStage(stage = '') {
+  const progress = document.getElementById('auth-progress');
+  const card = document.getElementById('auth-form').closest('.auth-card');
+  card.classList.toggle('hidden', Boolean(stage));
+  progress.classList.toggle('hidden', !stage);
+  progress.classList.toggle('is-verified', stage === 'verified');
+  document.getElementById('auth-progress-label').textContent = {
+    verifying: 'Verifying sign-in…',
+    creating: 'Creating account…',
+    verified: 'Signed in',
+  }[stage] || '';
+}
+
+async function submitAuth(createAccount = false) {
+  if (state.authInProgress) return;
+  const form = document.getElementById('auth-form');
+  if (!form.reportValidity()) return;
+
+  const email = document.getElementById('auth-email').value.trim();
+  const passwordInput = document.getElementById('auth-password');
+  state.authInProgress = true;
+  setAuthError('');
+  setAuthStage(createAccount ? 'creating' : 'verifying');
+  try {
+    const action = createAccount ? signUpWithEmail : signInWithEmail;
+    const { session } = await action(email, passwordInput.value);
+    if (!session) {
+      if (!createAccount) throw new Error('Sign-in did not return a session. Please try again.');
+      setAuthStage();
+      setAuthError('Account created. Check your email to confirm your account.');
+      return;
+    }
+
+    passwordInput.value = '';
+    setAuthStage('verified');
+    await new Promise(resolve => setTimeout(resolve, 650));
+    await syncAuthScreen(session);
+    setAuthStage();
+  } catch (error) {
+    setAuthStage();
+    setAuthError(error.message || 'Sign-in failed. Please try again.');
+    passwordInput.value = '';
+    passwordInput.focus();
+  } finally {
+    state.authInProgress = false;
   }
 }
 
@@ -2142,33 +2214,10 @@ function bindUIEvents() {
 
   document.getElementById('auth-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    setAuthError('');
-    const email = document.getElementById('auth-email').value.trim();
-    const password = document.getElementById('auth-password').value;
-    try {
-      await signInWithEmail(email, password);
-    } catch (err) {
-      setAuthError(err.message);
-    }
+    await submitAuth();
   });
 
-  document.getElementById('btn-sign-up').addEventListener('click', async () => {
-    setAuthError('');
-    const email = document.getElementById('auth-email').value.trim();
-    const password = document.getElementById('auth-password').value;
-    if (!email || password.length < 6) {
-      setAuthError('Enter a valid email and at least 6 characters for password.');
-      return;
-    }
-    try {
-      const res = await signUpWithEmail(email, password);
-      if (!res.session) {
-        setAuthError('Account created. Check your inbox or sign in now.');
-      }
-    } catch (err) {
-      setAuthError(err.message);
-    }
-  });
+  document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
 
   document.getElementById('btn-sign-out').addEventListener('click', async () => {
     await signOut();
@@ -2474,6 +2523,7 @@ function bindUIEvents() {
 }
 
 async function syncAuthScreen(session) {
+  const sameUser = session && state.session?.user?.id === session.user?.id;
   state.session = session;
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
@@ -2484,6 +2534,7 @@ async function syncAuthScreen(session) {
     return;
   }
 
+  if (sameUser && !appShell.classList.contains('hidden')) return;
   authScreen.classList.add('hidden');
   appShell.classList.remove('hidden');
   try {
@@ -2495,9 +2546,15 @@ async function syncAuthScreen(session) {
 
 document.addEventListener('DOMContentLoaded', async () => {
   bindUIEvents();
-  const session = await getSession();
+  const [, session] = await Promise.all([
+    playWelcome(),
+    getSession().catch(error => {
+      setAuthError(error.message || 'Could not check your session. Please sign in.');
+      return null;
+    }),
+  ]);
   await syncAuthScreen(session);
   onAuthStateChange((nextSession) => {
-    syncAuthScreen(nextSession);
+    if (!state.authInProgress) syncAuthScreen(nextSession);
   });
 });
