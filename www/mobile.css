@@ -954,10 +954,6 @@ body.is-dragging-cut .edge-guide {
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
 }
 
-.bottom-nav {
-  border-top: none;
-}
-
 .nav-fab-circle {
   position: relative;
   z-index: 3;
@@ -1646,22 +1642,8 @@ body.is-dragging-cut .drag-trash-zone {
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.22), 0 10px 22px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
   z-index: 3;
 }
 
-.rim-cutout-svg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 36px;
-  pointer-events: none;
-  z-index: 1;
-}
 
-.modal-card > :not(.rim-cutout-svg):not(.add-cut-top-badge),
-.bottom-nav > :not(.rim-cutout-svg) {
-  position: relative;
-  z-index: 2;
-}

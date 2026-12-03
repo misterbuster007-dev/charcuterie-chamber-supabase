@@ -327,136 +327,6 @@ function ensureSelectedCut() {
   return null;
 }
 
-function buildModalTopRimPaths(width, circleRadius = 30, gap = 4, cornerRadius = 24, dipY = 18) {
-  const w = Math.max(120, Math.round(width));
-  const cx = w / 2;
-  const rCorner = Math.max(0, Math.min(cornerRadius, w / 4));
-  const rHalo = circleRadius + gap;
-  const lineY = 1.5;
-
-  const dy = dipY - lineY;
-  const dx = Math.sqrt(Math.max(2, rHalo * rHalo - dy * dy));
-  const leftMeetX = cx - dx;
-  const rightMeetX = cx + dx;
-  const leftShoulderX = Math.max(rCorner + 6, leftMeetX - 8);
-  const rightShoulderX = Math.min(w - rCorner - 6, rightMeetX + 8);
-  const h = 36;
-
-  // Starts from rounded top-left corner, dips smoothly around circle bottom, ends at rounded top-right corner
-  const edgeSegs = rCorner > 0
-    ? [
-        `M 0 ${rCorner}`,
-        `A ${rCorner} ${rCorner} 0 0 1 ${rCorner} ${lineY}`,
-        `L ${leftShoulderX.toFixed(1)} ${lineY}`,
-        `C ${(leftShoulderX + 4).toFixed(1)} ${lineY}, ${leftMeetX.toFixed(1)} ${(lineY + dy * 0.45).toFixed(1)}, ${leftMeetX.toFixed(1)} ${dipY.toFixed(1)}`,
-        `A ${rHalo} ${rHalo} 0 0 0 ${rightMeetX.toFixed(1)} ${dipY.toFixed(1)}`,
-        `C ${rightMeetX.toFixed(1)} ${(lineY + dy * 0.45).toFixed(1)}, ${(rightShoulderX - 4).toFixed(1)} ${lineY}, ${rightShoulderX.toFixed(1)} ${lineY}`,
-        `L ${(w - rCorner).toFixed(1)} ${lineY}`,
-        `A ${rCorner} ${rCorner} 0 0 1 ${w} ${rCorner}`,
-      ]
-    : [
-        `M 0 ${lineY}`,
-        `L ${leftShoulderX.toFixed(1)} ${lineY}`,
-        `C ${(leftShoulderX + 4).toFixed(1)} ${lineY}, ${leftMeetX.toFixed(1)} ${(lineY + dy * 0.45).toFixed(1)}, ${leftMeetX.toFixed(1)} ${dipY.toFixed(1)}`,
-        `A ${rHalo} ${rHalo} 0 0 0 ${rightMeetX.toFixed(1)} ${dipY.toFixed(1)}`,
-        `C ${rightMeetX.toFixed(1)} ${(lineY + dy * 0.45).toFixed(1)}, ${(rightShoulderX - 4).toFixed(1)} ${lineY}, ${rightShoulderX.toFixed(1)} ${lineY}`,
-        `L ${w} ${lineY}`,
-      ];
-
-  const strokeD = edgeSegs.join(' ');
-  const fillD = [
-    ...edgeSegs,
-    `L ${w} ${h}`,
-    `L 0 ${h}`,
-    `Z`,
-  ].join(' ');
-
-  return { strokeD, fillD, height: h };
-}
-
-function buildNavRimPaths(width, circleRadius = 30, gap = 4, dipY = 16) {
-  const w = Math.max(120, Math.round(width));
-  const cx = w / 2;
-  const rHalo = circleRadius + gap;
-  const lineY = 1.5;
-  const dy = dipY - lineY;
-  const dx = Math.sqrt(Math.max(2, rHalo * rHalo - dy * dy));
-  const leftMeetX = cx - dx;
-  const rightMeetX = cx + dx;
-  const leftShoulderX = Math.max(12, leftMeetX - 8);
-  const rightShoulderX = Math.min(w - 12, rightMeetX + 8);
-  const h = 34;
-
-  const segs = [
-    `M 0 ${lineY}`,
-    `L ${leftShoulderX.toFixed(1)} ${lineY}`,
-    `C ${(leftShoulderX + 4).toFixed(1)} ${lineY}, ${leftMeetX.toFixed(1)} ${(lineY + dy * 0.45).toFixed(1)}, ${leftMeetX.toFixed(1)} ${dipY.toFixed(1)}`,
-    `A ${rHalo} ${rHalo} 0 0 0 ${rightMeetX.toFixed(1)} ${dipY.toFixed(1)}`,
-    `C ${rightMeetX.toFixed(1)} ${(lineY + dy * 0.45).toFixed(1)}, ${(rightShoulderX - 4).toFixed(1)} ${lineY}, ${rightShoulderX.toFixed(1)} ${lineY}`,
-    `L ${w} ${lineY}`,
-  ];
-
-  return {
-    strokeD: segs.join(' '),
-    fillD: [...segs, `L ${w} ${h}`, `L 0 ${h}`, `Z`].join(' '),
-    height: h,
-  };
-}
-
-function syncCutoutRimSvgs() {
-  const modalCard = document.querySelector('#add-cut-modal .modal-card');
-  const bottomNav = document.querySelector('.bottom-nav');
-
-  const configs = [
-    modalCard ? {
-      container: modalCard,
-      svgId: 'add-cut-rim-svg',
-      fill: getComputedStyle(modalCard).backgroundColor || '#121722',
-      stroke: '#334155',
-      paths: buildModalTopRimPaths(modalCard.getBoundingClientRect().width || window.innerWidth || 390, 30, 4, 24, 18),
-    } : null,
-    bottomNav ? {
-      container: bottomNav,
-      svgId: 'bottom-nav-rim-svg',
-      fill: getComputedStyle(bottomNav).backgroundColor || '#121722',
-      stroke: '#334155',
-      paths: buildNavRimPaths(bottomNav.getBoundingClientRect().width || window.innerWidth || 390, 30, 4, 16),
-    } : null,
-  ].filter(Boolean);
-
-  for (const cfg of configs) {
-    const w = Math.max(120, Math.round(cfg.container.getBoundingClientRect().width || window.innerWidth || 390));
-    const h = cfg.paths.height;
-    let svg = cfg.container.querySelector(`#${cfg.svgId}`);
-    if (!svg) {
-      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.id = cfg.svgId;
-      svg.setAttribute('class', 'rim-cutout-svg');
-      svg.setAttribute('aria-hidden', 'true');
-      svg.innerHTML = `<path class="rim-cutout-fill"></path><path class="rim-cutout-stroke"></path>`;
-      cfg.container.prepend(svg);
-    }
-    svg.setAttribute('width', String(w));
-    svg.setAttribute('height', String(h));
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    svg.style.height = `${h}px`;
-
-    const fillEl = svg.querySelector('.rim-cutout-fill');
-    const strokeEl = svg.querySelector('.rim-cutout-stroke');
-    if (fillEl) {
-      fillEl.setAttribute('d', cfg.paths.fillD);
-      fillEl.setAttribute('fill', cfg.fill);
-    }
-    if (strokeEl) {
-      strokeEl.setAttribute('d', cfg.paths.strokeD);
-      strokeEl.setAttribute('fill', 'none');
-      strokeEl.setAttribute('stroke', cfg.stroke);
-      strokeEl.setAttribute('stroke-width', '1.5');
-      strokeEl.setAttribute('stroke-linecap', 'round');
-    }
-  }
-}
-
 function renderTopAndNav() {
   syncHeaderChrome();
   ensureBottomNavFourthTab();
@@ -1013,7 +883,6 @@ function updateLossPreview(cut) {
 
 function renderAll() {
   renderTopAndNav();
-  requestAnimationFrame(syncCutoutRimSvgs);
   renderSummaryStrip();
   renderCutsGrid();
   if (!document.getElementById('inspector-sheet').classList.contains('hidden')) {
@@ -1126,7 +995,6 @@ function openAddCutModal() {
   modal.classList.remove('is-closing', 'is-rising', 'hidden');
   void modal.offsetWidth;
   modal.classList.add('is-rising');
-  requestAnimationFrame(syncCutoutRimSvgs);
 }
 
 function closeAddCutModal(animated = true) {
@@ -2456,8 +2324,6 @@ function bindUIEvents() {
   bindGlobalDrag();
   bindChamberHorizontalSwipe();
   bindSheetSwipeToClose();
-  window.addEventListener('resize', syncCutoutRimSvgs);
-  syncCutoutRimSvgs();
 }
 
 async function syncAuthScreen(session) {
