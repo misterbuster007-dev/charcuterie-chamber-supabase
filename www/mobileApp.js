@@ -542,14 +542,14 @@ function renderCutsGrid() {
           <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
               <span>${formatShortDate(cut.start_date)}</span>
+              <span>${sched.countdownLabel}</span>
             </div>
             ${renderFridgeStage(cut)}
+            <div class="fridge-status-row"><span class="pill-badge ${pillTone}">${statusLabel}</span></div>
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
-              <div class="fridge-status-row"><span class="pill-badge ${pillTone}">${statusLabel}</span></div>
               ${w > 0 ? `<div class="cut-weight tone-amber" style="color:${amberHex}">${w}g</div>` : ''}
-              <div class="fridge-days-label" style="color:${skyHex}">${sched.countdownLabel}</div>
-              ${formattedReady ? `<div class="cut-meta">Target: ${formattedReady}</div>` : ''}
+              ${formattedReady ? `<div class="cut-meta">${formattedReady}</div>` : ''}
             </div>
           </div>
         `;
@@ -1707,6 +1707,12 @@ function bindGlobalDrag() {
   }, { passive: false });
 
   const finishPressOrDrag = async (e, commit) => {
+    if (!state.drag && state.holdState && e.pointerId === state.holdState.pointerId) {
+      clearHoldTimer();
+      if (state.holdState.card) state.holdState.card.style.touchAction = '';
+      state.holdState = null;
+      document.body.classList.remove('is-wiggling-armed');
+    }
     if (state.drag && e.pointerId === state.drag.pointerId) {
       const d = state.drag;
       const droppedOnTrash = commit && isOverTrashZone(e.clientX, e.clientY);
@@ -1791,10 +1797,11 @@ function bindGlobalDrag() {
         await moveCutBetweenChambers(cut, landedTab, state.chambers);
         cut.zone = landedTab;
         await placeCutAtTargetPosition(cut.id, landedTab, savedHoverTargetId, savedHoverSide);
-        if (targetChamberTab && state.activeTab !== landedTab) {
-          switchToTabWithDirection(landedTab, state.edgeDir || 1);
-        }
+        const dir = CHAMBERS_ORDER.indexOf(landedTab) >= CHAMBERS_ORDER.indexOf(state.activeTab) ? 1 : -1;
         state.selectedCutId = cut.id;
+        if (state.activeTab !== landedTab) {
+          switchToTabWithDirection(landedTab, dir);
+        }
         await refreshWorkspace();
         showToast(`Moved "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
         return;
@@ -2157,7 +2164,6 @@ function bindUIEvents() {
     } else {
       const days = parseInt(document.getElementById('pull-eq-days').value, 10) || 7;
       const readyDate = document.getElementById('pull-eq-ready-date').value || formatOffsetIsoDate(days);
-      await pullCutToFridge(cut, { mode, days, readyDate, notes }, state.chambers);
       const pmEl = document.getElementById('pull-modal');
       const dropTargetId = pmEl?.dataset.dropHoverTargetId || null;
       const dropSide = pmEl?.dataset.dropHoverSide || null;
@@ -2165,13 +2171,26 @@ function bindUIEvents() {
         delete pmEl.dataset.dropHoverTargetId;
         delete pmEl.dataset.dropHoverSide;
       }
+      pmEl?.classList.add('hidden');
+      closeInspectorSheet(false);
+
+      cut.stage = 'fridge';
+      cut.zone = 'fridge';
+      cut.status = 'active';
+      cut.cure_method = 'eq_vacuum';
+      cut.sheet_status = normalizeFridgeStatus(mode === 'eq_post_cure' ? 'Post-Cure EQ' : 'Mid-Cure EQ');
+      cut.ready_date = readyDate;
       state.activeTab = 'fridge';
-      await refreshWorkspace();
+      state.selectedCutId = cut.id;
+      renderAll();
+
+      await pullCutToFridge(cut, { mode, days, readyDate, notes }, state.chambers);
       if (dropTargetId) {
         await placeCutAtTargetPosition(cut.id, 'fridge', dropTargetId, dropSide);
-        await refreshWorkspace();
       }
+      await refreshWorkspace();
       showToast(`Moved "${cut.name}" to EQ Fridge.`);
+      return;
     }
 
     document.getElementById('pull-modal').classList.add('hidden');
