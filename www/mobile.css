@@ -1609,27 +1609,44 @@ body.is-dragging-cut .drag-trash-zone {
 #add-cut-modal .modal-card {
   position: relative;
   overflow: visible;
-  padding-top: 28px;
+  padding-top: 22px;
+}
+
+.add-cut-top-collar {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid transparent;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .add-cut-top-badge {
   position: absolute;
-  top: -27px;
+  top: -18px;
   left: 50%;
   transform: translateX(-50%);
-  width: 54px;
-  height: 54px;
+  width: 60px;
+  height: 60px;
   border-radius: 999px;
   border: 3px solid var(--bg-surface);
   background: var(--amber);
   color: #0b1120;
-  font-size: 30px;
+  font-size: 34px;
   font-weight: 700;
   line-height: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.52);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
   z-index: 2;
 }
