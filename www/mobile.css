@@ -417,6 +417,31 @@ body {
   justify-content: center;
 }
 
+.cut-stage-box--completed {
+  justify-content: center;
+}
+
+.completed-cut-rest {
+  position: relative;
+  z-index: 1;
+}
+
+.completed-cut-rest > div {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-90deg);
+}
+
+.completed-cut-shelf {
+  width: 86%;
+  height: 8px;
+  border: 1px solid #546173;
+  border-radius: 3px;
+  background: linear-gradient(#48566a, #263140);
+  box-shadow: 0 4px 8px #0006;
+}
+
 /* Hanging Hook + Cut Silhouettes */
 .hanger-stack {
   display: flex;
@@ -949,8 +974,7 @@ body.is-dragging-cut .edge-guide {
   align-items: center;
   gap: 5px;
   padding: 8px 9px calc(9px + env(safe-area-inset-bottom, 0px));
-  background: var(--bg-surface);
-  border-top: 1px solid var(--border);
+  background: radial-gradient(circle at 50% 20px, transparent 35px, var(--border) 36px, var(--bg-surface) 37px);
   border-radius: 22px 22px 0 0;
   overflow: visible;
   flex-shrink: 0;
@@ -963,7 +987,7 @@ body.is-dragging-cut .edge-guide {
   width: 60px;
   height: 60px;
   border-radius: 999px;
-  border: 3px solid var(--bg-surface);
+  border: 0;
   background: var(--amber);
   color: #0b1120;
   font-size: 34px;
@@ -1035,7 +1059,7 @@ body.is-dragging-cut .edge-guide {
 
 @keyframes slideDownOut {
   0% {
-    transform: translateY(0);
+    transform: var(--add-cut-close-from, translateY(0));
     opacity: 1;
   }
   100% {
@@ -1201,7 +1225,7 @@ body.is-dragging-cut .edge-guide {
 }
 
 #add-cut-modal.is-rising .modal-card {
-  animation: riseFromBottom 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: riseFromBottom 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #add-cut-modal.is-closing .modal-card {
@@ -1619,86 +1643,30 @@ body.is-dragging-cut .drag-trash-zone {
 #add-cut-modal .modal-card {
   position: relative;
   overflow: visible;
-  border-top: none;
-  padding-top: 32px;
-}
-
-.add-cut-top-collar {
-  display: none;
+  border-top: 0;
+  padding-top: 48px;
+  background: radial-gradient(circle at 50% 8px, transparent 35px, var(--border) 36px, var(--bg-surface) 37px);
 }
 
 .add-cut-top-badge {
   position: absolute;
   top: -22px;
   left: 50%;
+  z-index: 3;
   transform: translateX(-50%);
   width: 60px;
   height: 60px;
-  border-radius: 999px;
-  border: 3px solid var(--bg-surface);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
   background: var(--amber);
   color: #0b1120;
   font-size: 34px;
   font-weight: 700;
   line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
-  z-index: 3;
-}
-
-.bottom-nav {
-  position: relative;
-  border-top: none;
-  background: #121722;
-}
-
-#add-cut-modal .modal-card {
-  position: relative;
-  overflow: visible;
-  border-top: none;
-  border-top-left-radius: 24px;
-  border-top-right-radius: 24px;
-  padding-top: 30px;
-}
-
-.add-cut-top-badge {
-  position: absolute;
-  top: -22px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 60px;
-  height: 60px;
-  border-radius: 999px;
-  border: 3px solid var(--bg-surface);
-  background: var(--amber);
-  color: #0b1120;
-  font-size: 34px;
-  font-weight: 700;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
-  z-index: 3;
-}
-
-.cradle-rim-svg {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  pointer-events: none;
-  z-index: 1;
-}
-
-#add-cut-modal .modal-card > :not(.cradle-rim-svg):not(.add-cut-top-badge),
-.bottom-nav > :not(.cradle-rim-svg) {
-  position: relative;
-  z-index: 2;
+  cursor: pointer;
+  touch-action: none;
+  box-shadow: 0 4px 12px #0006;
 }
 
 html, body, #app, .app-shell, .cabinet-viewport, .cut-card, .modal-card, .bottom-nav {

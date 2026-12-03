@@ -168,6 +168,18 @@ function renderHangingStage(cut, completionPct, ringColor) {
   `;
 }
 
+function renderCompletedStage(cut) {
+  const { cssClass, widthPx, heightPx } = computeVisualDimensions(cut);
+  return `
+    <div class="cut-stage-box cut-stage-box--completed" aria-hidden="true">
+      <div class="completed-cut-rest" style="width:${heightPx}px;height:${widthPx}px;">
+        <div class="${cssClass}" style="width:${widthPx}px;height:${heightPx}px;"></div>
+      </div>
+      <div class="completed-cut-shelf"></div>
+    </div>
+  `;
+}
+
 function renderFridgeStage(cut) {
   const dim = computeVisualDimensions(cut);
   const w = Math.max(18, Math.min(48, Math.round(dim.widthPx * 0.72)));
@@ -325,74 +337,6 @@ function ensureSelectedCut() {
 
   state.selectedCutId = '';
   return null;
-}
-
-function syncCradleRimSvgs() {
-  const modalCard = document.querySelector('#add-cut-modal .modal-card');
-  const bottomNav = document.querySelector('.bottom-nav');
-  const screenBg = getComputedStyle(document.body).backgroundColor || '#080c14';
-  const cardBorder = getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#263146';
-
-  const targets = [
-    { container: modalCard, id: 'add-cut-cradle-svg', wFallback: 390, h: 44, rCut: 35, cy: 14 },
-    { container: bottomNav, id: 'bottom-nav-cradle-svg', wFallback: 390, h: 42, rCut: 35, cy: 12 },
-  ];
-
-  for (const t of targets) {
-    if (!t.container) continue;
-    const w = Math.max(120, Math.round(t.container.getBoundingClientRect().width || window.innerWidth || t.wFallback));
-    const cx = w / 2;
-    const h = t.h;
-    const r = t.rCut;
-    const cy = t.cy;
-
-    // Lower-half arc only (from right intersection around bottom to left intersection),
-    // closed along the top clipping line so nothing draws over the upper protruding half of '+'
-    const clipY = 0;
-    const dy = Math.max(-r + 1, Math.min(r - 1, clipY - cy));
-    const dx = Math.sqrt(Math.max(1, r * r - dy * dy));
-    const xLeft = cx - dx;
-    const xRight = cx + dx;
-
-    const cutoutFillD = [
-      `M ${xLeft.toFixed(1)} ${clipY}`,
-      `A ${r} ${r} 0 0 0 ${xRight.toFixed(1)} ${clipY}`,
-      `Z`,
-    ].join(' ');
-
-    const cutoutStrokeD = [
-      `M ${xLeft.toFixed(1)} ${clipY}`,
-      `A ${r} ${r} 0 0 0 ${xRight.toFixed(1)} ${clipY}`,
-    ].join(' ');
-
-    let svg = t.container.querySelector(`#${t.id}`);
-    if (!svg) {
-      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.id = t.id;
-      svg.setAttribute('class', 'cradle-rim-svg');
-      svg.setAttribute('aria-hidden', 'true');
-      svg.innerHTML = `<path class="cradle-fill"></path><path class="cradle-stroke"></path>`;
-      t.container.prepend(svg);
-    }
-    svg.setAttribute('width', String(w));
-    svg.setAttribute('height', String(h));
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    svg.style.height = `${h}px`;
-
-    const fillEl = svg.querySelector('.cradle-fill');
-    const strokeEl = svg.querySelector('.cradle-stroke');
-    if (fillEl) {
-      fillEl.setAttribute('d', cutoutFillD);
-      fillEl.setAttribute('fill', screenBg);
-    }
-    if (strokeEl) {
-      strokeEl.setAttribute('d', cutoutStrokeD);
-      strokeEl.setAttribute('fill', 'none');
-      strokeEl.setAttribute('stroke', cardBorder);
-      strokeEl.setAttribute('stroke-width', '1.25');
-      strokeEl.setAttribute('stroke-linecap', 'round');
-    }
-  }
 }
 
 function renderTopAndNav() {
@@ -556,35 +500,20 @@ function renderCutsGrid() {
         const w = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
         const emeraldHex = TONE_HEX.emerald;
         return `
-          <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}" data-completed-id="${cut.id}">
+          <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
               <span>${formatShortDate(cut.start_date)}</span>
               <span class="pill-badge emerald">DONE</span>
             </div>
-            ${renderHangingStage(cut, 100, 'emerald')}
+            ${renderCompletedStage(cut)}
             <div class="cut-card-info">
               <div class="cut-name">${cut.name}</div>
               <div class="cut-weight tone-emerald" style="color:${emeraldHex}">${w > 0 ? `${w}g` : 'Completed'}</div>
-              <button type="button" class="mini-btn" data-restore-cut-id="${cut.id}" style="margin-top:3px;">Restore</button>
             </div>
           </div>
         `;
       })
       .join('');
-
-    grid.querySelectorAll('[data-restore-cut-id]').forEach((btn) => {
-      btn.addEventListener('pointerdown', (e) => e.stopPropagation());
-      btn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        const target = state.cuts.find((c) => c.id === btn.getAttribute('data-restore-cut-id'));
-        if (!target) return;
-        await restoreCutToActive(target, state.chambers);
-        state.selectedCutId = target.id;
-        state.activeTab = target.zone || 'curing';
-        await refreshWorkspace();
-        showToast(`Restored "${target.name}".`);
-      });
-    });
 
     grid.querySelectorAll('.cut-card[data-cut-id]').forEach((card) => {
       bindCardPressGestures(card, card.getAttribute('data-cut-id'));
@@ -1072,7 +1001,10 @@ function closeAddCutModal(animated = true) {
   const card = modal?.querySelector('.modal-card');
   if (!modal || modal.classList.contains('hidden')) return;
   state.addModalSwipe = null;
-  if (card) card.style.transform = '';
+  if (card) {
+    card.style.setProperty('--add-cut-close-from', card.style.transform || 'translateY(0)');
+    card.style.transform = '';
+  }
 
   if (!animated) {
     modal.classList.remove('is-rising', 'is-closing');
@@ -1123,12 +1055,12 @@ function bindPlusFabGestures() {
     { passive: true }
   );
 
-  const endFabTouch = () => {
+  const endFabTouch = (e) => {
     fab.classList.remove('is-swiping-up');
     if (!state.fabSwipe) return;
     const { swipedUp } = state.fabSwipe;
     state.fabSwipe = null;
-    if (swipedUp) {
+    if (swipedUp && e.type === 'touchend') {
       state.suppressClickUntil = Date.now() + 450;
       openAddCutModal();
     }
@@ -1147,8 +1079,10 @@ function bindPlusFabGestures() {
 function bindAddCutDismissGestures() {
   const modal = document.getElementById('add-cut-modal');
   const card = modal?.querySelector('.modal-card');
+  const collapseButton = document.getElementById('btn-collapse-add-cut');
   if (!modal || !card) return;
 
+  collapseButton?.addEventListener('click', () => closeAddCutModal(true));
   modal.addEventListener('click', (e) => {
     if (e.target === modal) closeAddCutModal(true);
   });
@@ -1159,7 +1093,9 @@ function bindAddCutDismissGestures() {
       if (modal.classList.contains('hidden') || e.touches.length !== 1) return;
       const t = e.touches[0];
       state.addModalSwipe = {
+        startX: t.clientX,
         startY: t.clientY,
+        fromButton: e.target === collapseButton,
         draggingDown: false,
         deltaY: 0,
       };
@@ -1173,7 +1109,8 @@ function bindAddCutDismissGestures() {
       if (!state.addModalSwipe || e.touches.length !== 1) return;
       const t = e.touches[0];
       const dy = t.clientY - state.addModalSwipe.startY;
-      if (card.scrollTop <= 2 && dy > 10) {
+      const dx = Math.abs(t.clientX - state.addModalSwipe.startX);
+      if ((state.addModalSwipe.fromButton || card.scrollTop <= 2) && dy > 10 && dy > dx) {
         state.addModalSwipe.draggingDown = true;
         state.addModalSwipe.deltaY = dy;
         const clampedDy = Math.min(280, dy);
@@ -1183,11 +1120,12 @@ function bindAddCutDismissGestures() {
     { passive: true }
   );
 
-  const finishAddSwipe = () => {
+  const finishAddSwipe = (e) => {
     if (!state.addModalSwipe) return;
-    const { draggingDown, deltaY } = state.addModalSwipe;
+    const { draggingDown, deltaY, fromButton } = state.addModalSwipe;
     state.addModalSwipe = null;
-    if (draggingDown && deltaY > 95) {
+    if (e.type === 'touchend' && draggingDown && deltaY > (fromButton ? 42 : 95)) {
+      state.suppressClickUntil = Date.now() + 450;
       closeAddCutModal(true);
     } else {
       card.style.transform = '';
