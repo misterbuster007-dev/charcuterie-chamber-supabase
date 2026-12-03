@@ -962,6 +962,65 @@ function closeInspectorSheet(animated = true) {
   }, 210);
 }
 
+function openAddCutModal() {
+  clearTimeout(state.addModalCloseTimer);
+  state.addModalCloseTimer = null;
+  const modal = document.getElementById('add-cut-modal');
+  const card = modal?.querySelector('.modal-card');
+  if (card) {
+    card.style.transform = '';
+    card.scrollTop = 0;
+  }
+  state.addModalSwipe = null;
+
+  document.getElementById('add-cut-form')?.reset();
+  const defaultZone = ['fridge', 'curing', 'fermentation'].includes(state.activeTab) ? state.activeTab : 'fridge';
+  const zoneEl = document.getElementById('new-cut-zone');
+  if (zoneEl) zoneEl.value = defaultZone;
+  const fridgeStartEl = document.getElementById('new-fridge-start');
+  if (fridgeStartEl) fridgeStartEl.value = todayIsoDate();
+  const fridgeReadyEl = document.getElementById('new-fridge-ready');
+  if (fridgeReadyEl) fridgeReadyEl.value = formatOffsetIsoDate(7);
+  const chamberStartEl = document.getElementById('new-chamber-start');
+  if (chamberStartEl) chamberStartEl.value = todayIsoDate();
+  const minEl = document.getElementById('new-target-min');
+  if (minEl) minEl.value = '30';
+  const maxEl = document.getElementById('new-target-max');
+  if (maxEl) maxEl.value = '35';
+  const fermHoursEl = document.getElementById('new-ferment-hours');
+  if (fermHoursEl) fermHoursEl.value = '48';
+  toggleAddZoneFields();
+
+  if (!modal) return;
+  modal.classList.remove('is-closing', 'is-rising', 'hidden');
+  void modal.offsetWidth;
+  modal.classList.add('is-rising');
+}
+
+function closeAddCutModal(animated = true) {
+  clearTimeout(state.addModalCloseTimer);
+  state.addModalCloseTimer = null;
+  const modal = document.getElementById('add-cut-modal');
+  const card = modal?.querySelector('.modal-card');
+  if (!modal || modal.classList.contains('hidden')) return;
+  state.addModalSwipe = null;
+  if (card) card.style.transform = '';
+
+  if (!animated) {
+    modal.classList.remove('is-rising', 'is-closing');
+    modal.classList.add('hidden');
+    return;
+  }
+
+  modal.classList.remove('is-rising');
+  modal.classList.add('is-closing');
+  state.addModalCloseTimer = setTimeout(() => {
+    modal.classList.remove('is-closing');
+    modal.classList.add('hidden');
+    if (card) card.style.transform = '';
+  }, 210);
+}
+
 /* Plus (+) Tap or Swipe Up -> Rise from Bottom */
 function bindPlusFabGestures() {
   const fab = document.getElementById('btn-open-add-cut');
