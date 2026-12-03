@@ -1,0 +1,4899 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
+  <title>Curing Chamber · 64 sample cuts</title>
+  <style>:root {
+  --bg-canvas: #0b0e14;
+  --bg-surface: #121722;
+  --bg-card: #171e2c;
+  --bg-input: #0d111a;
+  --border: #263146;
+  --ink: #f1f5f9;
+  --muted: #94a3b8;
+  --amber: #f59e0b;
+  --sky: #38bdf8;
+  --emerald: #34d399;
+  --rose: #fb7185;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  background: var(--bg-canvas);
+  color: var(--ink);
+  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Auth Screen */
+.auth-screen {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 22px;
+}
+
+.eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+}
+
+.auth-title {
+  margin: 6px 0 4px;
+  font-size: 20px;
+}
+
+.auth-subtitle {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.auth-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.error-banner {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(251, 113, 133, 0.14);
+  border: 1px solid rgba(251, 113, 133, 0.4);
+  color: #fecdd3;
+  font-size: 12px;
+}
+
+/* Main App Shell */
+.app-shell {
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.top-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.top-bar-left {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
+}
+
+.top-bar-center {
+  text-align: center;
+  min-width: 0;
+}
+
+.chamber-heading {
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.chamber-sub {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-bar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* Fixed 6-Line Summary Card with Pinned Header & Scrollable Body */
+.summary-strip {
+  margin: 8px 14px 6px;
+  padding: 8px 12px;
+  height: 118px;
+  min-height: 118px;
+  max-height: 118px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  font-size: 11.5px;
+  line-height: 16px;
+  color: var(--ink);
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.summary-totals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  line-height: 16px;
+  font-family: ui-monospace, monospace;
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.summary-scroll-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 1px 0;
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* Bounded Chamber Wrapper: Fridge Cabinet stays pinned, Cuts scroll inside it */
+.chamber-scroll-area {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 4px 14px 10px;
+  display: flex;
+  flex-direction: column;
+}
+
+@keyframes slideInFromRight {
+  0% {
+    transform: translateX(36px);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInFromLeft {
+  0% {
+    transform: translateX(-36px);
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+.fridge-cabinet-shell {
+  position: relative;
+  flex: 1 1 auto;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 36px 36px 24px 24px;
+  padding: 14px 10px 14px;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  background:
+    repeating-linear-gradient(
+      to right,
+      rgba(148, 163, 184, 0.14) 0 1px,
+      transparent 1px 10px,
+      rgba(148, 163, 184, 0.28) 10px 11px,
+      transparent 11px 50px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(148, 163, 184, 0.14) 0 1px,
+      transparent 1px 10px,
+      rgba(148, 163, 184, 0.28) 10px 11px,
+      transparent 11px 50px
+    ),
+    linear-gradient(180deg, rgba(20, 30, 46, 0.94) 0%, rgba(12, 18, 29, 0.96) 100%);
+  border: 2px solid rgba(148, 163, 184, 0.34);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 3px rgba(11, 14, 20, 0.55),
+    0 12px 26px rgba(0, 0, 0, 0.42);
+}
+
+.fridge-cabinet-shell.is-finger-pulling {
+  transition: none;
+}
+
+.fridge-cabinet-shell.slide-from-right {
+  animation: slideInFromRight 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fridge-cabinet-shell.slide-from-left {
+  animation: slideInFromLeft 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.fridge-cabinet-shell.zone--fridge {
+  border-color: rgba(56, 189, 248, 0.45);
+  box-shadow:
+    inset 0 2px 0 rgba(186, 230, 253, 0.22),
+    inset 0 0 0 3px rgba(12, 74, 110, 0.28),
+    0 12px 26px rgba(0, 0, 0, 0.42);
+}
+
+.fridge-cabinet-shell.zone--curing {
+  border-color: rgba(245, 158, 11, 0.42);
+}
+
+.fridge-cabinet-shell.zone--fermentation {
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.fridge-cabinet-shell.zone--completed {
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.fridge-cabinet-top-trim {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px dashed rgba(148, 163, 184, 0.28);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  flex-shrink: 0;
+}
+
+#cabinet-zone-label {
+  justify-self: start;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fridge-cabinet-handle {
+  justify-self: center;
+  width: 28px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(226, 232, 240, 0.45);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.fridge-cabinet-scale-label {
+  justify-self: end;
+  white-space: nowrap;
+}
+
+/* Internal Scroll Container for Cuts */
+.cuts-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 10px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+
+@keyframes cutWiggle {
+  0%, 100% { transform: rotate(0deg) translateX(0); }
+  20% { transform: rotate(-4deg) translateX(-3.5px); }
+  45% { transform: rotate(4deg) translateX(3.5px); }
+  70% { transform: rotate(-2.5deg) translateX(-2px); }
+  85% { transform: rotate(2.5deg) translateX(2px); }
+}
+
+.cut-card {
+  block-size: 13rem;
+  min-inline-size: 0;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(71, 85, 105, 0.85);
+  border-radius: 14px;
+  padding: 8px 8px 9px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  touch-action: pan-y;
+  user-select: none;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.cut-card.is-wiggling {
+  animation: cutWiggle 0.45s ease;
+  border-color: var(--sky);
+}
+
+.cut-card.is-selected {
+  border-color: var(--amber);
+  box-shadow: 0 0 0 1px var(--amber), 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+
+.cut-card.is-dragging {
+  opacity: 0.45;
+  transform: scale(0.97);
+  border-color: var(--sky);
+  z-index: 40;
+}
+
+.cut-card-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  flex-shrink: 0;
+}
+
+/* Fixed-height Stage Box so varying silhouettes never shift bottom text */
+.cut-stage-box {
+  width: 100%;
+  height: 94px;
+  min-height: 94px;
+  max-height: 94px;
+  margin: 3px 0 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.cut-stage-box--fridge {
+  justify-content: center;
+}
+
+/* Hanging Hook + Cut Silhouettes */
+.hanger-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+}
+
+.hook-loop {
+  width: 9px;
+  height: 9px;
+  border: 2px solid #cbd5e1;
+  border-radius: 50%;
+  background: #0d121c;
+  flex-shrink: 0;
+}
+
+.hook-line {
+  width: 2px;
+  height: 10px;
+  background: #cbd5e1;
+  flex-shrink: 0;
+}
+
+.cut-visual-wrap {
+  position: relative;
+  margin-top: -2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cut-tenderloin {
+  border-radius: 999px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.03) 45%, rgba(0, 0, 0, 0.35) 100%),
+    linear-gradient(135deg, #c75442 0%, #8c2f23 100%);
+  border: 2px solid #5a1c14;
+  box-shadow: inset -4px -5px 8px rgba(0, 0, 0, 0.45), 0 6px 10px rgba(0, 0, 0, 0.35);
+}
+
+.cut-coppa {
+  border-radius: 44% 46% 42% 40% / 38% 36% 44% 42%;
+  background:
+    radial-gradient(circle at 30% 28%, rgba(255, 245, 238, 0.24), transparent 45%),
+    repeating-linear-gradient(
+      -18deg,
+      #b34636 0px,
+      #b34636 8px,
+      rgba(248, 226, 214, 0.24) 8px,
+      rgba(248, 226, 214, 0.24) 10px
+    );
+  border: 2px solid #5b2118;
+  box-shadow: inset -6px -7px 11px rgba(0, 0, 0, 0.45), 0 6px 10px rgba(0, 0, 0, 0.35);
+}
+
+.cut-pork-leg {
+  border-radius: 34% 34% 58% 54% / 22% 24% 64% 62%;
+  clip-path: polygon(34% 0%, 66% 0%, 76% 32%, 100% 72%, 86% 98%, 14% 98%, 0% 72%, 24% 32%);
+  background:
+    radial-gradient(circle at 35% 74%, rgba(255, 246, 238, 0.26), transparent 46%),
+    repeating-linear-gradient(
+      -24deg,
+      #b84a39 0px,
+      #b84a39 8px,
+      rgba(244, 224, 212, 0.26) 8px,
+      rgba(244, 224, 212, 0.26) 10px
+    );
+  border: 2px solid #5e2319;
+  box-shadow: inset -6px -8px 12px rgba(0, 0, 0, 0.45), 0 6px 10px rgba(0, 0, 0, 0.35);
+}
+
+.cut-fish {
+  border-radius: 52% 48% 50% 46% / 44% 40% 46% 42%;
+  clip-path: polygon(8% 50%, 28% 12%, 76% 18%, 100% 50%, 76% 82%, 28% 88%);
+  background:
+    repeating-linear-gradient(
+      -16deg,
+      #e57373 0px,
+      #e57373 7px,
+      rgba(255, 241, 242, 0.42) 7px,
+      rgba(255, 241, 242, 0.42) 9px
+    ),
+    linear-gradient(135deg, #f48fb1 0%, #c94a5a 100%);
+  border: 2px solid #7f1d2d;
+  box-shadow: inset -4px -5px 9px rgba(0, 0, 0, 0.38), 0 6px 10px rgba(0, 0, 0, 0.35);
+}
+
+.cut-salami {
+  border-radius: 14px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(220, 214, 204, 0.52) 0px,
+      rgba(220, 214, 204, 0.52) 2px,
+      transparent 2px,
+      transparent 11px
+    ),
+    linear-gradient(135deg, #9d4330 0%, #6d291c 100%);
+  border: 2px solid #491910;
+  box-shadow: inset -4px -5px 9px rgba(0, 0, 0, 0.45), 0 6px 10px rgba(0, 0, 0, 0.35);
+}
+
+.ring-overlay {
+  position: absolute;
+  right: -5px;
+  bottom: -4px;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 25;
+}
+
+.ring-svg {
+  width: 28px;
+  height: 28px;
+  transform: rotate(-90deg);
+}
+
+.ring-label {
+  position: absolute;
+  font-size: 8px;
+  font-weight: 700;
+  font-family: ui-monospace, monospace;
+  color: var(--ink);
+}
+
+/* EQ Fridge Stage Visuals */
+@keyframes brineWaveDrift {
+  0%, 100% { transform: translateX(-2px); }
+  50% { transform: translateX(2px); }
+}
+
+@keyframes saltCrystalShimmer {
+  0%, 100% { filter: brightness(1); }
+  50% { filter: brightness(1.18); }
+}
+
+.vac-baggie-frame {
+  position: relative;
+  width: 94px;
+  height: 86px;
+  border-radius: 12px;
+  padding: 5px 6px 6px;
+  overflow: hidden;
+  background:
+    linear-gradient(132deg, rgba(255, 255, 255, 0.22) 0%, rgba(224, 242, 254, 0.06) 24%, rgba(15, 23, 42, 0.72) 56%, rgba(148, 163, 184, 0.14) 82%, rgba(255, 255, 255, 0.18) 100%);
+  border: 1.5px solid rgba(203, 213, 225, 0.46);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset -2px -2px 10px rgba(2, 6, 23, 0.55),
+    inset 2px 2px 8px rgba(226, 232, 240, 0.14);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.vac-baggie-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(118deg, transparent 18%, rgba(255, 255, 255, 0.22) 21%, transparent 25%),
+    linear-gradient(118deg, transparent 58%, rgba(226, 232, 240, 0.16) 60%, transparent 63%),
+    radial-gradient(ellipse at 76% 68%, rgba(255, 255, 255, 0.18) 0%, transparent 42%);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.vac-baggie-inner {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: rgba(125, 211, 252, 0.04);
+  z-index: 10;
+  filter: drop-shadow(0 0 2px rgba(241, 245, 249, 0.35)) contrast(1.04);
+}
+
+.vac-baggie-seal {
+  width: 100%;
+  height: 7px;
+  border-radius: 5px;
+  margin-bottom: 4px;
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(241, 245, 249, 0.62) 0px,
+      rgba(241, 245, 249, 0.62) 2px,
+      rgba(100, 116, 139, 0.22) 2px,
+      rgba(100, 116, 139, 0.22) 4px
+    ),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.32), rgba(148, 163, 184, 0.16));
+  border-top: 1px solid rgba(255, 255, 255, 0.55);
+  border-bottom: 1.5px dashed rgba(226, 232, 240, 0.55);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+  z-index: 15;
+}
+
+.salt-container-frame {
+  position: relative;
+  width: 96px;
+  height: 86px;
+  border-radius: 11px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.09) 0%, rgba(15, 23, 42, 0.78) 100%);
+  border: 1.5px solid rgba(241, 245, 249, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 5px;
+}
+
+.salt-cut-rotated {
+  transform: rotate(90deg) translateX(7px);
+  transform-origin: center center;
+  position: relative;
+  z-index: 10;
+}
+
+/* Salt Bed: Top Wave Drift + Slow White/Translucent Bed + Pinned Salt Specks */
+@keyframes saltWaveDrift {
+  0%, 100% {
+    transform: translateX(-2px);
+  }
+  50% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes saltBedFade {
+  0%, 100% {
+    opacity: 0.24;
+    filter: brightness(0.98);
+  }
+  50% {
+    opacity: 0.99;
+    filter: brightness(1.06);
+  }
+}
+
+@keyframes saltSpecksPulse {
+  0%, 100% {
+    opacity: 0.28;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.salt-bed-fill {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  bottom: 0;
+  width: 108%;
+  height: 76%;
+  clip-path: polygon(
+    0% 15%,
+    6% 10%,
+    12% 14%,
+    18% 9%,
+    24% 14%,
+    30% 8%,
+    36% 14%,
+    42% 9%,
+    48% 14%,
+    54% 8%,
+    60% 14%,
+    66% 9%,
+    72% 14%,
+    78% 8%,
+    84% 14%,
+    90% 9%,
+    96% 14%,
+    100% 11%,
+    100% 100%,
+    0% 100%
+  );
+  background: #ffffff;
+  box-shadow: 0 -1px 8px rgba(255, 255, 255, 0.45), inset 0 1px 4px rgba(255, 255, 255, 0.9);
+  animation: saltWaveDrift 3s ease-in-out infinite, saltBedFade 5.5s ease-in-out infinite;
+  z-index: 20;
+  pointer-events: none;
+}
+
+.salt-specks-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 76%;
+  clip-path: polygon(
+    0% 15%,
+    6% 10%,
+    12% 14%,
+    18% 9%,
+    24% 14%,
+    30% 8%,
+    36% 14%,
+    42% 9%,
+    48% 14%,
+    54% 8%,
+    60% 14%,
+    66% 9%,
+    72% 14%,
+    78% 8%,
+    84% 14%,
+    90% 9%,
+    96% 14%,
+    100% 11%,
+    100% 100%,
+    0% 100%
+  );
+  background:
+    conic-gradient(from 45deg at 11% 24%, #cbd5e1 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 25% 42%, #94a3b8 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 39% 28%, #e2e8f0 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 53% 46%, #94a3b8 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 67% 26%, #cbd5e1 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 81% 44%, #94a3b8 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 18% 68%, #cbd5e1 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 46% 72%, #94a3b8 0deg 90deg, transparent 90deg 360deg),
+    conic-gradient(from 45deg at 74% 69%, #cbd5e1 0deg 90deg, transparent 90deg 360deg),
+    radial-gradient(circle at 8% 36%, #94a3b8 0px, #cbd5e1 1.4px, transparent 1.8px),
+    radial-gradient(circle at 22% 56%, #64748b 0px, #94a3b8 1.5px, transparent 1.9px),
+    radial-gradient(circle at 34% 38%, #ffffff 0px, #e2e8f0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 50% 58%, #94a3b8 0px, #cbd5e1 1.5px, transparent 1.9px),
+    radial-gradient(circle at 62% 39%, #ffffff 0px, #e2e8f0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 78% 55%, #64748b 0px, #94a3b8 1.5px, transparent 1.9px),
+    radial-gradient(circle at 90% 37%, #cbd5e1 0px, #e2e8f0 1.4px, transparent 1.8px),
+    radial-gradient(circle at 29% 82%, #94a3b8 0px, #cbd5e1 1.4px, transparent 1.8px),
+    radial-gradient(circle at 66% 83%, #94a3b8 0px, #cbd5e1 1.4px, transparent 1.8px);
+  background-size:
+    7px 7px, 7px 7px, 7px 7px, 7px 7px, 7px 7px, 7px 7px,
+    7px 7px, 7px 7px, 7px 7px,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%, 100% 100%,
+    100% 100%, 100% 100%, 100% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  animation: saltSpecksPulse 5.5s ease-in-out infinite;
+  z-index: 21;
+  pointer-events: none;
+}
+
+.brine-tank-frame {
+  position: relative;
+  width: 96px;
+  height: 86px;
+  border-radius: 11px;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(224, 242, 254, 0.08) 0%, rgba(12, 74, 110, 0.25) 100%);
+  border: 1.5px solid rgba(125, 211, 252, 0.4);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brine-cut-in-tank {
+  position: relative;
+  z-index: 10;
+  margin-top: 12px;
+}
+
+.brine-liquid-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 62%;
+  background: rgba(56, 189, 248, 0.25);
+  z-index: 20;
+  pointer-events: none;
+}
+
+.brine-wave-anim {
+  position: absolute;
+  left: -4%;
+  bottom: 56%;
+  width: 108%;
+  height: 16px;
+  z-index: 20;
+  pointer-events: none;
+  animation: brineWaveDrift 3s ease-in-out infinite;
+}
+
+/* Anchored Bottom Text Stack */
+.cut-card-info {
+  width: 100%;
+  min-width: 0;
+  margin-top: auto;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.cut-name {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cut-weight {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--amber);
+  font-family: ui-monospace, monospace;
+}
+
+.cut-weight.tone-amber {
+  color: #f59e0b !important;
+}
+
+.cut-weight.tone-sky {
+  color: #38bdf8 !important;
+}
+
+.cut-weight.tone-emerald {
+  color: #34d399 !important;
+}
+
+.cut-weight.tone-rose {
+  color: #fb7185 !important;
+}
+
+.cut-meta {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.1;
+  white-space: nowrap;
+  font-size: 9px;
+  font-family: ui-monospace, monospace;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  color: var(--sky);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+}
+
+.pill-badge.emerald {
+  background: rgba(52, 211, 153, 0.15);
+  color: var(--emerald);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.pill-badge.amber {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.pill-badge.rose {
+  background: rgba(251, 113, 133, 0.16);
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.42);
+}
+
+/* Edge-Drag Chamber Switch Guides */
+.edge-guide {
+  display: none;
+  position: fixed;
+  top: 72px;
+  bottom: 82px;
+  width: 38px;
+  z-index: 35;
+  align-items: center;
+  justify-content: center;
+  writing-mode: vertical-rl;
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px dashed rgba(148, 163, 184, 0.45);
+  color: #e2e8f0;
+  pointer-events: none;
+}
+
+body.is-dragging-cut .edge-guide {
+  display: flex;
+}
+
+.edge-guide.edge-left {
+  left: 0;
+  border-left: none;
+  border-radius: 0 12px 12px 0;
+}
+
+.edge-guide.edge-right {
+  right: 0;
+  border-right: none;
+  border-radius: 12px 0 0 12px;
+}
+
+.edge-guide.is-hot {
+  background: rgba(56, 189, 248, 0.28);
+  border-color: var(--sky);
+  color: #e0f2fe;
+}
+
+/* Bottom Navigation: rounded top bar & buttons matching chamber tabs */
+.bottom-nav {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr auto 1fr 1fr;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 9px calc(9px + env(safe-area-inset-bottom, 0px));
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  border-radius: 22px 22px 0 0;
+  overflow: visible;
+  flex-shrink: 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.nav-fab-circle {
+  position: relative;
+  z-index: 3;
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  border: 3px solid var(--bg-surface);
+  background: var(--amber);
+  color: #0b1120;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-18px);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.nav-fab-circle.is-swiping-up {
+  transform: translateY(-24px) scale(1.06);
+  box-shadow: 0 14px 26px rgba(245, 158, 11, 0.35);
+}
+
+.nav-fab-circle.is-swiping-up {
+  transform: translateY(-24px) scale(1.06);
+  box-shadow: 0 14px 26px rgba(245, 158, 11, 0.35);
+}
+
+.nav-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 5px 3px;
+  border-radius: 16px 16px 12px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: var(--bg-card);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.nav-tab.is-active {
+  color: var(--amber);
+  background: rgba(245, 158, 11, 0.14);
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+.nav-tab.is-edge-target {
+  color: var(--sky);
+  background: rgba(56, 189, 248, 0.22);
+  border-color: var(--sky);
+}
+
+.nav-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+}
+
+@keyframes riseFromBottom {
+  0% {
+    transform: translateY(100%);
+    opacity: 0.4;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideDownOut {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(100%);
+    opacity: 0.25;
+  }
+}
+
+/* Bottom Sheet & Modals */
+.sheet-backdrop,
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(2, 6, 15, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+}
+
+.sheet-backdrop {
+  align-items: flex-end;
+}
+
+.sheet-panel {
+  width: 100%;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--border);
+  border-radius: 22px 22px 0 0;
+  padding: 12px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#inspector-sheet.is-rising .sheet-panel {
+  animation: riseFromBottom 0.26s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#inspector-sheet.is-closing .sheet-panel {
+  animation: slideDownOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.sheet-handle-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.sheet-handle {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: #475569;
+}
+
+.sheet-header-block {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.sheet-title {
+  margin: 4px 0 2px;
+  font-size: 18px;
+}
+
+.sheet-meta {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+}
+
+.select-compact {
+  max-width: 155px;
+}
+
+.metrics-box,
+.card-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+}
+
+.section-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  margin-bottom: 6px;
+}
+
+.action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.history-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-family: ui-monospace, monospace;
+}
+
+.modal-backdrop {
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+#add-cut-modal:not(.hidden) {
+  align-items: flex-end;
+  padding: 0;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 440px;
+  max-height: 88dvh;
+  overflow-y: auto;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#add-cut-modal .modal-card {
+  max-width: 100%;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 24px 24px 0 0;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+#add-cut-modal.is-rising .modal-card {
+  animation: riseFromBottom 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+#add-cut-modal.is-closing .modal-card {
+  animation: slideDownOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.modal-title {
+  margin: 0;
+  font-size: 17px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Form & Buttons */
+.stack-gap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.compact-gap {
+  gap: 6px;
+}
+
+.field-label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.input-field {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-input);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.preview-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.text-amber {
+  color: var(--amber);
+}
+
+.w-full {
+  width: 100%;
+}
+
+.btn-primary,
+.btn-primary-sm,
+.btn-secondary,
+.btn-sky,
+.btn-emerald,
+.btn-danger,
+.icon-btn,
+.icon-btn-muted {
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.btn-primary {
+  padding: 11px 14px;
+  background: var(--amber);
+  color: #0b0e14;
+  font-size: 14px;
+}
+
+.btn-primary-sm {
+  padding: 7px 11px;
+  background: var(--amber);
+  color: #0b0e14;
+  font-size: 12px;
+}
+
+.btn-secondary {
+  padding: 10px 12px;
+  background: var(--bg-card);
+  color: var(--ink);
+  border-color: var(--border);
+  font-size: 13px;
+}
+
+.btn-sky {
+  padding: 10px 12px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.4);
+  font-size: 13px;
+}
+
+.btn-emerald {
+  padding: 10px 12px;
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+  border-color: rgba(52, 211, 153, 0.4);
+  font-size: 13px;
+}
+
+.btn-danger {
+  padding: 10px 12px;
+  background: rgba(251, 113, 133, 0.15);
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.4);
+  font-size: 13px;
+}
+
+.icon-btn {
+  padding: 7px 10px;
+  background: var(--bg-card);
+  color: var(--sky);
+  border-color: var(--border);
+  font-size: 12px;
+}
+
+.icon-btn-muted {
+  padding: 7px 10px;
+  background: var(--bg-card);
+  color: var(--muted);
+  border-color: var(--border);
+  font-size: 12px;
+}
+
+.mini-btn {
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-family: ui-monospace, monospace;
+  background: var(--bg-card);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 36px 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  padding: 11px 14px;
+  border-radius: 14px;
+  background: #1e293b;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #f8fafc;
+  font-size: 13px;
+  text-align: center;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+
+
+.drag-trash-zone {
+  display: none;
+  position: fixed;
+  left: 50%;
+  bottom: 86px;
+  transform: translateX(-50%);
+  z-index: 40;
+  min-width: 170px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px dashed rgba(251, 113, 133, 0.7);
+  background: rgba(15, 23, 42, 0.92);
+  color: #fda4af;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+body.is-dragging-cut .drag-trash-zone {
+  display: block;
+}
+
+.drag-trash-zone.is-hot {
+  background: rgba(225, 29, 72, 0.35);
+  border-style: solid;
+  border-color: #fb7185;
+  color: #ffe4e6;
+  transform: translateX(-50%) scale(1.05);
+}
+
+
+
+.cut-card.is-drop-target {
+  border-color: var(--sky);
+  box-shadow: 0 0 0 1px var(--sky), 0 8px 20px rgba(56, 189, 248, 0.22);
+}
+
+.cut-card.is-shoved-left {
+  transform: translateX(-8px) scale(0.98);
+}
+
+.cut-card.is-shoved-right {
+  transform: translateX(8px) scale(0.98);
+}
+
+body.is-dragging-cut .cut-card {
+  touch-action: none;
+}
+
+body.is-dragging-cut,
+body.is-dragging-cut #chamber-scroll-area {
+  overflow: hidden !important;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+#confirm-modal {
+  z-index: 90;
+  touch-action: manipulation;
+}
+#confirm-modal button {
+  touch-action: manipulation;
+}
+
+body.is-wiggling-armed,
+body.is-wiggling-armed #chamber-scroll-area,
+body.is-wiggling-armed #cuts-grid,
+body.is-wiggling-armed .cut-card {
+  touch-action: none !important;
+  overscroll-behavior: none !important;
+}
+
+/* Cabinet-bounded edge guides, rim previews, and bottom trash bar */
+.fridge-cabinet-shell.preview-zone--fridge {
+  border-color: rgba(56, 189, 248, 0.85) !important;
+  box-shadow: inset 0 0 0 2px rgba(56, 189, 248, 0.35), 0 0 22px rgba(56, 189, 248, 0.25) !important;
+}
+
+.fridge-cabinet-shell.preview-zone--curing {
+  border-color: rgba(245, 158, 11, 0.85) !important;
+  box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.35), 0 0 22px rgba(245, 158, 11, 0.25) !important;
+}
+
+.fridge-cabinet-shell.preview-zone--fermentation {
+  border-color: rgba(52, 211, 153, 0.85) !important;
+  box-shadow: inset 0 0 0 2px rgba(52, 211, 153, 0.35), 0 0 22px rgba(52, 211, 153, 0.25) !important;
+}
+
+.fridge-cabinet-shell.preview-zone--completed {
+  border-color: rgba(148, 163, 184, 0.85) !important;
+  box-shadow: inset 0 0 0 2px rgba(148, 163, 184, 0.35), 0 0 22px rgba(148, 163, 184, 0.22) !important;
+}
+
+.drag-trash-zone {
+  bottom: 96px;
+  min-width: 0;
+  height: 44px;
+  padding: 8px 18px;
+  border-radius: 16px;
+  border: 1.5px solid rgba(251, 113, 133, 0.55);
+  background: rgba(127, 29, 29, 0.34);
+  color: #fda4af;
+  font-size: 18px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+}
+
+body.is-dragging-cut .drag-trash-zone {
+  display: flex;
+}
+
+.drag-trash-zone.is-hot {
+  background: rgba(225, 29, 72, 0.52);
+  border-color: #fb7185;
+  color: #fff1f2;
+  transform: scale(1.01) !important;
+}
+
+/* Translucent edge-guide zone colors per target chamber */
+.edge-guide.edge-theme--fridge {
+  background: rgba(56, 189, 248, 0.20);
+  border-color: rgba(56, 189, 248, 0.55);
+  color: #bae6fd;
+}
+.edge-guide.edge-theme--fridge.is-hot {
+  background: rgba(56, 189, 248, 0.38);
+  border-color: #38bdf8;
+  color: #f0f9ff;
+}
+
+.edge-guide.edge-theme--curing {
+  background: rgba(245, 158, 11, 0.20);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fde68a;
+}
+.edge-guide.edge-theme--curing.is-hot {
+  background: rgba(245, 158, 11, 0.38);
+  border-color: #f59e0b;
+  color: #fffbeb;
+}
+
+.edge-guide.edge-theme--fermentation {
+  background: rgba(52, 211, 153, 0.20);
+  border-color: rgba(52, 211, 153, 0.55);
+  color: #a7f3d0;
+}
+.edge-guide.edge-theme--fermentation.is-hot {
+  background: rgba(52, 211, 153, 0.38);
+  border-color: #34d399;
+  color: #ecfdf5;
+}
+
+.edge-guide.edge-theme--completed {
+  background: rgba(148, 163, 184, 0.22);
+  border-color: rgba(148, 163, 184, 0.55);
+  color: #e2e8f0;
+}
+.edge-guide.edge-theme--completed.is-hot {
+  background: rgba(148, 163, 184, 0.40);
+  border-color: #cbd5e1;
+  color: #f8fafc;
+}
+
+.fridge-status-row {
+  margin: 1px 0 2px;
+  display: flex;
+  justify-content: center;
+}
+
+.fridge-days-label {
+  font-size: 11px;
+  font-weight: 600;
+  font-family: ui-monospace, monospace;
+}
+
+/* Per-chamber active & drag-drop highlight colors on bottom nav buttons */
+.bottom-nav .nav-tab[data-nav-tab="fridge"].is-active,
+.bottom-nav .nav-tab[data-nav-tab="fridge"].is-drop-hot,
+.bottom-nav .nav-tab[data-nav-tab="fridge"].is-edge-target {
+  color: var(--sky);
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.65);
+}
+
+.bottom-nav .nav-tab[data-nav-tab="curing"].is-active,
+.bottom-nav .nav-tab[data-nav-tab="curing"].is-drop-hot,
+.bottom-nav .nav-tab[data-nav-tab="curing"].is-edge-target {
+  color: var(--amber);
+  background: rgba(245, 158, 11, 0.18);
+  border-color: rgba(245, 158, 11, 0.65);
+}
+
+.bottom-nav .nav-tab[data-nav-tab="fermentation"].is-active,
+.bottom-nav .nav-tab[data-nav-tab="fermentation"].is-drop-hot,
+.bottom-nav .nav-tab[data-nav-tab="fermentation"].is-edge-target {
+  color: var(--emerald);
+  background: rgba(52, 211, 153, 0.18);
+  border-color: rgba(52, 211, 153, 0.65);
+}
+
+.bottom-nav .nav-tab[data-nav-tab="completed"].is-active,
+.bottom-nav .nav-tab[data-nav-tab="completed"].is-drop-hot,
+.bottom-nav .nav-tab[data-nav-tab="completed"].is-edge-target {
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.22);
+  border-color: rgba(148, 163, 184, 0.65);
+}
+
+.bottom-nav .nav-tab.is-drop-hot {
+  transform: translateY(-3px) scale(1.03);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+#drag-floating-ghost.is-floating-ghost {
+  position: fixed;
+  pointer-events: none;
+  z-index: 95;
+  opacity: 0.94;
+  transition: none !important;
+  transform-origin: center center;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.14);
+  will-change: transform;
+}
+
+#add-cut-modal .modal-card {
+  position: relative;
+  overflow: visible;
+  border-top: none;
+  padding-top: 32px;
+}
+
+.add-cut-top-collar {
+  display: none;
+}
+
+.add-cut-top-badge {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  border: 3px solid var(--bg-surface);
+  background: var(--amber);
+  color: #0b1120;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
+  z-index: 3;
+}
+
+.bottom-nav {
+  position: relative;
+  border-top: none;
+  background: #121722;
+}
+
+#add-cut-modal .modal-card {
+  position: relative;
+  overflow: visible;
+  border-top: none;
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+  padding-top: 30px;
+}
+
+.add-cut-top-badge {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  border: 3px solid var(--bg-surface);
+  background: var(--amber);
+  color: #0b1120;
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+  z-index: 3;
+}
+
+.cradle-rim-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+#add-cut-modal .modal-card > :not(.cradle-rim-svg):not(.add-cut-top-badge),
+.bottom-nav > :not(.cradle-rim-svg) {
+  position: relative;
+  z-index: 2;
+}
+
+html, body, #app, .app-shell, .cabinet-viewport, .cut-card, .modal-card, .bottom-nav {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+input, textarea, select, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+</style>
+</head>
+<body class="bg-canvas text-ink antialiased">
+  <!-- Auth Screen (shown when signed out) -->
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <div class="eyebrow">CHARCUTERIE TRACKER • ANDROID</div>
+      <h1 class="auth-title">Sign In to Your Chambers</h1>
+      <p class="auth-subtitle">Cloud database synced per user • Metric (g, %, °C, % RH)</p>
+
+      <form id="auth-form" class="stack-gap">
+        <label class="field-label">
+          <span>Email</span>
+          <input id="auth-email" type="email" required autocomplete="email" placeholder="you@example.com" class="input-field" />
+        </label>
+        <label class="field-label">
+          <span>Password</span>
+          <input id="auth-password" type="password" required autocomplete="current-password" minlength="6" placeholder="••••••••" class="input-field" />
+        </label>
+        <div id="auth-error" class="error-banner hidden"></div>
+        <div class="auth-actions">
+          <button id="btn-sign-in" type="submit" class="btn-primary">Sign In</button>
+          <button id="btn-sign-up" type="button" class="btn-secondary">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Android App Shell (shown when signed in) -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Top Compact Header -->
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <div id="active-chamber-title" class="chamber-heading">EQ Fridge</div>
+        <div id="active-chamber-env" class="chamber-sub">2–4°C • EQ / Brine</div>
+      </div>
+      <div class="top-bar-right">
+        <button id="btn-sign-out" type="button" class="icon-btn-muted" aria-label="Sign Out">Exit</button>
+      </div>
+    </header>
+
+    <!-- Trimmed Chamber Summary Strip -->
+    <section id="chamber-summary-strip" class="summary-strip" aria-label="Chamber Summary"></section>
+
+    <!-- Edge-Drag Tab Switch Guides -->
+    <div id="edge-guide-left" class="edge-guide edge-left" aria-hidden="true">‹ Prev</div>
+    <div id="edge-guide-right" class="edge-guide edge-right" aria-hidden="true">Next ›</div>
+
+    <!-- Bounded Vertical Scroll Cut Grid -->
+    <main id="chamber-scroll-area" class="chamber-scroll-area">
+      <div id="cuts-grid" class="cuts-grid"></div>
+    </main>
+
+    <div id="drag-trash-zone" class="drag-trash-zone" aria-label="Delete Cut" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></div>
+    <!-- Fixed Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="Chambers and Add Cut">
+      <button type="button" data-nav-tab="fridge" class="nav-tab is-active">
+        <span class="nav-label">EQ<br>Fridge</span>
+      </button>
+      <button type="button" data-nav-tab="curing" class="nav-tab">
+        <span class="nav-label">Curing<br>Chamber</span>
+      </button>
+      <button id="btn-open-add-cut" type="button" class="nav-fab-circle" aria-label="Add Cut">+</button>
+      <button type="button" data-nav-tab="fermentation" class="nav-tab nav-tab-wide">
+        <span class="nav-label">Fermentation<br>Chamber</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Bottom Sheet Drawer: Cut Inspector, Weight Logger & History -->
+  <div id="inspector-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-cut-name">
+    <div class="sheet-panel">
+      <div class="sheet-handle-row">
+        <div class="sheet-handle"></div>
+        <button id="btn-close-inspector-sheet" type="button" class="icon-btn-muted">Close</button>
+      </div>
+
+      <div class="sheet-header-block">
+        <div>
+          <div id="sheet-cut-badge" class="pill-badge">Active</div>
+          <h2 id="sheet-cut-name" class="sheet-title">Select a Cut</h2>
+          <p id="sheet-cut-meta" class="sheet-meta"></p>
+        </div>
+</div>
+
+      <div id="sheet-metrics-box" class="metrics-box"></div>
+
+      <!-- Chamber Weight Logger Form (for curing/fermentation cuts) -->
+      <form id="sheet-weight-form" class="card-box stack-gap">
+        <div class="section-kicker">Log Weight (g)</div>
+        <div class="two-col">
+          <label class="field-label">
+            <span>Weight (g)</span>
+            <input id="sheet-weight-input" type="number" step="0.1" min="0.1" class="input-field mono" placeholder="0.0" />
+          </label>
+          <label class="field-label">
+            <span>Date</span>
+            <input id="sheet-log-date" type="date" class="input-field mono" />
+          </label>
+        </div>
+        <label class="field-label">
+          <span>Note (optional)</span>
+          <input id="sheet-log-note" type="text" class="input-field" placeholder="e.g., Day 12 check, firm texture" />
+        </label>
+        <div class="preview-row">
+          <span>Loss from start:</span>
+          <strong id="sheet-loss-preview" class="mono text-amber">0.0g (0.0%)</strong>
+        </div>
+        <button type="submit" class="btn-primary w-full">Save Weight Log</button>
+      </form>
+
+      <!-- Action Buttons -->
+      <div class="action-grid">
+        <button id="btn-sheet-prep-hang" type="button" class="btn-sky hidden">Prep &amp; Hang</button>
+        <button id="btn-sheet-move-chamber" type="button" class="btn-secondary hidden">Move Chamber</button>
+        <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit Cut</button>
+        <button id="btn-sheet-pull-complete" type="button" class="btn-emerald">Pull / Complete</button>
+        <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete Cut</button>
+      </div>
+
+      <!-- Weight History List -->
+      <div class="card-box">
+        <div class="section-kicker">Weight History</div>
+        <div id="sheet-history-list" class="history-list"></div>
+      </div>
+
+      <!-- Pulled / Completed Cuts Accordion -->
+      <div class="card-box">
+        <button id="btn-toggle-completed" type="button" class="completed-toggle">
+          <span>Completed / Pulled</span>
+          <span id="completed-badge-count" class="pill-badge">0</span>
+        </button>
+        <div id="completed-cuts-list" class="history-list hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Add New Cut -->
+  <div id="add-cut-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-cut-title">
+    <div class="modal-card">
+      <div class="add-cut-top-badge" aria-hidden="true">+</div>
+      <div class="modal-head">
+        <h2 id="add-cut-title" class="modal-title">Add New Cut</h2>
+        <button id="btn-close-add-cut" type="button" class="icon-btn-muted">✕</button>
+      </div>
+
+      <form id="add-cut-form" class="stack-gap">
+        <label class="field-label">
+          <span>Cut / Batch Name</span>
+          <input id="new-cut-name" type="text" required class="input-field" placeholder="e.g., Pork Hind Leg A, Coppa" />
+        </label>
+
+        <div class="two-col">
+          <label class="field-label">
+            <span>Starting Chamber</span>
+            <select id="new-cut-zone" class="input-field">
+              <option value="fridge">EQ Fridge</option>
+              <option value="curing">Curing Chamber</option>
+              <option value="fermentation">Fermentation Chamber</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Shape</span>
+            <select id="new-cut-shape" class="input-field">
+              <option value="whole_muscle">Whole Muscle / Coppa</option>
+              <option value="tenderloin">Tenderloin / Lonza</option>
+              <option value="pork_leg">Pork Leg / Ham</option>
+              <option value="salami">Salami / Stick</option>
+              <option value="fish">Fish / Salmon</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- EQ Fridge Fields -->
+        <div id="new-fridge-fields" class="stack-gap">
+          <div class="two-col">
+            <label class="field-label">
+              <span>Method</span>
+              <select id="new-cure-method" class="input-field">
+                <option value="eq_vacuum">EQ Vacuum</option>
+                <option value="dry_cure">Dry Salt Cure</option>
+                <option value="wet_brine">Wet Brine</option>
+              </select>
+            </label>
+            <label class="field-label">
+              <span>Meat Weight (g)</span>
+              <input id="new-green-weight" type="number" step="0.1" min="0" class="input-field mono" placeholder="Optional (e.g., 1020)" />
+            </label>
+          </div>
+          <div class="two-col">
+            <label class="field-label">
+              <span>Start Date</span>
+              <input id="new-fridge-start" type="date" class="input-field mono" />
+            </label>
+            <label class="field-label">
+              <span>Target Ready Date</span>
+              <input id="new-fridge-ready" type="date" class="input-field mono" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Chamber Fields -->
+        <div id="new-chamber-fields" class="stack-gap hidden">
+          <div class="two-col">
+            <label class="field-label">
+              <span>Initial Hang Weight (g)</span>
+              <input id="new-start-weight" type="number" step="0.1" min="0.1" class="input-field mono" placeholder="e.g., 880" />
+            </label>
+            <label class="field-label">
+              <span>Start Date</span>
+              <input id="new-chamber-start" type="date" class="input-field mono" />
+            </label>
+          </div>
+          <div class="two-col">
+            <label class="field-label">
+              <span>Target Min Loss (%)</span>
+              <input id="new-target-min" type="number" step="0.5" min="1" max="80" value="30" class="input-field mono" />
+            </label>
+            <label class="field-label">
+              <span>Target Max Loss (%)</span>
+              <input id="new-target-max" type="number" step="0.5" min="1" max="80" value="35" class="input-field mono" />
+            </label>
+          </div>
+          <label id="new-ferment-target-wrap">
+            <span>Fermentation Target (hours)</span>
+            <input id="new-ferment-hours" type="number" step="1" min="1" max="240" value="48" class="input-field mono" />
+          </label>
+        </div>
+
+        <label class="field-label">
+          <span>Notes</span>
+          <input id="new-cut-notes" type="text" class="input-field" placeholder="Salt %, curing salt %, spices, casing..." />
+        </label>
+
+        <div class="modal-footer">
+          <button id="btn-cancel-add-cut" type="button" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Create Cut</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Prep & Hang (Fridge -> Curing or Fermentation) -->
+  <div id="prep-hang-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Prep &amp; Hang Cut</h2>
+        <button id="btn-close-prep-hang" type="button" class="icon-btn-muted">✕</button>
+      </div>
+      <p id="prep-hang-subtitle" class="sheet-meta"></p>
+      <form id="prep-hang-form" class="stack-gap">
+        <div class="two-col">
+          <label class="field-label">
+            <span>Destination</span>
+            <select id="prep-hang-zone" class="input-field">
+              <option value="curing">Curing Chamber</option>
+              <option value="fermentation">Fermentation Chamber</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Hang Weight (g)</span>
+            <input id="prep-hang-weight" type="number" step="0.1" min="0.1" required class="input-field mono" />
+          </label>
+        </div>
+        <div class="two-col">
+          <label class="field-label">
+            <span>Hang Date</span>
+            <input id="prep-hang-date" type="date" required class="input-field mono" />
+          </label>
+          <label class="field-label">
+            <span>Target Loss (% Min / Max)</span>
+            <div class="two-col compact-gap">
+              <input id="prep-hang-min" type="number" step="0.5" value="30" class="input-field mono" />
+              <input id="prep-hang-max" type="number" step="0.5" value="35" class="input-field mono" />
+            </div>
+          </label>
+        </div>
+        <label id="prep-ferment-target-wrap" class="field-label hidden">
+          <span>Fermentation Target (hours)</span>
+          <input id="prep-hang-hours" type="number" step="1" min="1" max="240" value="48" class="input-field mono" />
+        </label>
+        <label class="field-label">
+          <span>Notes</span>
+          <input id="prep-hang-notes" type="text" class="input-field" />
+        </label>
+        <div class="modal-footer">
+          <button id="btn-cancel-prep-hang" type="button" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Hang Cut</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Pull / Complete or Move to EQ Fridge -->
+  <div id="pull-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="pull-modal-title" class="modal-title">Pull or Complete Cut</h2>
+        <button id="btn-close-pull-modal" type="button" class="icon-btn-muted">✕</button>
+      </div>
+      <p id="pull-modal-subtitle" class="sheet-meta"></p>
+      <form id="pull-form" class="stack-gap">
+        <label class="field-label">
+          <span>Action</span>
+          <select id="pull-mode" class="input-field">
+            <option value="finish_complete">Mark Pulled / Completed</option>
+            <option value="eq_mid_cure">Move to EQ Fridge (Mid-Cure Equalization)</option>
+            <option value="eq_post_cure">Move to EQ Fridge (Post-Cure Rest)</option>
+          </select>
+        </label>
+        <div id="pull-eq-options" class="two-col hidden">
+          <label class="field-label">
+            <span>Days in Fridge</span>
+            <input id="pull-eq-days" type="number" min="1" max="120" value="7" class="input-field mono" />
+          </label>
+          <label class="field-label">
+            <span>Target Ready Date</span>
+            <input id="pull-eq-ready-date" type="date" class="input-field mono" />
+          </label>
+        </div>
+        <label class="field-label">
+          <span>Notes</span>
+          <input id="pull-notes" type="text" class="input-field" />
+        </label>
+        <div class="modal-footer">
+          <button id="btn-cancel-pull-modal" type="button" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-emerald">Confirm</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Styled Confirmation -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="confirm-modal-title" class="modal-title">Confirm Action</h2>
+        <button id="btn-close-confirm-modal" type="button" class="icon-btn-muted">✕</button>
+      </div>
+      <p id="confirm-modal-message" class="sheet-meta"></p>
+      <div class="modal-footer">
+        <button id="btn-cancel-confirm-modal" type="button" class="btn-secondary">Cancel</button>
+        <button id="btn-accept-confirm-modal" type="button" class="btn-danger">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Cut -->
+  <div id="edit-cut-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title">Edit Cut</h2>
+        <button id="btn-close-edit-cut" type="button" class="icon-btn-muted">✕</button>
+      </div>
+      <form id="edit-cut-form" class="stack-gap">
+        <label class="field-label">
+          <span>Name</span>
+          <input id="edit-cut-name" type="text" required class="input-field" />
+        </label>
+        <div class="two-col">
+          <label class="field-label">
+            <span>Shape</span>
+            <select id="edit-cut-shape" class="input-field">
+              <option value="whole_muscle">Whole Muscle / Coppa</option>
+              <option value="tenderloin">Tenderloin / Lonza</option>
+              <option value="pork_leg">Pork Leg / Ham</option>
+              <option value="salami">Salami / Stick</option>
+              <option value="fish">Fish / Salmon</option>
+            </select>
+          </label>
+          <label class="field-label">
+            <span>Start Date</span>
+            <input id="edit-cut-start-date" type="date" class="input-field mono" />
+          </label>
+        </div>
+        <div id="edit-chamber-fields" class="two-col">
+          <label class="field-label">
+            <span>Start Weight (g)</span>
+            <input id="edit-cut-start-weight" type="number" step="0.1" min="0.1" class="input-field mono" />
+          </label>
+          <label class="field-label">
+            <span>Target Loss (% Min / Max)</span>
+            <div class="two-col compact-gap">
+              <input id="edit-cut-min" type="number" step="0.5" class="input-field mono" />
+              <input id="edit-cut-max" type="number" step="0.5" class="input-field mono" />
+            </div>
+          </label>
+        </div>
+        <div id="edit-fridge-fields" class="two-col hidden">
+          <label class="field-label">
+            <span>Meat Weight (g)</span>
+            <input id="edit-cut-green-weight" type="number" step="0.1" min="0.1" class="input-field mono" />
+          </label>
+          <label class="field-label">
+            <span>Target Ready Date</span>
+            <input id="edit-cut-ready-date" type="date" class="input-field mono" />
+          </label>
+        </div>
+        <label class="field-label">
+          <span>Notes</span>
+          <input id="edit-cut-notes" type="text" class="input-field" />
+        </label>
+        <div class="modal-footer">
+          <button id="btn-cancel-edit-cut" type="button" class="btn-secondary">Cancel</button>
+          <button type="submit" class="btn-primary">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status">
+    <span id="toast-text"></span>
+  </div>
+
+  <script type="module">
+const today = new Date().toISOString().slice(0, 10);
+const chambers = ['fridge','curing','fermentation'].map(zone => ({ id: zone, zone_key: zone }));
+const zones = ['fridge', 'curing', 'fermentation', 'completed'];
+const cuts = ['Coppa', 'Pancetta', 'Bresaola', 'Lonzino', 'Speck', 'Salami', 'Guanciale', 'Prosciutto'];
+const seed = zones.flatMap((tab, tabIndex) => Array.from({length: 16}, (_, index) => {
+  const completed = tab === 'completed';
+  const zone = completed ? 'curing' : tab;
+  const fridge = zone === 'fridge';
+  const weight = 750 + index * 55;
+  return {
+    id: 'demo-' + tab + '-' + index, name: cuts[index % cuts.length] + (index < cuts.length ? '' : ' · Batch 2'),
+    zone, status: completed ? 'completed' : 'active', stage: fridge ? 'fridge' : 'chamber',
+    cure_method: fridge ? ['eq_vacuum', 'eq_brine', 'salt_box'][index % 3] : '',
+    start_weight_g: fridge ? 0 : weight, green_weight_g: weight,
+    current_weight_g: Math.round(weight * (fridge ? 1 : completed ? 0.66 : 0.75 + index % 4 * 0.05)),
+    sort_order: index + 1, start_date: today, ready_date: today,
+    fermentation_started_at: tabIndex === 2 ? new Date(Date.now() - index * 3600000).toISOString() : null,
+    fermentation_target_hours: 48, target_min_pct: 30, target_max_pct: 35, logs: []
+  };
+}));
+const key = 'curing-chamber-card-preview-v2';
+const read = () => JSON.parse(localStorage.getItem(key)) || structuredClone(seed);
+const save = cuts => localStorage.setItem(key,JSON.stringify(cuts));
+const getSession = async () => ({user:{id:'preview'}});
+const onAuthStateChange = () => {};
+const fetchWorkspaceData = async () => ({chambers, cuts:read()});
+const updateCut = async (id, patch) => {const cuts=read();const cut=cuts.find(c=>c.id===id);Object.assign(cut,patch);save(cuts);return cut;};
+const inZone = (cut,zone) => updateCut(cut.id,{zone,stage:zone==='fridge'?'fridge':'chamber',status:'active'});
+const restoreCutToActive = cut => inZone(cut,cut.zone);
+const moveCutBetweenChambers = (cut,zone) => inZone(cut,zone);
+const hangFridgeCutInChamber = (cut,{zone}) => inZone(cut,zone);
+const pullCutToFridge = cut => inZone(cut,'fridge');
+const completeCut = cut => updateCut(cut.id,{status:'completed'});
+const deleteCut = async id => save(read().filter(c=>c.id!==id));
+const previewOnly = async () => { alert('This preview supports dragging sample cuts.'); throw new Error('Unavailable in drag preview'); };
+const signInWithEmail=previewOnly, signUpWithEmail=previewOnly, signOut=previewOnly, createCut=previewOnly, addWeightLog=previewOnly, deleteWeightLog=previewOnly;
+
+// Shared charcuterie math, schedule helpers, and equilibrium cure calculator (metric: g, %, °C, % RH)
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function formatOffsetIsoDate(offsetDays = 0, baseDate = new Date()) {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + Number(offsetDays || 0));
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function todayIsoDate() {
+  return formatOffsetIsoDate(0);
+}
+
+function nowIsoTimestamp(offsetHours = 0) {
+  const now = new Date(Date.now() + Number(offsetHours || 0) * 3600000);
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}T${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+}
+
+function parseDateFlexible(raw) {
+  if (!raw) return null;
+  const str = String(raw).trim();
+  const isoFull = str.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (isoFull) {
+    return new Date(
+      Number(isoFull[1]),
+      Number(isoFull[2]) - 1,
+      Number(isoFull[3]),
+      Number(isoFull[4]),
+      Number(isoFull[5]),
+      Number(isoFull[6] || 0)
+    );
+  }
+  const dateOnly = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) {
+    return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]), 8, 0, 0);
+  }
+  const parsed = new Date(str);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function parseIsoDateOnly(dateStr) {
+  if (!dateStr) return null;
+  const m = String(dateStr).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return null;
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+}
+
+function formatShortSlashedDate(dateObj) {
+  if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '';
+  return `${pad2(dateObj.getDate())}/${pad2(dateObj.getMonth() + 1)}/${String(dateObj.getFullYear()).slice(-2)}`;
+}
+
+function formatShortDateTime(dateObj) {
+  if (!(dateObj instanceof Date) || isNaN(dateObj.getTime())) return '—';
+  return dateObj.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatCureMethodName(method) {
+  const m = String(method || '').toLowerCase();
+  if (m === 'wet_brine') return 'Wet Brine';
+  if (m === 'dry_cure') return 'Dry Salt Cure';
+  return 'EQ Vacuum';
+}
+
+function normalizeFridgeStatus(rawStatus) {
+  const s = String(rawStatus || '').trim().toLowerCase();
+  if (s.includes('post') || s === 'eq_post_cure') return 'Post-Cure EQ';
+  if (s.includes('mid') || s === 'eq_mid_cure') return 'Mid-Cure EQ';
+  return 'Fridge Curing';
+}
+
+function normalizeCutSilhouette(rawType, name = '') {
+  const t = String(rawType || '').trim().toLowerCase();
+  if (t === 'fish' || t === 'salmon') return 'fish';
+  if (t === 'tenderloin') return 'tenderloin';
+  if (t === 'pork_leg' || t === 'pork-leg' || t === 'leg') return 'pork_leg';
+  if (t === 'salami') return 'salami';
+  if (t === 'coppa' || t === 'whole_muscle' || t === 'whole-muscle') return 'coppa';
+
+  const n = String(name || '').toLowerCase();
+  if (
+    n.includes('salmon') ||
+    n.includes('fish') ||
+    n.includes('trout') ||
+    n.includes('tuna') ||
+    n.includes('swordfish') ||
+    n.includes('mackerel') ||
+    n.includes('gravlax')
+  ) {
+    return 'fish';
+  }
+  if (n.includes('tenderloin') || n.includes('lonza') || n.includes('lamb loin') || n.includes('chicken roll')) {
+    return 'tenderloin';
+  }
+  if (n.includes('leg') || n.includes('ham') || n.includes('speck') || n.includes('bresaola')) {
+    return 'pork_leg';
+  }
+  if (
+    n.includes('salami') ||
+    n.includes('stick') ||
+    n.includes('soppressata') ||
+    n.includes('finocchiona') ||
+    n.includes('chorizo') ||
+    n.includes('saucisson') ||
+    n.includes('fuet') ||
+    n.includes('cacciatore') ||
+    n.includes('landjäger')
+  ) {
+    return 'salami';
+  }
+  return 'coppa';
+}
+
+function getLatestCutWeight(cut, logs = []) {
+  if (Array.isArray(logs) && logs.length > 0) {
+    const sorted = [...logs].sort((a, b) => {
+      const da = String(a.logged_date || a.date || '').localeCompare(String(b.logged_date || b.date || ''));
+      if (da !== 0) return da;
+      return String(a.created_at || '').localeCompare(String(b.created_at || ''));
+    });
+    const lastW = Number(sorted[sorted.length - 1].weight_g ?? sorted[sorted.length - 1].weightGrams);
+    if (!isNaN(lastW) && lastW > 0) return lastW;
+  }
+
+  if (Array.isArray(cut?.history) && cut.history.length > 0) {
+    const lastHistW = Number(cut.history[cut.history.length - 1].weightGrams ?? cut.history[cut.history.length - 1].weight_g);
+    if (!isNaN(lastHistW) && lastHistW > 0) return lastHistW;
+  }
+
+  const currW = Number(cut?.current_weight_g ?? cut?.currentWeight);
+  if (!isNaN(currW) && currW > 0) return currW;
+
+  const greenW = Number(cut?.green_weight_g ?? cut?.greenWeightGrams);
+  if (!isNaN(greenW) && greenW > 0) return greenW;
+
+  return Number(cut?.start_weight_g ?? cut?.startWeight) || 0;
+}
+
+function computeCutMetrics(cut, logs = []) {
+  const start = Number(cut?.start_weight_g ?? cut?.startWeight) || 1;
+  const curr = getLatestCutWeight(cut, logs);
+  const lostGrams = +(start - curr).toFixed(1);
+  const lossPct = (lostGrams / start) * 100;
+  const clampedLoss = Math.max(0, lossPct);
+
+  const lossMin = Number(cut?.target_min_pct ?? cut?.targetLossMin ?? 30);
+  const lossMax = Number(cut?.target_max_pct ?? cut?.targetLossMax ?? 35);
+  const targetLossPct = +((lossMin + lossMax) / 2).toFixed(1);
+  const targetWeight = +(start * (1 - targetLossPct / 100)).toFixed(1);
+
+  const weightAtMaxLoss = +(start * (1 - Math.max(lossMin, lossMax) / 100)).toFixed(1);
+  const weightAtMinLoss = +(start * (1 - Math.min(lossMin, lossMax) / 100)).toFixed(1);
+
+  const remainingGrams = Math.max(0, +(curr - targetWeight).toFixed(1));
+  const progressPct = Math.min(100, Math.max(0, (clampedLoss / Math.max(0.1, targetLossPct)) * 100));
+
+  const sortedLogs = Array.isArray(logs)
+    ? [...logs].sort((a, b) => String(a.logged_date || '').localeCompare(String(b.logged_date || '')))
+    : [];
+  const lastLogDateStr = sortedLogs.length
+    ? sortedLogs[sortedLogs.length - 1].logged_date
+    : (cut?.start_date || cut?.startDate || '');
+
+  const sDate = parseIsoDateOnly(cut?.start_date || cut?.startDate);
+  const lDate = parseIsoDateOnly(lastLogDateStr || cut?.start_date || cut?.startDate);
+  const elapsedDays = sDate && lDate ? Math.max(0, Math.round((lDate - sDate) / 86400000)) : 0;
+  const ratePctPerDay = elapsedDays >= 1 && lossPct > 0 ? lossPct / elapsedDays : 0;
+  const remainingPct = Math.max(0, targetLossPct - lossPct);
+
+  let estFinishText = 'Pending';
+  let expectedFullDateText = 'Pending (>1d loss rate)';
+  let estDaysLeft = null;
+
+  if (remainingPct <= 0) {
+    estFinishText = 'Ready';
+    expectedFullDateText = lDate ? formatShortSlashedDate(lDate) : 'Target reached';
+    estDaysLeft = 0;
+  } else if (ratePctPerDay > 0 && lDate) {
+    estDaysLeft = Math.max(1, Math.round(remainingPct / ratePctPerDay));
+    const estDate = new Date(lDate.getFullYear(), lDate.getMonth(), lDate.getDate() + estDaysLeft);
+    const shortDate = formatShortSlashedDate(estDate);
+    expectedFullDateText = shortDate;
+    estFinishText = `${shortDate} (~${estDaysLeft}d)`;
+  }
+
+  const zone = cut?.zone || 'curing';
+  let statusColor = 'amber';
+  let statusText = zone === 'fermentation' ? 'Fermentation' : 'Curing';
+
+  if (clampedLoss >= Math.min(lossMin, lossMax) && clampedLoss <= Math.max(lossMin, lossMax) + 2) {
+    statusColor = 'emerald';
+    statusText = 'Target Window Ready';
+  } else if (clampedLoss > Math.max(lossMin, lossMax) + 2) {
+    statusColor = 'rose';
+    statusText = 'Over-Dried';
+  } else if (zone !== 'fermentation' && clampedLoss > 0) {
+    statusColor = 'sky';
+    statusText = 'Curing';
+  }
+
+  return {
+    lostGrams,
+    lossPct,
+    clampedLoss,
+    lossMin: Math.min(lossMin, lossMax),
+    lossMax: Math.max(lossMin, lossMax),
+    targetLossPct,
+    targetWeight,
+    weightAtMaxLoss,
+    weightAtMinLoss,
+    remainingGrams,
+    elapsedDays,
+    ratePctPerDay,
+    estDaysLeft,
+    expectedFullDateText,
+    estFinishText,
+    progressPct,
+    statusColor,
+    statusText,
+  };
+}
+
+function computeFridgeScheduleInfo(cut, refIsoDate = todayIsoDate()) {
+  const readyObj = parseIsoDateOnly(cut?.ready_date ?? cut?.readyDate);
+  const todayObj = parseIsoDateOnly(refIsoDate);
+
+  if (!readyObj || !todayObj) {
+    return { daysRemaining: null, countdownLabel: 'EQ Active', tone: 'sky' };
+  }
+
+  const daysRemaining = Math.round((readyObj - todayObj) / 86400000);
+  if (daysRemaining > 0) {
+    return { daysRemaining, countdownLabel: `${daysRemaining}d left`, tone: 'sky' };
+  }
+  if (daysRemaining === 0) {
+    return { daysRemaining: 0, countdownLabel: 'Ready today', tone: 'emerald' };
+  }
+  return { daysRemaining, countdownLabel: `+${Math.abs(daysRemaining)}d past`, tone: 'amber' };
+}
+
+function computeFermentationInfo(cut, nowMs = Date.now()) {
+  if ((cut?.zone || "") !== "fermentation") return null;
+  const targetHours = Math.max(1, Number(cut?.fermentation_target_hours ?? cut?.fermentationTargetHours ?? 48) || 48);
+  const startRaw =
+    cut?.fermentation_started_at ??
+    cut?.fermentationStartedAt ??
+    cut?.last_fermentation_started_at ??
+    cut?.lastFermentationStartedAt ??
+    cut?.start_date ??
+    cut?.startDate;
+  const startObj = parseDateFlexible(startRaw);
+  if (!startObj) {
+    return {
+      elapsedHours: 0,
+      targetHours,
+      progressPct: 0,
+      startedText: "—",
+      endDateText: "—",
+      window48hText: "—",
+      window72hText: "—",
+      badgeText: `0% · 0.0h / ${targetHours}h`,
+      statusLabel: "Fermentation — awaiting start",
+      tone: "amber",
+    };
+  }
+
+  const elapsedHours = Math.max(0, (nowMs - startObj.getTime()) / 3600000);
+  const progressPct = Math.min(100, Math.max(0, (elapsedHours / targetHours) * 100));
+  const endObj = new Date(startObj.getTime() + targetHours * 3600000);
+  const date48 = new Date(startObj.getTime() + 48 * 3600000);
+  const date72 = new Date(startObj.getTime() + 72 * 3600000);
+  const remainingHours = Math.max(0, targetHours - elapsedHours);
+
+  let statusLabel = `Fermentation · ${remainingHours.toFixed(1)}h left (${targetHours}h target)`;
+  let tone = "sky";
+
+  if (elapsedHours >= targetHours) {
+    statusLabel = `Fermentation target reached (${targetHours}h)`;
+    tone = "emerald";
+  }
+
+  return {
+    elapsedHours,
+    targetHours,
+    progressPct,
+    startedText: formatShortDateTime(startObj),
+    endDateText: formatShortDateTime(endObj),
+    window48hText: formatShortDateTime(date48),
+    window72hText: formatShortDateTime(date72),
+    badgeText: `${Math.round(progressPct)}% · ${elapsedHours.toFixed(1)}h / ${targetHours}h`,
+    statusLabel,
+    tone,
+  };
+}
+
+function computeEquilibriumCureGrams({
+  meatGrams = 0,
+  waterGrams = 0,
+  saltPct = 2.5,
+  curePct = 0.25,
+  sugarPct = 0.5,
+}) {
+  const meatG = Math.max(0, Number(meatGrams) || 0);
+  const waterG = Math.max(0, Number(waterGrams) || 0);
+  const totalMassG = +(meatG + waterG).toFixed(1);
+  const saltG = +((totalMassG * (Number(saltPct) || 0)) / 100).toFixed(1);
+  const cureG = +((totalMassG * (Number(curePct) || 0)) / 100).toFixed(2);
+  const sugarG = +((totalMassG * (Number(sugarPct) || 0)) / 100).toFixed(1);
+  const totalMixG = +(saltG + cureG + sugarG).toFixed(2);
+
+  return {
+    meatG,
+    waterG,
+    totalMassG,
+    saltG,
+    cureG,
+    sugarG,
+    totalMixG,
+  };
+}
+
+
+
+
+const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
+
+const TONE_HEX = {
+  amber: '#f59e0b',
+  sky: '#38bdf8',
+  emerald: '#34d399',
+  rose: '#fb7185',
+};
+
+const state = {
+  session: null,
+  chambers: [],
+  cuts: [],
+  activeTab: 'fridge',
+  chamberSlideDir: 0,
+  selectedCutId: '',
+  holdState: null,
+  drag: null,
+  chamberSwipe: null,
+  sheetSwipe: null,
+  addModalSwipe: null,
+  fabSwipe: null,
+  suppressClickUntil: 0,
+  edgeTimer: null,
+  edgeDir: 0,
+  toastTimer: null,
+  sheetCloseTimer: null,
+  addModalCloseTimer: null,
+};
+
+function computeVisualDimensions(cut) {
+  const silhouette = normalizeCutSilhouette(cut?.cut_type, cut?.name);
+  const weightRef = Math.max(150, Number(cut?.start_weight_g || cut?.current_weight_g || cut?.green_weight_g || 500));
+  const weightNorm = Math.min(1, Math.max(0, (weightRef - 250) / 2250));
+  const scale = 0.8 + weightNorm * 0.34;
+
+  let widthPx = Math.round(42 * scale);
+  let heightPx = Math.round(68 * scale);
+  let cssClass = 'cut-coppa';
+
+  if (silhouette === 'tenderloin') {
+    cssClass = 'cut-tenderloin';
+    widthPx = Math.round(17 * scale);
+    heightPx = Math.round(78 * scale);
+  } else if (silhouette === 'pork_leg') {
+    cssClass = 'cut-pork-leg';
+    widthPx = Math.round(54 * scale);
+    heightPx = Math.round(80 * scale);
+  } else if (silhouette === 'salami') {
+    cssClass = 'cut-salami';
+    widthPx = Math.round(23 * scale);
+    heightPx = Math.round(74 * scale);
+  } else if (silhouette === 'fish') {
+    cssClass = 'cut-fish';
+    widthPx = Math.round(50 * scale);
+    heightPx = Math.round(60 * scale);
+  }
+
+  const hookLinePx = Math.max(7, Math.round(14 - (scale - 0.8) * 16));
+  return { silhouette, cssClass, widthPx, heightPx, hookLinePx };
+}
+
+function formatShortDate(isoStr) {
+  if (!isoStr) return '';
+  const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (m) return `${m[3]}/${m[2]}/${m[1].slice(-2)}`;
+  return String(isoStr).slice(0, 8);
+}
+
+function fridgePillTone(cut) {
+  const raw = String(cut?.sheet_status || '').toLowerCase();
+  if (raw.includes('post') || raw.includes('done') || raw.includes('finish')) return 'emerald';
+  if (raw.includes('ferment')) return 'rose';
+  if (raw.includes('mid') || raw.includes('cure') && !raw.includes('eq')) return 'amber';
+  return 'sky';
+}
+
+function getCutStageTone(cut, m, ferment = null) {
+  if (ferment) {
+    return ferment.tone || 'sky';
+  }
+  const minPct = Number(cut?.target_min_pct) || 30;
+  const maxPct = Number(cut?.target_max_pct) || 35;
+  const loss = Number(m?.lossPct) || 0;
+
+  if (loss > maxPct) return 'rose';
+  if (loss >= minPct) return 'emerald';
+  if (loss >= Math.max(5, minPct - 4)) return 'sky';
+  return 'amber';
+}
+
+function computeCompletionPct(cut, m, ferment = null) {
+  if (ferment) {
+    return Math.min(100, Math.max(0, Math.round(Number(ferment.progressPct) || 0)));
+  }
+  const minPct = Number(cut?.target_min_pct) || 30;
+  const loss = Math.max(0, Number(m?.lossPct) || 0);
+  if (minPct <= 0) return Math.min(100, Math.max(0, Math.round(Number(m?.progressPct) || 0)));
+  return Math.min(100, Math.max(0, Math.round((loss / minPct) * 100)));
+}
+
+function renderProgressRing(pct, color = 'sky', label = '') {
+  const r = 13;
+  const c = 2 * Math.PI * r;
+  const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
+  const offset = c - (clamped / 100) * c;
+  const stroke = TONE_HEX[color] || TONE_HEX.sky;
+
+  return `
+    <div class="ring-overlay" aria-hidden="true">
+      <svg class="ring-svg" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="2.5"/>
+        <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.5"
+          stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/>
+      </svg>
+      ${label ? `<span class="ring-label">${label}</span>` : ''}
+    </div>
+  `;
+}
+
+function renderHangingStage(cut, completionPct, ringColor) {
+  const dim = computeVisualDimensions(cut);
+  return `
+    <div class="cut-stage-box">
+      <div class="hanger-stack" aria-hidden="true">
+        <div class="hook-loop"></div>
+        <div class="hook-line" style="height: ${dim.hookLinePx}px;"></div>
+      </div>
+      <div class="cut-visual-wrap" style="height: ${dim.heightPx}px;">
+        <div class="${dim.cssClass}" style="width: ${dim.widthPx}px; height: ${dim.heightPx}px;"></div>
+        ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
+      </div>
+    </div>
+  `;
+}
+
+function renderFridgeStage(cut) {
+  const dim = computeVisualDimensions(cut);
+  const w = Math.max(18, Math.min(48, Math.round(dim.widthPx * 0.72)));
+  const h = Math.max(38, Math.min(64, Math.round(dim.heightPx * 0.72)));
+  const method = String(cut?.cure_method || '').toLowerCase();
+
+  if (method === 'wet_brine') {
+    return `
+      <div class="cut-stage-box cut-stage-box--fridge">
+        <div class="brine-tank-frame">
+          <div class="${dim.cssClass} brine-cut-in-tank" style="width:${w}px;height:${Math.min(h, 52)}px;"></div>
+          <div class="brine-liquid-fill"></div>
+          <svg class="brine-wave-anim" viewBox="0 0 120 16" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M0,8 C12,2 24,14 36,8 C48,2 60,14 72,8 C84,2 96,14 108,8 C114,5 117,6 120,8 L120,16 L0,16 Z" fill="rgba(56, 189, 248, 0.34)" />
+            <path d="M0,8 C12,2 24,14 36,8 C48,2 60,14 72,8 C84,2 96,14 108,8 C114,5 117,6 120,8" fill="none" stroke="rgba(186, 230, 253, 0.9)" stroke-width="1.6" />
+            <path d="M0,12 C15,7 27,15 42,11 C57,7 69,15 84,11 C99,7 111,14 120,11" fill="none" stroke="rgba(125, 211, 252, 0.55)" stroke-width="1.1" />
+          </svg>
+        </div>
+      </div>
+    `;
+  }
+
+  if (method === 'dry_cure') {
+    return `
+      <div class="cut-stage-box cut-stage-box--fridge">
+        <div class="salt-container-frame">
+          <div class="${dim.cssClass} salt-cut-rotated" style="width:${Math.max(24, w)}px;height:${Math.max(46, h)}px;"></div>
+          <div class="salt-bed-fill"></div>
+          <div class="salt-specks-layer"></div>
+        </div>
+      </div>
+    `;
+  }
+
+  return `
+    <div class="cut-stage-box cut-stage-box--fridge">
+      <div class="vac-baggie-frame">
+        <div class="vac-baggie-seal"></div>
+        <div class="vac-baggie-inner">
+          <div class="${dim.cssClass}" style="width:${w}px;height:${Math.min(h, 62)}px;"></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function syncHeaderChrome() {
+  const signOutBtn = document.getElementById('btn-sign-out');
+  if (signOutBtn) {
+    signOutBtn.textContent = 'Logout';
+    signOutBtn.setAttribute('aria-label', 'Logout');
+  }
+
+  const topBar = document.querySelector('.top-bar');
+  const titleEl = document.getElementById('active-chamber-title');
+  const envEl = document.getElementById('active-chamber-env');
+  if (topBar && titleEl && !topBar.querySelector('.top-bar-center')) {
+    const leftSlot = document.createElement('div');
+    leftSlot.className = 'top-bar-left';
+    const centerSlot = document.createElement('div');
+    centerSlot.className = 'top-bar-center';
+    centerSlot.appendChild(titleEl);
+    if (envEl) centerSlot.appendChild(envEl);
+
+    const existingRight = topBar.querySelector('.top-bar-right');
+    topBar.innerHTML = '';
+    topBar.appendChild(leftSlot);
+    topBar.appendChild(centerSlot);
+    if (existingRight) topBar.appendChild(existingRight);
+  }
+}
+
+function ensureBottomNavFourthTab() {
+  const nav = document.querySelector('.bottom-nav');
+  if (!nav) return;
+  if (!nav.querySelector('[data-nav-tab="completed"]')) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'nav-tab';
+    btn.setAttribute('data-nav-tab', 'completed');
+    btn.innerHTML = `<span class="nav-label">Done</span>`;
+    nav.appendChild(btn);
+  }
+}
+
+function removeCompletedAccordionFromSheet() {
+  const toggleBtn = document.getElementById('btn-toggle-completed');
+  const container = toggleBtn?.closest('.card-box');
+  if (container) container.remove();
+}
+
+function showToast() {}
+
+function setAuthError(msg) {
+  const el = document.getElementById('auth-error');
+  if (!el) return;
+  if (!msg) {
+    el.textContent = '';
+    el.classList.add('hidden');
+  } else {
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+}
+
+function getChamberMeta(zone) {
+  if (zone === 'completed') {
+    return { title: 'Completed Cuts', env: 'Finished & Archived' };
+  }
+  const found = state.chambers.find((c) => c.zone_key === zone);
+  if (found) {
+    return {
+      title: found.name,
+      env: `${found.temp_range || ''} • ${found.humidity_range || ''}`.replace(/^ • | • $/g, ''),
+    };
+  }
+  if (zone === 'curing') return { title: 'Curing Chamber', env: '10–15°C • 70–80% RH' };
+  if (zone === 'fermentation') return { title: 'Fermentation Chamber', env: '20–24°C • 85–90% RH' };
+  return { title: 'EQ Fridge', env: '2–4°C • EQ / Brine' };
+}
+
+function compareManualSortOrder(a, b) {
+  const ao = Number.isFinite(Number(a?.sort_order)) && Number(a.sort_order) > 0
+    ? Number(a.sort_order)
+    : Number.MAX_SAFE_INTEGER;
+  const bo = Number.isFinite(Number(b?.sort_order)) && Number(b.sort_order) > 0
+    ? Number(b.sort_order)
+    : Number.MAX_SAFE_INTEGER;
+  if (ao !== bo) return ao - bo;
+  const aTime = Date.parse(a?.created_at || '') || 0;
+  const bTime = Date.parse(b?.created_at || '') || 0;
+  if (aTime !== bTime) return aTime - bTime;
+  return String(a?.id || '').localeCompare(String(b?.id || ''));
+}
+
+function cutsForTab(tab) {
+  if (tab === 'completed') {
+    return state.cuts
+      .filter((c) => c.status === 'completed')
+      .sort(compareManualSortOrder);
+  }
+  return state.cuts
+    .filter((c) => c.status === 'active' && c.zone === tab)
+    .sort(compareManualSortOrder);
+}
+
+function ensureSelectedCut() {
+  const inCurrent = cutsForTab(state.activeTab);
+  if (inCurrent.length) {
+    if (!inCurrent.some((c) => c.id === state.selectedCutId)) {
+      state.selectedCutId = inCurrent[0].id;
+    }
+    return inCurrent.find((c) => c.id === state.selectedCutId) || inCurrent[0];
+  }
+
+  state.selectedCutId = '';
+  return null;
+}
+
+function syncCradleRimSvgs() {
+  const modalCard = document.querySelector('#add-cut-modal .modal-card');
+  const bottomNav = document.querySelector('.bottom-nav');
+  const screenBg = getComputedStyle(document.body).backgroundColor || '#080c14';
+  const cardBorder = getComputedStyle(document.documentElement).getPropertyValue('--border').trim() || '#263146';
+
+  const targets = [
+    { container: modalCard, id: 'add-cut-cradle-svg', wFallback: 390, h: 44, rCut: 35, cy: 14 },
+    { container: bottomNav, id: 'bottom-nav-cradle-svg', wFallback: 390, h: 42, rCut: 35, cy: 12 },
+  ];
+
+  for (const t of targets) {
+    if (!t.container) continue;
+    const w = Math.max(120, Math.round(t.container.getBoundingClientRect().width || window.innerWidth || t.wFallback));
+    const cx = w / 2;
+    const h = t.h;
+    const r = t.rCut;
+    const cy = t.cy;
+
+    // Lower-half arc only (from right intersection around bottom to left intersection),
+    // closed along the top clipping line so nothing draws over the upper protruding half of '+'
+    const clipY = 0;
+    const dy = Math.max(-r + 1, Math.min(r - 1, clipY - cy));
+    const dx = Math.sqrt(Math.max(1, r * r - dy * dy));
+    const xLeft = cx - dx;
+    const xRight = cx + dx;
+
+    const cutoutFillD = [
+      `M ${xLeft.toFixed(1)} ${clipY}`,
+      `A ${r} ${r} 0 0 0 ${xRight.toFixed(1)} ${clipY}`,
+      `Z`,
+    ].join(' ');
+
+    const cutoutStrokeD = [
+      `M ${xLeft.toFixed(1)} ${clipY}`,
+      `A ${r} ${r} 0 0 0 ${xRight.toFixed(1)} ${clipY}`,
+    ].join(' ');
+
+    let svg = t.container.querySelector(`#${t.id}`);
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.id = t.id;
+      svg.setAttribute('class', 'cradle-rim-svg');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = `<path class="cradle-fill"></path><path class="cradle-stroke"></path>`;
+      t.container.prepend(svg);
+    }
+    svg.setAttribute('width', String(w));
+    svg.setAttribute('height', String(h));
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svg.style.height = `${h}px`;
+
+    const fillEl = svg.querySelector('.cradle-fill');
+    const strokeEl = svg.querySelector('.cradle-stroke');
+    if (fillEl) {
+      fillEl.setAttribute('d', cutoutFillD);
+      fillEl.setAttribute('fill', screenBg);
+    }
+    if (strokeEl) {
+      strokeEl.setAttribute('d', cutoutStrokeD);
+      strokeEl.setAttribute('fill', 'none');
+      strokeEl.setAttribute('stroke', cardBorder);
+      strokeEl.setAttribute('stroke-width', '1.25');
+      strokeEl.setAttribute('stroke-linecap', 'round');
+    }
+  }
+}
+
+function renderTopAndNav() {
+  syncHeaderChrome();
+  ensureBottomNavFourthTab();
+  removeCompletedAccordionFromSheet();
+  const meta = getChamberMeta(state.activeTab);
+  document.getElementById('active-chamber-title').textContent = meta.title;
+  document.getElementById('active-chamber-env').textContent = meta.env;
+
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
+    const tab = btn.getAttribute('data-nav-tab');
+    btn.classList.toggle('is-active', tab === state.activeTab);
+  });
+}
+
+function renderSummaryStrip() {
+  const strip = document.getElementById('chamber-summary-strip');
+  const cuts = cutsForTab(state.activeTab);
+
+  if (state.activeTab === 'completed') {
+    const totalFinalG = cuts.reduce((sum, c) => sum + (getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || 0), 0);
+    const rowsHtml = cuts.length
+      ? cuts
+          .map((c) => {
+            const w = getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || 0;
+            const m = computeCutMetrics(c, c.logs);
+            const lossLabel = Number(c.start_weight_g) > 0 && w > 0 ? ` • ${m.lossPct.toFixed(1)}%` : '';
+            return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g${lossLabel}` : 'Completed'}</span></div>`;
+          })
+          .join('')
+      : `<div class="summary-row"><span class="mono" style="color:var(--muted)">No completed cuts yet.</span></div>`;
+
+    strip.innerHTML = `
+      <div class="summary-totals">
+        <span>Completed: <strong>${cuts.length}</strong></span>
+        <span>Final Mass: <strong style="color:var(--emerald)">${totalFinalG.toFixed(0)}g</strong></span>
+      </div>
+      <div class="summary-scroll-body">${rowsHtml}</div>
+    `;
+    return;
+  }
+
+  if (!cuts.length) {
+    strip.innerHTML = `
+      <div class="summary-totals">
+        <span>${getChamberMeta(state.activeTab).title}</span>
+        <span>Active: <strong>0</strong></span>
+      </div>
+      <div class="summary-scroll-body">
+        <div class="summary-row"><span class="mono" style="color:var(--muted)">No active cuts. Tap <strong>+</strong> to add one.</span></div>
+      </div>
+    `;
+    return;
+  }
+
+  if (state.activeTab === 'fridge') {
+    const totalMeatG = cuts.reduce((sum, c) => sum + (getLatestCutWeight(c, c.logs) || 0), 0);
+    strip.innerHTML = `
+      <div class="summary-totals">
+        <span>EQ Fridge: <strong>${cuts.length}</strong></span>
+        <span>Total: <strong style="color:var(--sky)">${totalMeatG.toFixed(0)}g</strong></span>
+      </div>
+      <div class="summary-scroll-body">
+        ${cuts
+          .map((c) => {
+            const sched = computeFridgeScheduleInfo(c);
+            const w = getLatestCutWeight(c, c.logs);
+            return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g • ` : ''}${sched.countdownLabel}</span></div>`;
+          })
+          .join('')}
+      </div>
+    `;
+    return;
+  }
+
+  if (state.activeTab === 'fermentation') {
+    strip.innerHTML = `
+      <div class="summary-totals">
+        <span>Fermenting: <strong>${cuts.length}</strong></span>
+        <span style="color:var(--emerald)">20–24°C • 85–90% RH</span>
+      </div>
+      <div class="summary-scroll-body">
+        ${cuts
+          .map((c) => {
+            const f = computeFermentationInfo(c);
+            return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${f ? f.badgeText : '48–72h'}</span></div>`;
+          })
+          .join('')}
+      </div>
+    `;
+    return;
+  }
+
+  let initTotal = 0;
+  let currTotal = 0;
+  let expTotal = 0;
+  cuts.forEach((c) => {
+    const m = computeCutMetrics(c, c.logs);
+    initTotal += Number(c.start_weight_g) || 0;
+    currTotal += getLatestCutWeight(c, c.logs);
+    expTotal += Number(m.targetWeight) || 0;
+  });
+
+  strip.innerHTML = `
+    <div class="summary-totals">
+      <span>Init: <strong>${initTotal.toFixed(0)}g</strong></span>
+      <span>Curr: <strong style="color:var(--amber)">${currTotal.toFixed(0)}g</strong></span>
+      <span>Target: <strong style="color:var(--emerald)">${expTotal.toFixed(0)}g</strong></span>
+    </div>
+    <div class="summary-scroll-body">
+      ${cuts
+        .map((c) => {
+          const m = computeCutMetrics(c, c.logs);
+          return `<div class="summary-row"><span>${c.name}</span><span class="mono">${m.lossPct.toFixed(1)}% • ${m.estFinishText}</span></div>`;
+        })
+        .join('')}
+    </div>
+  `;
+}
+
+function renderCutsGrid() {
+  const grid = document.getElementById('cuts-grid');
+  const cuts = cutsForTab(state.activeTab);
+  const meta = getChamberMeta(state.activeTab);
+
+  let cabinet = grid.closest('.fridge-cabinet-shell');
+  if (!cabinet) {
+    cabinet = document.createElement('div');
+    cabinet.className = 'fridge-cabinet-shell';
+    const topTrim = document.createElement('div');
+    topTrim.className = 'fridge-cabinet-top-trim';
+    topTrim.innerHTML = `<span id="cabinet-zone-label"></span><span class="fridge-cabinet-handle" aria-hidden="true"></span><span class="fridge-cabinet-scale-label mono">1cm / 5cm</span>`;
+    grid.parentNode.insertBefore(cabinet, grid);
+    cabinet.appendChild(topTrim);
+    cabinet.appendChild(grid);
+  }
+
+  cabinet.style.transform = '';
+  cabinet.className = `fridge-cabinet-shell zone--${state.activeTab}`;
+  if (state.chamberSlideDir !== 0) {
+    const animClass = state.chamberSlideDir > 0 ? 'slide-from-right' : 'slide-from-left';
+    state.chamberSlideDir = 0;
+    cabinet.classList.remove('slide-from-right', 'slide-from-left');
+    void cabinet.offsetWidth;
+    cabinet.classList.add(animClass);
+  }
+
+  const zoneLabel = cabinet.querySelector('#cabinet-zone-label');
+  if (zoneLabel) zoneLabel.textContent = meta.title;
+
+  if (!cuts.length) {
+    grid.innerHTML = `<div class="empty-state">Nothing in ${meta.title} right now. Swipe left/right to switch chambers.</div>`;
+    return;
+  }
+
+  if (state.activeTab === 'completed') {
+    grid.innerHTML = cuts
+      .map((cut) => {
+        const isSelected = cut.id === state.selectedCutId;
+        const w = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
+        const emeraldHex = TONE_HEX.emerald;
+        return `
+          <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}" data-completed-id="${cut.id}">
+            <div class="cut-card-top">
+              <span>${formatShortDate(cut.start_date)}</span>
+              <span class="pill-badge emerald">DONE</span>
+            </div>
+            ${renderHangingStage(cut, 100, 'emerald')}
+            <div class="cut-card-info">
+              <div class="cut-name">${cut.name}</div>
+              <div class="cut-weight tone-emerald" style="color:${emeraldHex}">${w > 0 ? `${w}g` : 'Completed'}</div>
+              <button type="button" class="mini-btn" data-restore-cut-id="${cut.id}" style="margin-top:3px;">Restore</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    grid.querySelectorAll('[data-restore-cut-id]').forEach((btn) => {
+      btn.addEventListener('pointerdown', (e) => e.stopPropagation());
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const target = state.cuts.find((c) => c.id === btn.getAttribute('data-restore-cut-id'));
+        if (!target) return;
+        await restoreCutToActive(target, state.chambers);
+        state.selectedCutId = target.id;
+        state.activeTab = target.zone || 'curing';
+        await refreshWorkspace();
+        showToast(`Restored "${target.name}".`);
+      });
+    });
+
+    grid.querySelectorAll('.cut-card[data-cut-id]').forEach((card) => {
+      bindCardPressGestures(card, card.getAttribute('data-cut-id'));
+    });
+    return;
+  }
+
+  grid.innerHTML = cuts
+    .map((cut) => {
+      const isSelected = cut.id === state.selectedCutId;
+      const w = getLatestCutWeight(cut, cut.logs);
+
+      if (state.activeTab === 'fridge') {
+        const sched = computeFridgeScheduleInfo(cut);
+        const statusLabel = normalizeFridgeStatus(cut.sheet_status);
+        const pillTone = fridgePillTone(cut);
+        const amberHex = TONE_HEX.amber;
+        const skyHex = TONE_HEX.sky;
+        const formattedReady = cut.ready_date
+          ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date))
+          : '';
+        return `
+          <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
+            <div class="cut-card-top">
+              <span>${formatShortDate(cut.start_date)}</span>
+            </div>
+            ${renderFridgeStage(cut)}
+            <div class="fridge-status-row"><span class="pill-badge ${pillTone}">${statusLabel}</span></div>
+            <div class="cut-card-info">
+              <div class="cut-name">${cut.name}</div>
+              ${w > 0 ? `<div class="cut-weight tone-amber" style="color:${amberHex}">${w}g</div>` : ''}
+              <div class="fridge-days-label" style="color:${skyHex}">${sched.countdownLabel}</div>
+              ${formattedReady ? `<div class="cut-meta">Target: ${formattedReady}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      const m = computeCutMetrics(cut, cut.logs);
+      const ferment = state.activeTab === 'fermentation' ? computeFermentationInfo(cut) : null;
+      const tone = getCutStageTone(cut, m, ferment);
+      const toneHex = TONE_HEX[tone] || TONE_HEX.amber;
+      const completionPct = computeCompletionPct(cut, m, ferment);
+
+      return `
+        <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
+          <div class="cut-card-top">
+            <span>${formatShortDate(cut.start_date)}</span>
+            <span class="pill-badge ${tone}">${m.lossPct.toFixed(1)}%</span>
+          </div>
+          ${renderHangingStage(cut, completionPct, tone)}
+          <div class="cut-card-info">
+            <div class="cut-name">${cut.name}</div>
+            <div class="cut-weight tone-${tone}" style="color:${toneHex}">[${w}g / ${cut.start_weight_g}g]</div>
+            <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+
+  grid.querySelectorAll('.cut-card[data-cut-id]').forEach((card) => {
+    const cutId = card.getAttribute('data-cut-id');
+    bindCardPressGestures(card, cutId);
+  });
+}
+
+function triggerCardWiggle(card) {
+  card.classList.remove('is-wiggling');
+  void card.offsetWidth;
+  card.classList.add('is-wiggling');
+  setTimeout(() => card.classList.remove('is-wiggling'), 480);
+}
+
+function clearHoldTimer() {
+  if (state.holdState?.timer) {
+    clearTimeout(state.holdState.timer);
+  }
+}
+
+/* Tap = Open Log Sheet | Hold = Wiggle (and arm drag) */
+function bindCardPressGestures(card, cutId) {
+  card.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    clearHoldTimer();
+
+    const holdEntry = {
+      pointerId: e.pointerId,
+      cutId,
+      card,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+      wiggled: false,
+      timer: null,
+    };
+
+    holdEntry.timer = setTimeout(() => {
+      if (!state.holdState || state.holdState.pointerId !== e.pointerId || state.holdState.moved) return;
+      holdEntry.wiggled = true;
+      card.style.touchAction = 'none';
+      document.body.classList.add('is-wiggling-armed');
+      state.selectedCutId = cutId;
+      gridHighlightSelected(cutId);
+      triggerCardWiggle(card);
+    }, 360);
+
+    state.holdState = holdEntry;
+  });
+
+  card.addEventListener('click', () => {
+    if (Date.now() < state.suppressClickUntil) return;
+    if (state.drag) return;
+    state.selectedCutId = cutId;
+    gridHighlightSelected(cutId);
+    openInspectorSheet();
+  });
+}
+
+function gridHighlightSelected(cutId) {
+  document.querySelectorAll('#cuts-grid .cut-card[data-cut-id]').forEach((el) => {
+    el.classList.toggle('is-selected', el.getAttribute('data-cut-id') === cutId);
+  });
+}
+
+function renderInspectorSheet() {
+  
+  removeCompletedAccordionFromSheet();
+
+  const candidates = state.activeTab === 'completed'
+    ? state.cuts.filter((c) => c.status === 'completed')
+    : state.cuts.filter((c) => c.status === 'active');
+  const weightForm = document.getElementById('sheet-weight-form');
+  const prepBtn = document.getElementById('btn-sheet-prep-hang');
+  const moveBtn = document.getElementById('btn-sheet-move-chamber');
+  const pullBtn = document.getElementById('btn-sheet-pull-complete');
+  const editBtn = document.getElementById('btn-sheet-edit-cut');
+  const delBtn = document.getElementById('btn-sheet-delete-cut');
+
+
+  const preFermentBox = document.getElementById('sheet-ferment-hours-box');
+  if (preFermentBox) preFermentBox.classList.add('hidden');
+
+  const cut = candidates.find((c) => c.id === state.selectedCutId) || null;
+  const isCompletedCut = cut?.status === 'completed';
+  const hasAnyActionTarget = Boolean(cut);
+
+  pullBtn.disabled = !hasAnyActionTarget;
+  editBtn.disabled = !hasAnyActionTarget;
+  delBtn.disabled = !hasAnyActionTarget;
+
+  if (!cut) {
+    document.getElementById('sheet-cut-name').textContent = 'No Cut Selected';
+    document.getElementById('sheet-cut-meta').textContent = 'Add or select a cut';
+    document.getElementById('sheet-metrics-box').innerHTML = '';
+    const fermentEditor = document.getElementById('sheet-ferment-hours-box');
+    if (fermentEditor) fermentEditor.classList.add('hidden');
+    weightForm.classList.add('hidden');
+    prepBtn.classList.add('hidden');
+    moveBtn.classList.add('hidden');
+    pullBtn.textContent = 'Pull / Complete';
+    document.getElementById('sheet-history-list').innerHTML = '';
+    return;
+  }
+
+  const isFridge = !isCompletedCut && cut.zone === 'fridge';
+  const latestW = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
+  document.getElementById('sheet-cut-name').textContent = cut.name;
+  document.getElementById('sheet-cut-badge').textContent = isCompletedCut
+    ? 'COMPLETED'
+    : (isFridge ? normalizeFridgeStatus(cut.sheet_status) : cut.zone.toUpperCase());
+
+  if (isCompletedCut) {
+    const m = computeCutMetrics(cut, cut.logs);
+    document.getElementById('sheet-cut-meta').textContent = `Completed • Final: ${latestW > 0 ? `${latestW}g` : '—'}`;
+    document.getElementById('sheet-metrics-box').innerHTML = `
+      <div class="summary-row"><span>Final Weight</span><strong class="mono">${latestW > 0 ? `${latestW}g` : '—'}</strong></div>
+      <div class="summary-row"><span>Start Weight</span><span class="mono">${cut.start_weight_g || '—'}g</span></div>
+      <div class="summary-row"><span>Total Loss</span><span class="mono">${m.lossPct.toFixed(1)}%</span></div>
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+    `;
+    weightForm.classList.add('hidden');
+    prepBtn.classList.add('hidden');
+    moveBtn.classList.add('hidden');
+    pullBtn.textContent = 'Restore Cut';
+  } else if (isFridge) {
+    const sched = computeFridgeScheduleInfo(cut);
+    document.getElementById('sheet-cut-meta').textContent = `${formatCureMethodName(cut.cure_method)} • ${sched.countdownLabel}`;
+    document.getElementById('sheet-metrics-box').innerHTML = `
+      <div class="summary-row"><span>Weight</span><strong class="mono">${latestW > 0 ? `${latestW}g` : '—'}</strong></div>
+      <div class="summary-row"><span>Start / Target</span><span class="mono">${cut.start_date || '—'} → ${cut.ready_date || '—'}</span></div>
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+    `;
+    weightForm.classList.add('hidden');
+    prepBtn.classList.remove('hidden');
+    moveBtn.classList.add('hidden');
+    pullBtn.textContent = 'Pull / Complete';
+  } else if (cut.zone === 'fermentation') {
+    const ferment = computeFermentationInfo(cut);
+    const currentHours = Number(cut.fermentation_target_hours) || 48;
+    document.getElementById('sheet-cut-meta').textContent = `Fermentation • ${currentHours}h target`;
+    document.getElementById('sheet-metrics-box').innerHTML = `
+      <div class="summary-row"><span>Target Duration</span><strong class="mono">${currentHours}h</strong></div>
+      <div class="summary-row"><span>Start</span><span class="mono">${formatShortDate(cut.start_date) || '—'}</span></div>
+      <div class="summary-row"><span>Expected End</span><strong class="mono" style="color:var(--rose)">${ferment ? ferment.statusLabel : `${currentHours}h from start`}</strong></div>
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+    `;
+
+    weightForm.classList.add('hidden');
+    prepBtn.classList.add('hidden');
+    moveBtn.classList.remove('hidden');
+    moveBtn.textContent = 'Move to Curing';
+    pullBtn.textContent = 'Pull / Complete';
+
+    let fermentEditor = document.getElementById('sheet-ferment-hours-box');
+if (!fermentEditor) {
+  fermentEditor = document.createElement('div');
+  fermentEditor.id = 'sheet-ferment-hours-box';
+  fermentEditor.className = 'card-box stack-gap compact-gap';
+  document.getElementById('sheet-metrics-box').insertAdjacentElement('afterend', fermentEditor);
+}
+fermentEditor.classList.remove('hidden');
+
+const startRawForEnd =
+  cut.fermentation_started_at ||
+  cut.fermentationStartedAt ||
+  cut.last_fermentation_started_at ||
+  cut.lastFermentationStartedAt ||
+  cut.start_date ||
+  cut.startDate ||
+  '';
+const parsedStartForEnd = parseDateFlexible(startRawForEnd);
+const toLocalInputValue = (d) => {
+  if (!(d instanceof Date) || isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+};
+const initialEndStr = parsedStartForEnd
+  ? toLocalInputValue(new Date(parsedStartForEnd.getTime() + currentHours * 3600000))
+  : '';
+
+  fermentEditor.innerHTML = `
+    <div class="two-col">
+      <label class="field-label">
+        <span>Total Hours</span>
+        <input type="number" id="sheet-ferment-hours-input" class="input-field mono" min="1" max="1000" step="1" value="${currentHours}" />
+      </label>
+      <label class="field-label">
+        <span>Target End</span>
+        <input type="datetime-local" id="sheet-ferment-end-input" class="input-field mono" value="${initialEndStr}" />
+      </label>
+    </div>
+    <button type="button" class="btn-primary w-full" id="btn-save-ferment-hours">Update</button>
+  `;
+
+const hoursInputEl = document.getElementById('sheet-ferment-hours-input');
+const endInputEl = document.getElementById('sheet-ferment-end-input');
+
+hoursInputEl?.addEventListener('input', () => {
+  if (!parsedStartForEnd || !endInputEl) return;
+  const h = Number(hoursInputEl.value);
+  if (Number.isFinite(h) && h > 0) {
+    endInputEl.value = toLocalInputValue(new Date(parsedStartForEnd.getTime() + h * 3600000));
+  }
+});
+
+endInputEl?.addEventListener('change', () => {
+  if (!parsedStartForEnd || !hoursInputEl || !endInputEl.value) return;
+  const chosenEnd = parseDateFlexible(endInputEl.value);
+  if (!chosenEnd || isNaN(chosenEnd.getTime())) return;
+  const diffHours = Math.max(1, Math.round((chosenEnd.getTime() - parsedStartForEnd.getTime()) / 3600000));
+  hoursInputEl.value = String(diffHours);
+});
+
+document.getElementById('btn-save-ferment-hours')?.addEventListener('click', async () => {
+  let nextHours = parseInt(hoursInputEl?.value, 10);
+  if ((isNaN(nextHours) || nextHours <= 0) && parsedStartForEnd && endInputEl?.value) {
+    const chosenEnd = parseDateFlexible(endInputEl.value);
+    if (chosenEnd && !isNaN(chosenEnd.getTime())) {
+      nextHours = Math.max(1, Math.round((chosenEnd.getTime() - parsedStartForEnd.getTime()) / 3600000));
+    }
+  }
+  if (isNaN(nextHours) || nextHours <= 0) {
+    alert('Enter a valid number of hours or a target end date/time.');
+    return;
+  }
+  try {
+    const updated = await updateCut(cut.id, { fermentation_target_hours: nextHours });
+    state.cuts = state.cuts.map((item) => (item.id === cut.id ? { ...item, ...updated, fermentation_target_hours: nextHours } : item));
+    renderAll();
+    await refreshWorkspace();
+  } catch (err) {
+    console.error('Failed to update fermentation hours:', err);
+    alert(err.message || 'Failed to update fermentation hours.');
+  }
+});
+  } else {
+    const fermentEditor = document.getElementById('sheet-ferment-hours-box');
+    if (fermentEditor) fermentEditor.classList.add('hidden');
+    const m = computeCutMetrics(cut, cut.logs);
+    document.getElementById('sheet-cut-meta').textContent = `[${latestW}g / ${cut.start_weight_g}g] • ${m.lossPct.toFixed(1)}% loss`;
+    document.getElementById('sheet-metrics-box').innerHTML = `
+      <div class="summary-row"><span>Target (${m.targetLossPct}%)</span><strong class="mono">${m.targetWeight}g (rem ${m.remainingGrams}g)</strong></div>
+      <div class="summary-row"><span>Est. Finish</span><span class="mono">${m.estFinishText}</span></div>
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+    `;
+
+    weightForm.classList.remove('hidden');
+    prepBtn.classList.add('hidden');
+    moveBtn.classList.remove('hidden');
+    moveBtn.textContent = 'Move to Ferment';
+    pullBtn.textContent = 'Pull / Complete';
+
+    const weightInput = document.getElementById('sheet-weight-input');
+    if (document.activeElement !== weightInput) {
+      weightInput.value = latestW > 0 ? String(latestW) : '';
+    }
+    document.getElementById('sheet-log-date').value = todayIsoDate();
+    updateLossPreview(cut);
+  }
+
+  const logs = Array.isArray(cut.logs) ? [...cut.logs].reverse() : [];
+  const histEl = document.getElementById('sheet-history-list');
+  histEl.innerHTML = logs.length
+    ? logs
+        .map(
+          (l) => `
+          <div class="history-row">
+            <span>${l.logged_date || ''} • <strong>${l.weight_g}g</strong></span>
+            <button type="button" class="mini-btn" data-del-log-id="${l.id}" data-cut-id="${cut.id}">Del</button>
+          </div>`
+        )
+        .join('')
+    : `<div class="cut-meta">No weight logs yet.</div>`;
+
+  histEl.querySelectorAll('[data-del-log-id]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const logId = btn.getAttribute('data-del-log-id');
+      const targetCutId = btn.getAttribute('data-cut-id');
+      const confirmed = await openConfirmModal({
+        title: 'Delete Weight Log',
+        message: 'Delete this weight log entry?',
+        confirmLabel: 'Delete',
+      });
+      if (!confirmed) return;
+      await deleteWeightLog(logId, targetCutId);
+      await refreshWorkspace();
+      showToast('Deleted weight log.');
+    });
+  });
+}
+
+function updateLossPreview(cut) {
+  const el = document.getElementById('sheet-loss-preview');
+  const val = parseFloat(document.getElementById('sheet-weight-input')?.value);
+  const start = Number(cut?.start_weight_g) || 0;
+  if (!el || start <= 0 || isNaN(val) || val <= 0) {
+    if (el) el.textContent = '0.0g (0.0%)';
+    return;
+  }
+  const lost = +(start - val).toFixed(1);
+  const pct = +((lost / start) * 100).toFixed(1);
+  el.textContent = `${lost.toFixed(1)}g (${pct.toFixed(1)}%)`;
+}
+
+function renderAll() {
+  renderTopAndNav();
+  renderSummaryStrip();
+  renderCutsGrid();
+  if (!document.getElementById('inspector-sheet').classList.contains('hidden')) {
+    renderInspectorSheet();
+  }
+}
+
+async function refreshWorkspace() {
+  const data = await fetchWorkspaceData();
+  state.chambers = data.chambers;
+  state.cuts = data.cuts;
+  ensureSelectedCut();
+  renderAll();
+}
+
+function switchToTabWithDirection(nextTab, explicitDir = null) {
+  if (!CHAMBERS_ORDER.includes(nextTab)) return;
+  if (nextTab === state.activeTab) return;
+
+  if (explicitDir !== null) {
+    state.chamberSlideDir = explicitDir;
+  } else {
+    const oldIdx = CHAMBERS_ORDER.indexOf(state.activeTab);
+    const newIdx = CHAMBERS_ORDER.indexOf(nextTab);
+    state.chamberSlideDir = newIdx > oldIdx ? 1 : -1;
+  }
+
+  state.activeTab = nextTab;
+  ensureSelectedCut();
+  renderAll();
+}
+
+function setActiveTab(tab) {
+  if (tab === 'inspector') {
+    openInspectorSheet();
+    return;
+  }
+  switchToTabWithDirection(tab, null);
+}
+
+function openInspectorSheet() {
+  clearTimeout(state.sheetCloseTimer);
+  state.sheetCloseTimer = null;
+  const sheet = document.getElementById('inspector-sheet');
+  const panel = sheet?.querySelector('.sheet-panel');
+  if (!sheet || !panel) return;
+  panel.style.transform = '';
+  panel.scrollTop = 0;
+  state.sheetSwipe = null;
+  renderInspectorSheet();
+  sheet.classList.remove('is-closing', 'is-rising', 'hidden');
+  void sheet.offsetWidth;
+  sheet.classList.add('is-rising');
+}
+
+function closeInspectorSheet(animated = true) {
+  clearTimeout(state.sheetCloseTimer);
+  state.sheetCloseTimer = null;
+  const sheet = document.getElementById('inspector-sheet');
+  const panel = sheet?.querySelector('.sheet-panel');
+  if (!sheet || sheet.classList.contains('hidden')) return;
+  state.sheetSwipe = null;
+  if (panel) panel.style.transform = '';
+
+  if (!animated) {
+    sheet.classList.remove('is-rising', 'is-closing');
+    sheet.classList.add('hidden');
+    return;
+  }
+
+  sheet.classList.remove('is-rising');
+  sheet.classList.add('is-closing');
+  state.sheetCloseTimer = setTimeout(() => {
+    sheet.classList.remove('is-closing');
+    sheet.classList.add('hidden');
+    if (panel) panel.style.transform = '';
+  }, 210);
+}
+
+function openAddCutModal() {
+  clearTimeout(state.addModalCloseTimer);
+  state.addModalCloseTimer = null;
+  const modal = document.getElementById('add-cut-modal');
+  const card = modal?.querySelector('.modal-card');
+  if (card) {
+    card.style.transform = '';
+    card.scrollTop = 0;
+  }
+  state.addModalSwipe = null;
+
+  document.getElementById('add-cut-form')?.reset();
+  const defaultZone = ['fridge', 'curing', 'fermentation'].includes(state.activeTab) ? state.activeTab : 'fridge';
+  const zoneEl = document.getElementById('new-cut-zone');
+  if (zoneEl) zoneEl.value = defaultZone;
+  const fridgeStartEl = document.getElementById('new-fridge-start');
+  if (fridgeStartEl) fridgeStartEl.value = todayIsoDate();
+  const fridgeReadyEl = document.getElementById('new-fridge-ready');
+  if (fridgeReadyEl) fridgeReadyEl.value = formatOffsetIsoDate(7);
+  const chamberStartEl = document.getElementById('new-chamber-start');
+  if (chamberStartEl) chamberStartEl.value = todayIsoDate();
+  const minEl = document.getElementById('new-target-min');
+  if (minEl) minEl.value = '30';
+  const maxEl = document.getElementById('new-target-max');
+  if (maxEl) maxEl.value = '35';
+  const fermHoursEl = document.getElementById('new-ferment-hours');
+  if (fermHoursEl) fermHoursEl.value = '48';
+  toggleAddZoneFields();
+
+  if (!modal) return;
+  modal.classList.remove('is-closing', 'is-rising', 'hidden');
+  void modal.offsetWidth;
+  modal.classList.add('is-rising');
+}
+
+function closeAddCutModal(animated = true) {
+  clearTimeout(state.addModalCloseTimer);
+  state.addModalCloseTimer = null;
+  const modal = document.getElementById('add-cut-modal');
+  const card = modal?.querySelector('.modal-card');
+  if (!modal || modal.classList.contains('hidden')) return;
+  state.addModalSwipe = null;
+  if (card) card.style.transform = '';
+
+  if (!animated) {
+    modal.classList.remove('is-rising', 'is-closing');
+    modal.classList.add('hidden');
+    return;
+  }
+
+  modal.classList.remove('is-rising');
+  modal.classList.add('is-closing');
+  state.addModalCloseTimer = setTimeout(() => {
+    modal.classList.remove('is-closing');
+    modal.classList.add('hidden');
+    if (card) card.style.transform = '';
+  }, 210);
+}
+
+/* Plus (+) Tap or Swipe Up -> Rise from Bottom */
+function bindPlusFabGestures() {
+  const fab = document.getElementById('btn-open-add-cut');
+  if (!fab) return;
+
+  fab.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0];
+      state.fabSwipe = {
+        startX: t.clientX,
+        startY: t.clientY,
+        swipedUp: false,
+      };
+    },
+    { passive: true }
+  );
+
+  fab.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!state.fabSwipe || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = state.fabSwipe.startY - t.clientY;
+      const dx = Math.abs(t.clientX - state.fabSwipe.startX);
+      if (dy > 24 && dy > dx * 1.15) {
+        state.fabSwipe.swipedUp = true;
+        fab.classList.add('is-swiping-up');
+      }
+    },
+    { passive: true }
+  );
+
+  const endFabTouch = () => {
+    fab.classList.remove('is-swiping-up');
+    if (!state.fabSwipe) return;
+    const { swipedUp } = state.fabSwipe;
+    state.fabSwipe = null;
+    if (swipedUp) {
+      state.suppressClickUntil = Date.now() + 450;
+      openAddCutModal();
+    }
+  };
+
+  fab.addEventListener('touchend', endFabTouch, { passive: true });
+  fab.addEventListener('touchcancel', endFabTouch, { passive: true });
+
+  fab.addEventListener('click', () => {
+    if (Date.now() < state.suppressClickUntil) return;
+    openAddCutModal();
+  });
+}
+
+/* Close Add Cut Sheet on Backdrop Tap or Swipe Down with Slide Animation */
+function bindAddCutDismissGestures() {
+  const modal = document.getElementById('add-cut-modal');
+  const card = modal?.querySelector('.modal-card');
+  if (!modal || !card) return;
+
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) closeAddCutModal(true);
+  });
+
+  card.addEventListener(
+    'touchstart',
+    (e) => {
+      if (modal.classList.contains('hidden') || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      state.addModalSwipe = {
+        startY: t.clientY,
+        draggingDown: false,
+        deltaY: 0,
+      };
+    },
+    { passive: true }
+  );
+
+  card.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!state.addModalSwipe || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = t.clientY - state.addModalSwipe.startY;
+      if (card.scrollTop <= 2 && dy > 10) {
+        state.addModalSwipe.draggingDown = true;
+        state.addModalSwipe.deltaY = dy;
+        const clampedDy = Math.min(280, dy);
+        card.style.transform = `translateY(${clampedDy}px)`;
+      }
+    },
+    { passive: true }
+  );
+
+  const finishAddSwipe = () => {
+    if (!state.addModalSwipe) return;
+    const { draggingDown, deltaY } = state.addModalSwipe;
+    state.addModalSwipe = null;
+    if (draggingDown && deltaY > 95) {
+      closeAddCutModal(true);
+    } else {
+      card.style.transform = '';
+    }
+  };
+
+  card.addEventListener('touchend', finishAddSwipe, { passive: true });
+  card.addEventListener('touchcancel', finishAddSwipe, { passive: true });
+}
+
+/* Live Finger-Pull Horizontal Drag Between Chambers */
+function bindChamberHorizontalSwipe() {
+  const scrollArea = document.getElementById('chamber-scroll-area');
+  if (!scrollArea) return;
+
+  const getCabinet = () => scrollArea.querySelector('.fridge-cabinet-shell');
+
+  scrollArea.addEventListener(
+    'touchstart',
+    (e) => {
+      if (state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const cab = getCabinet();
+      if (cab) cab.classList.remove('slide-from-left', 'slide-from-right');
+      state.chamberSwipe = {
+        startX: t.clientX,
+        startY: t.clientY,
+        dx: 0,
+        lockedHorizontal: false,
+        triggered: false,
+      };
+    },
+    { passive: true }
+  );
+
+  scrollArea.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!state.chamberSwipe || state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dx = t.clientX - state.chamberSwipe.startX;
+      const dy = t.clientY - state.chamberSwipe.startY;
+      state.chamberSwipe.dx = dx;
+
+      if (!state.chamberSwipe.lockedHorizontal && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+        state.chamberSwipe.lockedHorizontal = true;
+        clearHoldTimer();
+        const cab = getCabinet();
+        if (cab) cab.classList.add('is-finger-pulling');
+      }
+
+      if (state.chamberSwipe.lockedHorizontal) {
+        const cab = getCabinet();
+        if (cab) {
+          const clampedPull = Math.max(-130, Math.min(130, dx * 0.58));
+          cab.style.transform = `translateX(${clampedPull}px)`;
+        }
+      }
+    },
+    { passive: true }
+  );
+
+  const finishChamberSwipe = () => {
+    if (!state.chamberSwipe) return;
+    const { dx, lockedHorizontal } = state.chamberSwipe;
+    state.chamberSwipe = null;
+    const cab = getCabinet();
+    if (cab) cab.classList.remove('is-finger-pulling');
+
+    if (lockedHorizontal && Math.abs(dx) > 64) {
+      const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
+      const dir = dx < 0 ? 1 : -1;
+      const nextIdx = (curIdx + dir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
+      state.suppressClickUntil = Date.now() + 450;
+      if (cab) cab.style.transform = '';
+      switchToTabWithDirection(CHAMBERS_ORDER[nextIdx], dir);
+      return;
+    }
+
+    if (cab) {
+      cab.style.transform = '';
+    }
+  };
+
+  scrollArea.addEventListener('touchend', finishChamberSwipe, { passive: true });
+  scrollArea.addEventListener('touchcancel', finishChamberSwipe, { passive: true });
+}
+
+/* Swipe Down on Logging Sheet to Close with Slide Animation */
+function bindSheetSwipeToClose() {
+  const sheet = document.getElementById('inspector-sheet');
+  const panel = sheet?.querySelector('.sheet-panel');
+  if (!sheet || !panel) return;
+
+  panel.addEventListener(
+    'touchstart',
+    (e) => {
+      if (sheet.classList.contains('hidden') || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      state.sheetSwipe = {
+        startY: t.clientY,
+        startScrollTop: panel.scrollTop,
+        draggingDown: false,
+        deltaY: 0,
+      };
+    },
+    { passive: true }
+  );
+
+  panel.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!state.sheetSwipe || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = t.clientY - state.sheetSwipe.startY;
+
+      if (panel.scrollTop <= 2 && dy > 10) {
+        state.sheetSwipe.draggingDown = true;
+        state.sheetSwipe.deltaY = dy;
+        panel.style.transform = `translateY(${Math.min(260, dy)}px)`;
+      }
+    },
+    { passive: true }
+  );
+
+  const finishSheetSwipe = () => {
+    if (!state.sheetSwipe) return;
+    const { draggingDown, deltaY } = state.sheetSwipe;
+    state.sheetSwipe = null;
+    if (draggingDown && deltaY > 95) {
+      closeInspectorSheet(true);
+    } else {
+      panel.style.transform = '';
+    }
+  };
+
+  panel.addEventListener('touchend', finishSheetSwipe, { passive: true });
+  panel.addEventListener('touchcancel', finishSheetSwipe, { passive: true });
+}
+
+/* Left/Right Edge Drag to Switch Chamber Tabs, Reorder in Chamber, Scroll, and Trash Delete */
+const DRAG_CHAMBER_SEQUENCE = ['fridge', 'curing', 'fermentation', 'completed'];
+
+function chamberDisplayLabel(tabKey) {
+  if (tabKey === 'completed') return 'Completed';
+  const meta = getChamberMeta(tabKey);
+  return meta?.title || tabKey;
+}
+
+function clearDragAutoScroll() {
+  if (state.dragScrollTimer) {
+    clearInterval(state.dragScrollTimer);
+    state.dragScrollTimer = null;
+  }
+  state.dragScrollDir = 0;
+}
+
+function clearEdgeState() {
+  state.edgeDir = 0;
+  if (state.edgeTimer) {
+    clearInterval(state.edgeTimer);
+    state.edgeTimer = null;
+  }
+  clearDragAutoScroll();
+  clearHoveredNavTabs();
+  setEdgeGuideTargetTheme(document.getElementById('edge-guide-left'), null, false);
+  setEdgeGuideTargetTheme(document.getElementById('edge-guide-right'), null, false);
+  removeDragGhost();
+      document.body.classList.remove('is-dragging-cut');
+  const leftEl = document.getElementById('edge-guide-left');
+  const rightEl = document.getElementById('edge-guide-right');
+  if (leftEl) {
+    leftEl.classList.remove('is-hot');
+    leftEl.textContent = '';
+  }
+  if (rightEl) {
+    rightEl.classList.remove('is-hot');
+    rightEl.textContent = '';
+  }
+  const trashEl = document.getElementById('drag-trash-zone');
+  if (trashEl) trashEl.classList.remove('is-hot');
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach((b) => b.classList.remove('is-edge-target'));
+}
+
+function syncEdgeGuidesToCabinet() {
+  const cab = document.querySelector('#chamber-scroll-area .fridge-cabinet-shell');
+  const leftEl = document.getElementById('edge-guide-left');
+  const rightEl = document.getElementById('edge-guide-right');
+  const trashEl = document.getElementById('drag-trash-zone');
+  if (!cab) return;
+  const r = cab.getBoundingClientRect();
+  if (!r.height || !r.width) return;
+
+  const topPx = Math.round(r.top + 8);
+  const hPx = Math.max(120, Math.round(r.height - 68));
+
+  if (leftEl) {
+    leftEl.style.left = `${Math.round(r.left + 2)}px`;
+    leftEl.style.top = `${topPx}px`;
+    leftEl.style.height = `${hPx}px`;
+    leftEl.style.bottom = 'auto';
+  }
+  if (rightEl) {
+    rightEl.style.right = 'auto';
+    rightEl.style.left = `${Math.round(r.right - 40)}px`;
+    rightEl.style.top = `${topPx}px`;
+    rightEl.style.height = `${hPx}px`;
+    rightEl.style.bottom = 'auto';
+  }
+  if (trashEl) {
+    const inset = 0;
+    const w = Math.max(160, Math.round(r.width - inset * 2));
+    const bottomOffset = Math.max(72, Math.round(window.innerHeight - r.bottom + 2));
+    trashEl.style.width = `${w}px`;
+    trashEl.style.left = `${Math.round(r.left + inset)}px`;
+    trashEl.style.right = 'auto';
+    trashEl.style.transform = 'none';
+    trashEl.style.bottom = `${bottomOffset}px`;
+  }
+}
+
+function setEdgeGuideTargetTheme(el, targetTab, isHot) {
+  if (!el) return;
+  el.classList.remove(
+    'is-hot',
+    'edge-theme--fridge',
+    'edge-theme--curing',
+    'edge-theme--fermentation',
+    'edge-theme--completed'
+  );
+  if (targetTab && ['fridge', 'curing', 'fermentation', 'completed'].includes(targetTab)) {
+    el.classList.add(`edge-theme--${targetTab}`);
+  }
+  if (isHot) {
+    el.classList.add('is-hot');
+  }
+}
+
+
+function getActiveEdgeTargetTab() {
+  if (!state.edgeDir) return null;
+  const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
+  const nextIdx = (curIdx + state.edgeDir + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length;
+  return DRAG_CHAMBER_SEQUENCE[nextIdx] || null;
+}
+
+function abortRunawayDrag() {
+  if (!state.drag && !state.holdState && !state.edgeDir && !state.edgeTimer) return;
+  const d = state.drag;
+  state.drag = null;
+  clearHoldTimer();
+  if (state.holdState?.card) state.holdState.card.style.touchAction = '';
+  state.holdState = null;
+  if (d?.card) {
+    d.card.style.touchAction = '';
+    d.card.classList.remove('is-dragging');
+  }
+  document.body.classList.remove('is-dragging-cut', 'is-wiggling-armed');
+  clearCardHoverFeedback();
+  clearEdgeState();
+}
+
+function stepChamberFromEdge(dir) {
+  if (!state.drag || !dir) {
+    clearEdgeState();
+    return;
+  }
+  const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
+  const nextIdx = (curIdx + dir + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length;
+  const targetTab = DRAG_CHAMBER_SEQUENCE[nextIdx];
+  const activeDragCutId = state.drag?.cutId || null;
+  switchToTabWithDirection(targetTab, dir);
+  if (state.drag && activeDragCutId) {
+    const nextCard = document.querySelector(`#cuts-grid .cut-card[data-cut-id="${activeDragCutId}"]`);
+    if (nextCard) {
+      state.drag.card = nextCard;
+      nextCard.classList.add('is-dragging');
+    }
+  }
+  syncEdgeGuidesToCabinet();
+  updateEdgeGuideLabels(dir);
+}
+
+function updateEdgeGuideLabels(activeDir = 0) {
+  syncEdgeGuidesToCabinet();
+  const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
+  const prevTab = DRAG_CHAMBER_SEQUENCE[(curIdx - 1 + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length];
+  const nextTab = DRAG_CHAMBER_SEQUENCE[(curIdx + 1) % DRAG_CHAMBER_SEQUENCE.length];
+
+  const leftEl = document.getElementById('edge-guide-left');
+  const rightEl = document.getElementById('edge-guide-right');
+  if (leftEl) {
+    leftEl.textContent = `‹ ${chamberDisplayLabel(prevTab)}`;
+    leftEl.classList.toggle('hidden', activeDir !== -1);
+    setEdgeGuideTargetTheme(leftEl, prevTab, activeDir === -1);
+  }
+  if (rightEl) {
+    rightEl.textContent = `${chamberDisplayLabel(nextTab)} ›`;
+    rightEl.classList.toggle('hidden', activeDir !== 1);
+    setEdgeGuideTargetTheme(rightEl, nextTab, activeDir === 1);
+  }
+
+  const targetTab = activeDir === -1 ? prevTab : (activeDir === 1 ? nextTab : null);
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
+    const t = btn.getAttribute('data-nav-tab');
+    btn.classList.toggle('is-edge-target', Boolean(targetTab && t === targetTab));
+  });
+}
+
+function updateEdgeSwitch(clientX) {
+  const vw = window.innerWidth || 390;
+  const edgePx = 28;
+  let dir = 0;
+  if (clientX <= edgePx) dir = -1;
+  else if (clientX >= vw - edgePx) dir = 1;
+
+  updateEdgeGuideLabels(dir);
+
+  if (dir !== state.edgeDir) {
+    state.edgeDir = dir;
+    if (state.edgeTimer) {
+      clearInterval(state.edgeTimer);
+      state.edgeTimer = null;
+    }
+    if (dir !== 0) {
+      state.edgeTimer = setInterval(() => {
+        if (!state.drag || state.edgeDir !== dir) return;
+        stepChamberFromEdge(dir);
+      }, 620);
+    }
+  }
+}
+
+
+function getHoveredNavTab(clientX, clientY) {
+  let matchedTab = null;
+  document.querySelectorAll('.bottom-nav .nav-tab[data-nav-tab]').forEach((btn) => {
+    const tab = btn.getAttribute('data-nav-tab');
+    const rect = btn.getBoundingClientRect();
+    const isHit = rect.width > 0 && rect.height > 0 &&
+      clientX >= rect.left - 4 && clientX <= rect.right + 4 &&
+      clientY >= rect.top - 8 && clientY <= rect.bottom + 8;
+    btn.classList.toggle('is-drop-hot', Boolean(isHit));
+    if (isHit && CHAMBERS_ORDER.includes(tab)) {
+      matchedTab = tab;
+    }
+  });
+  return matchedTab;
+}
+
+function clearHoveredNavTabs() {
+  document.querySelectorAll('.bottom-nav .nav-tab[data-nav-tab]').forEach((btn) => {
+    btn.classList.remove('is-drop-hot');
+  });
+}
+
+function isOverTrashZone(clientX, clientY) {
+  const trashEl = document.getElementById('drag-trash-zone');
+  if (!trashEl) return false;
+  const rect = trashEl.getBoundingClientRect();
+  if (!rect.width || !rect.height) return false;
+  const over = clientX >= rect.left - 12 && clientX <= rect.right + 12 && clientY >= rect.top - 12 && clientY <= rect.bottom + 12;
+  trashEl.classList.toggle('is-hot', over);
+  return over;
+}
+
+function updateDragAutoScroll(clientY) {
+  const grid = document.getElementById('cuts-grid');
+  const scrollArea = document.getElementById('chamber-scroll-area');
+  const scroller = (grid && grid.scrollHeight > grid.clientHeight + 4) ? grid : scrollArea;
+  if (!scroller) return;
+
+  const rect = scroller.getBoundingClientRect();
+  const trashEl = document.getElementById('drag-trash-zone');
+  const trashRect = trashEl ? trashEl.getBoundingClientRect() : null;
+  const bottomSafeEdge = trashRect && trashRect.top > 0 ? Math.min(rect.bottom, trashRect.top - 14) : rect.bottom;
+
+  let dir = 0;
+  if (clientY < rect.top + 56) dir = -1;
+  else if (clientY > bottomSafeEdge - 56 && clientY < bottomSafeEdge + 24) dir = 1;
+
+  if (dir !== state.dragScrollDir) {
+    state.dragScrollDir = dir;
+    if (state.dragScrollTimer) {
+      clearInterval(state.dragScrollTimer);
+      state.dragScrollTimer = null;
+    }
+    if (dir !== 0) {
+      state.dragScrollTimer = setInterval(() => {
+        scroller.scrollTop += dir * 14;
+      }, 24);
+    }
+  }
+}
+
+function clearCardHoverFeedback() {
+  document.querySelectorAll('#cuts-grid .cut-card').forEach((el) => {
+    el.classList.remove('is-drop-target', 'is-shoved-left', 'is-shoved-right');
+  });
+  if (state.drag) {
+    state.drag.hoverTargetId = null;
+    state.drag.hoverSide = null;
+  }
+}
+
+function updateCardHoverOnly(targetCard, clientX, clientY) {
+  const targetCutId = targetCard?.getAttribute('data-cut-id') || null;
+  if (!targetCard || !targetCutId || !state.drag || targetCutId === state.drag.cutId) {
+    clearCardHoverFeedback();
+    return;
+  }
+  const rect = targetCard.getBoundingClientRect();
+  const midX = rect.left + rect.width / 2;
+  const placeBefore = Math.abs(clientX - midX) > 4
+    ? clientX < midX
+    : clientY < rect.top + rect.height / 2;
+  const side = placeBefore ? 'before' : 'after';
+
+  if (state.drag.hoverTargetId === targetCutId && state.drag.hoverSide === side) {
+    return;
+  }
+
+  clearCardHoverFeedback();
+  targetCard.classList.add('is-drop-target');
+  targetCard.classList.add(placeBefore ? 'is-shoved-right' : 'is-shoved-left');
+  state.drag.hoverTargetId = targetCutId;
+  state.drag.hoverSide = side;
+}
+
+function findNearestCutCard(clientX, clientY, excludeCutId = null, maxDist = 96) {
+  let bestCard = null;
+  let bestDist = maxDist;
+  document.querySelectorAll('#cuts-grid .cut-card[data-cut-id]').forEach((card) => {
+    const id = card.getAttribute('data-cut-id');
+    if (!id || id === excludeCutId) return;
+    const r = card.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const dist = Math.hypot(clientX - cx, clientY - cy);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestCard = card;
+    }
+  });
+  return bestCard;
+}
+
+async function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, draggedCutId = null) {
+  const targetCutId = hoverTargetId || state.drag?.hoverTargetId;
+  const sourceCutId = draggedCutId || state.drag?.cutId;
+  const side = hoverSide || state.drag?.hoverSide || 'after';
+  if (!targetCutId || !sourceCutId || targetCutId === sourceCutId) return false;
+
+  const tabCuts = cutsForTab(state.activeTab);
+  const fromIdx = tabCuts.findIndex((c) => c.id === sourceCutId);
+  const targetIdx = tabCuts.findIndex((c) => c.id === targetCutId);
+  if (fromIdx === -1 || targetIdx === -1) return false;
+
+  const reordered = [...tabCuts];
+  const [moved] = reordered.splice(fromIdx, 1);
+  let insertIdx = side === 'before' ? targetIdx : targetIdx + 1;
+  if (fromIdx < targetIdx) insertIdx -= 1;
+  insertIdx = Math.max(0, Math.min(reordered.length, insertIdx));
+  if (insertIdx === fromIdx) return false;
+
+  reordered.splice(insertIdx, 0, moved);
+  for (const [index, item] of reordered.entries()) {
+    const order = index + 1;
+    if (Number(item.sort_order) !== order) {
+      await updateCut(item.id, { sort_order: order });
+      item.sort_order = order;
+    }
+  }
+  return true;
+}
+
+
+async function placeCutAtTargetPosition(cutId, destTab, hoverTargetId = null, hoverSide = null) {
+  const destCuts = cutsForTab(destTab).filter((c) => c.id !== cutId);
+  const movedCut = state.cuts.find((c) => c.id === cutId);
+  if (!movedCut) return;
+
+  let insertIdx = destCuts.length;
+  if (hoverTargetId) {
+    const tIdx = destCuts.findIndex((c) => c.id === hoverTargetId);
+    if (tIdx !== -1) {
+      insertIdx = hoverSide === 'before' ? tIdx : tIdx + 1;
+    }
+  }
+  insertIdx = Math.max(0, Math.min(destCuts.length, insertIdx));
+  destCuts.splice(insertIdx, 0, movedCut);
+
+  for (let i = 0; i < destCuts.length; i += 1) {
+    const item = destCuts[i];
+    const nextOrder = i + 1;
+    item.sort_order = nextOrder;
+    await updateCut(item.id, { sort_order: nextOrder });
+  }
+}
+
+  document.addEventListener('touchmove', (e) => {
+    if (state.drag || state.holdState?.wiggled) {
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
+
+  document.addEventListener('click', (e) => {
+    if (Date.now() < state.suppressClickUntil) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+  }, true);
+
+
+let _dragGhostEl = null;
+let _dragGhostOffsetX = 0;
+let _dragGhostOffsetY = 0;
+
+function ensureDragGhost(sourceCard, clientX, clientY) {
+  removeDragGhost();
+  if (!sourceCard) return;
+  const rect = sourceCard.getBoundingClientRect();
+  const cx = Number.isFinite(clientX) ? clientX : rect.left + rect.width / 2;
+  const cy = Number.isFinite(clientY) ? clientY : rect.top + rect.height / 2;
+  const w = Math.max(1, Math.round(rect.width));
+  const h = Math.max(1, Math.round(rect.height));
+
+  const ghost = sourceCard.cloneNode(true);
+  ghost.id = 'drag-floating-ghost';
+  ghost.classList.remove('is-selected', 'is-dragging', 'is-wiggling', 'is-drop-target', 'is-shoved-left', 'is-shoved-right');
+  ghost.classList.add('is-floating-ghost');
+  ghost.style.position = 'fixed';
+  ghost.style.left = '0px';
+  ghost.style.top = '0px';
+  ghost.style.width = `${w}px`;
+  ghost.style.height = `${h}px`;
+  ghost.style.margin = '0';
+  ghost.style.boxSizing = 'border-box';
+  ghost.style.touchAction = 'none';
+  ghost.style.pointerEvents = 'none';
+  ghost.style.transition = 'none';
+  ghost.style.animation = 'none';
+  ghost.style.transformOrigin = 'center center';
+  ghost.style.zIndex = '95';
+
+  _dragGhostOffsetX = cx - (rect.left + rect.width / 2);
+  _dragGhostOffsetY = cy - (rect.top + rect.height / 2);
+  document.body.appendChild(ghost);
+  _dragGhostEl = ghost;
+  moveDragGhost(cx, cy);
+}
+
+function moveDragGhost(clientX, clientY) {
+  if (!_dragGhostEl || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return;
+  const gw = _dragGhostEl.offsetWidth || 0;
+  const gh = _dragGhostEl.offsetHeight || 0;
+  const x = Math.round(clientX - _dragGhostOffsetX - gw / 2);
+  const y = Math.round(clientY - _dragGhostOffsetY - gh / 2);
+  _dragGhostEl.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.04) rotate(-1.5deg)`;
+}
+
+function removeDragGhost() {
+  if (_dragGhostEl && _dragGhostEl.parentNode) {
+    _dragGhostEl.parentNode.removeChild(_dragGhostEl);
+  }
+  _dragGhostEl = null;
+  _dragGhostOffsetX = 0;
+  _dragGhostOffsetY = 0;
+}
+
+function bindGlobalDrag() {
+  document.addEventListener('pointermove', (e) => {
+    if (state.holdState && e.pointerId === state.holdState.pointerId && !state.drag) {
+      const dist = Math.hypot(e.clientX - state.holdState.startX, e.clientY - state.holdState.startY);
+      if (dist > 6) {
+        state.holdState.moved = true;
+        if (!state.holdState.wiggled) {
+          clearHoldTimer();
+          state.holdState = null;
+          return;
+        }
+        if (e.cancelable) e.preventDefault();
+        state.drag = {
+          pointerId: e.pointerId,
+          cutId: state.holdState.cutId,
+          card: state.holdState.card,
+          hoverTargetId: null,
+          hoverSide: null,
+        };
+      ensureDragGhost(state.holdState.card, e.clientX, e.clientY);
+        state.holdState.card.classList.add('is-dragging');
+        document.body.classList.add('is-dragging-cut');
+        state.suppressClickUntil = Date.now() + 500;
+      }
+    }
+
+    if (state.drag && e.pointerId === state.drag.pointerId) {
+      const vw = window.innerWidth || 390;
+      const vh = window.innerHeight || 844;
+      if (!Number.isFinite(e.clientX) || !Number.isFinite(e.clientY) || e.clientX < -24 || e.clientX > vw + 24 || e.clientY < -24 || e.clientY > vh + 24) {
+        abortRunawayDrag();
+        return;
+      }
+      if (e.cancelable) e.preventDefault();
+      moveDragGhost(e.clientX, e.clientY);
+      const hoveredNavTab = getHoveredNavTab(e.clientX, e.clientY);
+      updateEdgeSwitch(e.clientX);
+      updateDragAutoScroll(e.clientY);
+      const overTrash = isOverTrashZone(e.clientX, e.clientY);
+      if (!overTrash && !hoveredNavTab && state.edgeDir === 0) {
+        const hitEl = document.elementFromPoint(e.clientX, e.clientY);
+        const targetCard = (hitEl ? hitEl.closest('#cuts-grid .cut-card[data-cut-id]') : null) || findNearestCutCard(e.clientX, e.clientY, state.drag.cutId);
+        updateCardHoverOnly(targetCard, e.clientX, e.clientY);
+      } else {
+        clearCardHoverFeedback();
+      }
+    }
+  }, { passive: false });
+
+  const finishPressOrDrag = async (e, commit) => {
+    if (!state.drag && state.holdState && e.pointerId === state.holdState.pointerId) {
+      clearHoldTimer();
+      if (state.holdState.card) state.holdState.card.style.touchAction = '';
+      state.holdState = null;
+      document.body.classList.remove('is-wiggling-armed');
+    }
+    if (state.drag && e.pointerId === state.drag.pointerId) {
+      const d = state.drag;
+      const droppedOnTrash = commit && isOverTrashZone(e.clientX, e.clientY);
+      const navDropTab = commit && !droppedOnTrash ? getHoveredNavTab(e.clientX, e.clientY) : null;
+      const edgeTargetTab = commit && !droppedOnTrash && !navDropTab ? getActiveEdgeTargetTab() : null;
+      const targetChamberTab = navDropTab || edgeTargetTab || null;
+      const landedTab = targetChamberTab || state.activeTab;
+      const savedHoverTargetId = targetChamberTab ? null : (d.hoverTargetId || null);
+      const savedHoverSide = targetChamberTab ? null : (d.hoverSide || null);
+      const savedDraggedCutId = d.cutId;
+      state.drag = null;
+      state.holdState = null;
+      removeDragGhost();
+      document.body.classList.remove('is-dragging-cut', 'is-wiggling-armed');
+      if (d.card) {
+        d.card.style.touchAction = '';
+        d.card.classList.remove('is-dragging');
+      }
+      clearCardHoverFeedback();
+      updateEdgeGuideLabels(0);
+      clearEdgeState();
+
+      if (!commit) return;
+      const cut = state.cuts.find((c) => c.id === d.cutId);
+      if (!cut) return;
+
+      if (droppedOnTrash) {
+        const confirmed = await openConfirmModal({
+          title: 'Delete Cut',
+          message: `Delete "${cut.name}"? This cannot be undone.`,
+          confirmLabel: 'Delete',
+        });
+        if (!confirmed) return;
+        try {
+          await deleteCut(cut.id);
+          state.cuts = state.cuts.filter((c) => c.id !== cut.id);
+          if (state.selectedCutId === cut.id) state.selectedCutId = '';
+          ensureSelectedCut();
+          renderAll();
+          showToast(`Deleted "${cut.name}".`);
+        } catch (err) {
+          console.error('Failed to delete cut:', err);
+          alert(err.message || 'Failed to delete cut.');
+        }
+        return;
+      }
+
+      if (landedTab === 'completed') {
+        if (cut.status !== 'completed') {
+          state.selectedCutId = cut.id;
+          gridHighlightSelected(cut.id);
+          openPullModalForCut(cut, 'finish_complete', { completeOnly: true });
+        } else if (await commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId)) {
+          renderAll();
+        }
+        return;
+      }
+
+      if (cut.status === 'completed') {
+        if (cut.zone === landedTab) {
+          await restoreCutToActive(cut, state.chambers);
+        } else if (landedTab === 'fridge') {
+          await pullCutToFridge(cut, { mode: 'eq_post_cure' }, state.chambers);
+        } else {
+          await moveCutBetweenChambers(cut, landedTab, state.chambers);
+        }
+        state.activeTab = landedTab;
+        state.selectedCutId = cut.id;
+        await refreshWorkspace();
+        showToast(`Restored "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
+        return;
+      }
+
+      if (cut.zone === landedTab) {
+        if (await commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId)) {
+          renderAll();
+        }
+        return;
+      }
+
+      if ((cut.zone === 'curing' || cut.zone === 'fermentation') && (landedTab === 'curing' || landedTab === 'fermentation')) {
+        state.selectedCutId = cut.id;
+        gridHighlightSelected(cut.id);
+        openPrepHangModalForCut(cut, landedTab);
+        return;
+      }
+
+      if ((cut.zone === 'curing' || cut.zone === 'fermentation') && landedTab === 'fridge') {
+        if (targetChamberTab && state.activeTab !== landedTab) {
+          switchToTabWithDirection(landedTab, -1);
+        }
+        const draggedId = cut.id;
+        state.selectedCutId = draggedId;
+        const pm = document.getElementById('pull-modal');
+        if (pm) {
+          pm.dataset.dropHoverTargetId = savedHoverTargetId || '';
+          pm.dataset.dropHoverSide = savedHoverSide || '';
+        }
+        openPullModalForCut(cut, 'eq_mid_cure', { equalizationOnly: true });
+        return;
+      }
+
+      if (cut.zone === 'fridge' && (landedTab === 'curing' || landedTab === 'fermentation')) {
+        if (edgeTargetTab && state.activeTab !== landedTab) {
+          switchToTabWithDirection(landedTab, state.edgeDir || 1);
+        }
+        state.selectedCutId = cut.id;
+        gridHighlightSelected(cut.id);
+        openPrepHangModalForCut(cut, landedTab);
+        return;
+      }
+      return;
+    }
+  };
+
+  const finishDrop = (e) => {
+    finishPressOrDrag(e, true).catch((err) => {
+      renderAll();
+      alert(err.message || 'Failed to save the drop.');
+    });
+  };
+  document.addEventListener('pointerup', finishDrop);
+  window.addEventListener('pointerup', (e) => {
+    if (state.drag && e.pointerId === state.drag.pointerId) finishDrop(e);
+  });
+  document.addEventListener('pointercancel', (e) => finishPressOrDrag(e, false));
+  window.addEventListener('pointercancel', () => abortRunawayDrag());
+  window.addEventListener('blur', () => abortRunawayDrag());
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) abortRunawayDrag();
+  });
+}
+
+/* Modals */
+function toggleAddZoneFields() {
+  const z = document.getElementById('new-cut-zone').value;
+  const isFridge = z === 'fridge';
+  const isFerment = z === 'fermentation';
+  document.getElementById('new-fridge-fields').classList.toggle('hidden', !isFridge);
+  document.getElementById('new-chamber-fields').classList.toggle('hidden', isFridge);
+  const fermentWrap = document.getElementById('new-ferment-target-wrap');
+  if (fermentWrap) fermentWrap.classList.toggle('hidden', !isFerment);
+}
+
+function togglePrepHangZoneFields() {
+  const z = document.getElementById('prep-hang-zone').value;
+  document.getElementById('prep-ferment-target-wrap').classList.toggle('hidden', z !== 'fermentation');
+}
+
+let _confirmResolver = null;
+
+function closeConfirmModal(result = false) {
+  state.suppressClickUntil = Date.now() + 650;
+  const modal = document.getElementById('confirm-modal');
+  if (modal) modal.classList.add('hidden');
+  if (_confirmResolver) {
+    const resolve = _confirmResolver;
+    _confirmResolver = null;
+    setTimeout(() => resolve(Boolean(result)), 0);
+  }
+}
+
+function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Confirm' } = {}) {
+  const modal = document.getElementById('confirm-modal');
+  if (!modal) return Promise.resolve(window.confirm(message || title));
+  document.getElementById('confirm-modal-title').textContent = title;
+  document.getElementById('confirm-modal-message').textContent = message;
+  document.getElementById('btn-accept-confirm-modal').textContent = confirmLabel;
+  modal.classList.remove('hidden');
+  return new Promise((resolve) => {
+    _confirmResolver = resolve;
+  });
+}
+
+function openPrepHangModalForCut(cut, presetZone = 'curing') {
+  const latestW = getLatestCutWeight(cut, cut.logs);
+  document.getElementById('prep-hang-subtitle').textContent = `${cut.name} • ${formatCureMethodName(cut.cure_method)}`;
+  document.getElementById('prep-hang-zone').value = presetZone;
+  document.getElementById('prep-hang-weight').value = latestW > 0 ? String(latestW) : '';
+  document.getElementById('prep-hang-date').value = todayIsoDate();
+  document.getElementById('prep-hang-min').value = String(cut.target_min_pct || 30);
+  document.getElementById('prep-hang-max').value = String(cut.target_max_pct || 35);
+  document.getElementById('prep-hang-hours').value = String(cut.fermentation_target_hours || 48);
+  document.getElementById('prep-hang-notes').value = cut.notes || '';
+  togglePrepHangZoneFields();
+  document.getElementById('prep-hang-modal').classList.remove('hidden');
+}
+
+function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {}) {
+  const eqOnly = Boolean(options.equalizationOnly);
+  const completeOnly = Boolean(options.completeOnly);
+  const titleEl = document.getElementById('pull-modal-title');
+  const modeSelect = document.getElementById('pull-mode');
+  const resolvedMode = eqOnly && defaultMode === 'finish_complete'
+    ? 'eq_mid_cure'
+    : (completeOnly ? 'finish_complete' : defaultMode);
+
+  if (titleEl) {
+    titleEl.textContent = eqOnly
+      ? 'Fridge Equalization'
+      : (completeOnly ? 'Confirm Completed Cut' : 'Pull or Complete Cut');
+  }
+  if (modeSelect) {
+    Array.from(modeSelect.options).forEach((opt) => {
+      if (opt.value === 'finish_complete') {
+        opt.hidden = eqOnly;
+        opt.disabled = eqOnly;
+      } else {
+        opt.hidden = completeOnly;
+        opt.disabled = completeOnly;
+      }
+    });
+    modeSelect.value = resolvedMode;
+  }
+
+  document.getElementById('pull-modal-subtitle').textContent = `${cut.name} • Current: ${getLatestCutWeight(cut, cut.logs)}g`;
+  document.getElementById('pull-eq-days').value = '7';
+  document.getElementById('pull-eq-ready-date').value = formatOffsetIsoDate(7);
+  document.getElementById('pull-notes').value = cut.notes || '';
+  document.getElementById('pull-eq-options').classList.toggle('hidden', resolvedMode === 'finish_complete');
+  const pm = document.getElementById('pull-modal');
+  pm.dataset.targetCutId = cut.id;
+  pm.classList.remove('hidden');
+}
+
+function openEditModalForCut(cut) {
+  const isFridge = cut.zone === 'fridge';
+  document.getElementById('edit-cut-name').value = cut.name || '';
+  document.getElementById('edit-cut-shape').value = normalizeCutSilhouette(cut.cut_type, cut.name);
+  document.getElementById('edit-cut-start-date').value = cut.start_date || todayIsoDate();
+  document.getElementById('edit-cut-notes').value = cut.notes || '';
+  document.getElementById('edit-chamber-fields').classList.toggle('hidden', isFridge);
+  document.getElementById('edit-fridge-fields').classList.toggle('hidden', !isFridge);
+
+  if (isFridge) {
+    document.getElementById('edit-cut-green-weight').value = String(getLatestCutWeight(cut, cut.logs) || '');
+    document.getElementById('edit-cut-ready-date').value = cut.ready_date || formatOffsetIsoDate(7);
+  } else {
+    document.getElementById('edit-cut-start-weight').value = String(cut.start_weight_g || '');
+    document.getElementById('edit-cut-min').value = String(cut.target_min_pct || 30);
+    document.getElementById('edit-cut-max').value = String(cut.target_max_pct || 35);
+  }
+  document.getElementById('edit-cut-modal').classList.remove('hidden');
+}
+
+function bindUIEvents() {
+  syncHeaderChrome();
+  ensureBottomNavFourthTab();
+  removeCompletedAccordionFromSheet();
+
+  document.getElementById('auth-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    setAuthError('');
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    try {
+      await signInWithEmail(email, password);
+    } catch (err) {
+      setAuthError(err.message);
+    }
+  });
+
+  document.getElementById('btn-sign-up').addEventListener('click', async () => {
+    setAuthError('');
+    const email = document.getElementById('auth-email').value.trim();
+    const password = document.getElementById('auth-password').value;
+    if (!email || password.length < 6) {
+      setAuthError('Enter a valid email and at least 6 characters for password.');
+      return;
+    }
+    try {
+      const res = await signUpWithEmail(email, password);
+      if (!res.session) {
+        setAuthError('Account created. Check your inbox or sign in now.');
+      }
+    } catch (err) {
+      setAuthError(err.message);
+    }
+  });
+
+  document.getElementById('btn-sign-out').addEventListener('click', async () => {
+    await signOut();
+  });
+
+  document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setActiveTab(btn.getAttribute('data-nav-tab')));
+  });
+
+  document.getElementById('btn-close-inspector-sheet').addEventListener('click', () => closeInspectorSheet(true));
+  document.getElementById('inspector-sheet').addEventListener('click', (e) => {
+    if (e.target.id === 'inspector-sheet') closeInspectorSheet(true);
+  });
+  document.getElementById('sheet-weight-input').addEventListener('input', () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    updateLossPreview(cut);
+  });
+
+  document.getElementById('sheet-weight-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const weightG = parseFloat(document.getElementById('sheet-weight-input').value);
+    const loggedDate = document.getElementById('sheet-log-date').value || todayIsoDate();
+    const note = document.getElementById('sheet-log-note').value.trim();
+    try {
+      await addWeightLog(cut.id, { weightG, loggedDate, note });
+      document.getElementById('sheet-log-note').value = '';
+      await refreshWorkspace();
+      closeInspectorSheet(true);
+      showToast(`Logged ${weightG}g for "${cut.name}".`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  document.getElementById('btn-sheet-prep-hang').addEventListener('click', () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (cut) openPrepHangModalForCut(cut, 'curing');
+  });
+
+  document.getElementById('btn-sheet-move-chamber').addEventListener('click', () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const nextZone = cut.zone === 'fermentation' ? 'curing' : 'fermentation';
+    openPrepHangModalForCut(cut, nextZone);
+  });
+
+  document.getElementById('btn-sheet-pull-complete').addEventListener('click', async () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    if (cut.status === 'completed') {
+      await restoreCutToActive(cut, state.chambers);
+      state.activeTab = cut.zone || 'curing';
+      closeInspectorSheet(false);
+      await refreshWorkspace();
+      showToast(`Restored "${cut.name}".`);
+      return;
+    }
+    if (cut.zone === 'fridge') {
+      await completeCut(cut);
+      closeInspectorSheet(false);
+      await refreshWorkspace();
+      showToast(`Completed "${cut.name}".`);
+    } else {
+      openPullModalForCut(cut, 'finish_complete');
+    }
+  });
+
+  document.getElementById('btn-sheet-edit-cut').addEventListener('click', () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (cut) openEditModalForCut(cut);
+  });
+
+  document.getElementById('btn-sheet-delete-cut').addEventListener('click', async () => {
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const confirmed = await openConfirmModal({
+      title: 'Delete Cut',
+      message: `Delete "${cut.name}"? This cannot be undone.`,
+      confirmLabel: 'Delete',
+    });
+    if (!confirmed) return;
+    await deleteCut(cut.id);
+    closeInspectorSheet(false);
+    await refreshWorkspace();
+    showToast(`Deleted "${cut.name}".`);
+  });
+
+  /* Add Cut Modal */
+  bindPlusFabGestures();
+  bindAddCutDismissGestures();
+  document.getElementById('new-cut-zone').addEventListener('change', toggleAddZoneFields);
+  document.getElementById('btn-close-add-cut').addEventListener('click', () => closeAddCutModal(true));
+  document.getElementById('btn-cancel-add-cut').addEventListener('click', () => closeAddCutModal(true));
+
+  document.getElementById('add-cut-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const zone = document.getElementById('new-cut-zone').value;
+    try {
+      const created = await createCut(
+        {
+          name: document.getElementById('new-cut-name').value.trim(),
+          zone,
+          cutType: document.getElementById('new-cut-shape').value,
+          cureMethod: document.getElementById('new-cure-method').value,
+          greenWeightG: document.getElementById('new-green-weight').value,
+          startDate: zone === 'fridge'
+            ? document.getElementById('new-fridge-start').value
+            : document.getElementById('new-chamber-start').value,
+          readyDate: document.getElementById('new-fridge-ready').value,
+          startWeightG: document.getElementById('new-start-weight').value,
+          targetMinPct: document.getElementById('new-target-min').value,
+          targetMaxPct: document.getElementById('new-target-max').value,
+          fermentationTargetHours: document.getElementById('new-ferment-hours').value,
+          notes: document.getElementById('new-cut-notes').value.trim(),
+        },
+        state.chambers
+      );
+      closeAddCutModal(false);
+      state.activeTab = zone;
+      state.selectedCutId = created.id;
+      await refreshWorkspace();
+      showToast(`Added "${created.name}".`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  /* Prep & Hang Modal */
+  document.getElementById('prep-hang-zone').addEventListener('change', togglePrepHangZoneFields);
+  document.getElementById('btn-close-prep-hang').addEventListener('click', () => document.getElementById('prep-hang-modal').classList.add('hidden'));
+  document.getElementById('btn-cancel-prep-hang').addEventListener('click', () => document.getElementById('prep-hang-modal').classList.add('hidden'));
+
+  document.getElementById('prep-hang-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const zone = document.getElementById('prep-hang-zone').value;
+    try {
+      await hangFridgeCutInChamber(
+        cut,
+        {
+          zone,
+          hangWeightG: document.getElementById('prep-hang-weight').value,
+          hangDate: document.getElementById('prep-hang-date').value,
+          targetMinPct: document.getElementById('prep-hang-min').value,
+          targetMaxPct: document.getElementById('prep-hang-max').value,
+          fermentationTargetHours: document.getElementById('prep-hang-hours').value,
+          notes: document.getElementById('prep-hang-notes').value.trim(),
+        },
+        state.chambers
+      );
+      document.getElementById('prep-hang-modal').classList.add('hidden');
+      closeInspectorSheet(false);
+      state.activeTab = zone;
+      await refreshWorkspace();
+      showToast(`Hung "${cut.name}".`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  /* Pull Modal */
+  document.getElementById('pull-mode').addEventListener('change', () => {
+    const mode = document.getElementById('pull-mode').value;
+    document.getElementById('pull-eq-options').classList.toggle('hidden', mode === 'finish_complete');
+  });
+  document.getElementById('btn-close-pull-modal').addEventListener('click', () => document.getElementById('pull-modal').classList.add('hidden'));
+  document.getElementById('btn-cancel-pull-modal').addEventListener('click', () => document.getElementById('pull-modal').classList.add('hidden'));
+
+  document.getElementById('pull-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const targetId = document.getElementById('pull-modal').dataset.targetCutId || state.selectedCutId;
+    const cut = state.cuts.find((c) => c.id === targetId);
+    if (!cut) return;
+    const mode = document.getElementById('pull-mode').value;
+    const notes = document.getElementById('pull-notes').value.trim();
+
+    if (mode === 'finish_complete') {
+      await completeCut(cut, notes);
+      showToast(`Completed "${cut.name}".`);
+    } else {
+      const days = parseInt(document.getElementById('pull-eq-days').value, 10) || 7;
+      const readyDate = document.getElementById('pull-eq-ready-date').value || formatOffsetIsoDate(days);
+      const pmEl = document.getElementById('pull-modal');
+      const dropTargetId = pmEl?.dataset.dropHoverTargetId || null;
+      const dropSide = pmEl?.dataset.dropHoverSide || null;
+      if (pmEl) {
+        delete pmEl.dataset.dropHoverTargetId;
+        delete pmEl.dataset.dropHoverSide;
+      }
+      pmEl?.classList.add('hidden');
+      closeInspectorSheet(false);
+
+      cut.stage = 'fridge';
+      cut.zone = 'fridge';
+      cut.status = 'active';
+      cut.cure_method = 'eq_vacuum';
+      cut.sheet_status = normalizeFridgeStatus(mode === 'eq_post_cure' ? 'Post-Cure EQ' : 'Mid-Cure EQ');
+      cut.ready_date = readyDate;
+      state.activeTab = 'fridge';
+      state.selectedCutId = cut.id;
+      renderAll();
+
+      await pullCutToFridge(cut, { mode, days, readyDate, notes }, state.chambers);
+      if (dropTargetId) {
+        await placeCutAtTargetPosition(cut.id, 'fridge', dropTargetId, dropSide);
+      }
+      await refreshWorkspace();
+      showToast(`Moved "${cut.name}" to EQ Fridge.`);
+      return;
+    }
+
+    document.getElementById('pull-modal').classList.add('hidden');
+    closeInspectorSheet(false);
+    await refreshWorkspace();
+  });
+
+  /* Edit Cut Modal */
+  document.getElementById('btn-close-edit-cut').addEventListener('click', () => document.getElementById('edit-cut-modal').classList.add('hidden'));
+  document.getElementById('btn-cancel-edit-cut').addEventListener('click', () => document.getElementById('edit-cut-modal').classList.add('hidden'));
+
+  document.getElementById('edit-cut-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
+    if (!cut) return;
+    const isFridge = cut.zone === 'fridge';
+    const patch = {
+      name: document.getElementById('edit-cut-name').value.trim(),
+      cut_type: document.getElementById('edit-cut-shape').value,
+      start_date: document.getElementById('edit-cut-start-date').value || cut.start_date,
+      notes: document.getElementById('edit-cut-notes').value.trim(),
+    };
+
+    try {
+      if (isFridge) {
+        const rawGw = document.getElementById('edit-cut-green-weight').value;
+        const gw = rawGw === '' ? 0 : parseFloat(rawGw);
+        if (isNaN(gw) || gw < 0) throw new Error('Weight must be 0g or greater.');
+        patch.green_weight_g = gw;
+        patch.current_weight_g = gw;
+        patch.ready_date = document.getElementById('edit-cut-ready-date').value || cut.ready_date;
+      } else {
+        const sw = parseFloat(document.getElementById('edit-cut-start-weight').value);
+        if (isNaN(sw) || sw <= 0) throw new Error('Starting weight must be greater than 0g.');
+        patch.start_weight_g = sw;
+        patch.target_min_pct = parseFloat(document.getElementById('edit-cut-min').value) || 30;
+        patch.target_max_pct = parseFloat(document.getElementById('edit-cut-max').value) || 35;
+      }
+
+      await updateCut(cut.id, patch);
+      document.getElementById('edit-cut-modal').classList.add('hidden');
+      await refreshWorkspace();
+      showToast(`Updated "${patch.name}".`);
+    } catch (err) {
+      showToast(err.message);
+    }
+  });
+
+  
+  const bindConfirmBtn = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.confirmBound) return;
+    el.dataset.confirmBound = '1';
+    const onTap = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      closeConfirmModal(val);
+    };
+    el.addEventListener('click', onTap);
+    el.addEventListener('pointerup', onTap);
+  };
+  bindConfirmBtn('btn-close-confirm-modal', false);
+  bindConfirmBtn('btn-cancel-confirm-modal', false);
+  bindConfirmBtn('btn-accept-confirm-modal', true);
+  const confirmBackdrop = document.getElementById('confirm-modal');
+  if (confirmBackdrop && !confirmBackdrop.dataset.confirmBound) {
+    confirmBackdrop.dataset.confirmBound = '1';
+    confirmBackdrop.addEventListener('click', (ev) => {
+      if (ev.target === confirmBackdrop) closeConfirmModal(false);
+    });
+  }
+
+  bindGlobalDrag();
+  bindChamberHorizontalSwipe();
+  bindSheetSwipeToClose();
+  if (!window._pinchGuardBound) {
+    window._pinchGuardBound = true;
+    document.addEventListener('gesturestart', (ev) => ev.preventDefault(), { passive: false });
+    document.addEventListener('touchmove', (ev) => {
+      if (ev.touches && ev.touches.length > 1) {
+        const tag = ev.target && ev.target.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+          ev.preventDefault();
+        }
+      }
+    }, { passive: false });
+  }
+}
+
+async function syncAuthScreen(session) {
+  state.session = session;
+  const authScreen = document.getElementById('auth-screen');
+  const appShell = document.getElementById('app-shell');
+
+  if (!session) {
+    authScreen.classList.remove('hidden');
+    appShell.classList.add('hidden');
+    return;
+  }
+
+  authScreen.classList.add('hidden');
+  appShell.classList.remove('hidden');
+  try {
+    await refreshWorkspace();
+  } catch (err) {
+    showToast(`Load error: ${err.message}`);
+  }
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  bindUIEvents();
+  const session = await getSession();
+  await syncAuthScreen(session);
+  onAuthStateChange((nextSession) => {
+    syncAuthScreen(nextSession);
+  });
+});
+</script>
+</body>
+</html>
