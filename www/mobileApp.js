@@ -331,13 +331,11 @@ function buildInterruptedRingD(width, circleRadius = 30, gap = 6, lineY = 1) {
   const w = Math.max(120, Math.round(width));
   const cx = w / 2;
   const rRing = circleRadius + gap;
-  const dy = lineY - rRing; // negative when ring extends above lineY
+  const dy = lineY - rRing;
   const dx = Math.sqrt(Math.max(1, rRing * rRing - dy * dy));
   const leftX = cx - dx;
   const rightX = cx + dx;
 
-  // Left straight border -> bottom half of circle ring -> right straight border
-  // Top half of the circle ring is omitted so it stays transparent
   return [
     `M 0 ${lineY}`,
     `L ${leftX.toFixed(1)} ${lineY}`,
