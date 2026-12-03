@@ -1655,7 +1655,7 @@ body.is-dragging-cut .drag-trash-zone {
   top: 0;
   left: 0;
   width: 100%;
-  height: 24px;
+  height: 42px;
   pointer-events: none;
   z-index: 1;
 }

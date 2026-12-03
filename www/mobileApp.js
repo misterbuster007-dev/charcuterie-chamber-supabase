@@ -327,47 +327,22 @@ function ensureSelectedCut() {
   return null;
 }
 
-function buildTightRimStrokeD(width, circleRadius = 30, gap = 2, dipY = 14) {
+function buildInterruptedRingD(width, circleRadius = 30, gap = 6, lineY = 1) {
   const w = Math.max(120, Math.round(width));
   const cx = w / 2;
-  const rArc = circleRadius + gap;
-  const dx = Math.sqrt(Math.max(4, rArc * rArc - dipY * dipY));
+  const rRing = circleRadius + gap;
+  const dy = lineY - rRing; // negative when ring extends above lineY
+  const dx = Math.sqrt(Math.max(1, rRing * rRing - dy * dy));
   const leftX = cx - dx;
   const rightX = cx + dx;
-  const shoulderLeft = leftX - 8;
-  const shoulderRight = rightX + 8;
 
+  // Left straight border -> bottom half of circle ring -> right straight border
+  // Top half of the circle ring is omitted so it stays transparent
   return [
-    `M 0 1`,
-    `L ${shoulderLeft.toFixed(1)} 1`,
-    `C ${(shoulderLeft + 4).toFixed(1)} 1, ${leftX.toFixed(1)} ${(dipY * 0.45).toFixed(1)}, ${leftX.toFixed(1)} ${dipY.toFixed(1)}`,
-    `A ${rArc} ${rArc} 0 0 0 ${rightX.toFixed(1)} ${dipY.toFixed(1)}`,
-    `C ${rightX.toFixed(1)} ${(dipY * 0.45).toFixed(1)}, ${(shoulderRight - 4).toFixed(1)} 1, ${shoulderRight.toFixed(1)} 1`,
-    `L ${w} 1`,
-  ].join(' ');
-}
-
-function buildTightRimFillD(width, circleRadius = 30, gap = 2, dipY = 14) {
-  const w = Math.max(120, Math.round(width));
-  const cx = w / 2;
-  const rArc = circleRadius + gap;
-  const dx = Math.sqrt(Math.max(4, rArc * rArc - dipY * dipY));
-  const leftX = cx - dx;
-  const rightX = cx + dx;
-  const shoulderLeft = leftX - 8;
-  const shoulderRight = rightX + 8;
-  const h = 24;
-
-  return [
-    `M 0 0`,
-    `L ${shoulderLeft.toFixed(1)} 0`,
-    `C ${(shoulderLeft + 4).toFixed(1)} 0, ${leftX.toFixed(1)} ${(dipY * 0.45).toFixed(1)}, ${leftX.toFixed(1)} ${dipY.toFixed(1)}`,
-    `A ${rArc} ${rArc} 0 0 0 ${rightX.toFixed(1)} ${dipY.toFixed(1)}`,
-    `C ${rightX.toFixed(1)} ${(dipY * 0.45).toFixed(1)}, ${(shoulderRight - 4).toFixed(1)} 0, ${shoulderRight.toFixed(1)} 0`,
-    `L ${w} 0`,
-    `L ${w} ${h}`,
-    `L 0 ${h}`,
-    `Z`,
+    `M 0 ${lineY}`,
+    `L ${leftX.toFixed(1)} ${lineY}`,
+    `A ${rRing} ${rRing} 0 0 0 ${rightX.toFixed(1)} ${lineY}`,
+    `L ${w} ${lineY}`,
   ].join(' ');
 }
 
@@ -376,16 +351,18 @@ function syncCutoutRimSvgs() {
     {
       container: document.querySelector('#add-cut-modal .modal-card'),
       svgId: 'add-cut-rim-svg',
-      fill: '#121722',
-      stroke: '#2b3850',
-      dipY: 13,
+      stroke: '#334155',
+      circleRadius: 30,
+      gap: 6,
+      lineY: 1,
     },
     {
       container: document.querySelector('.bottom-nav'),
       svgId: 'bottom-nav-rim-svg',
-      fill: '#121722',
-      stroke: '#2b3850',
-      dipY: 11,
+      stroke: '#334155',
+      circleRadius: 30,
+      gap: 6,
+      lineY: 1,
     },
   ];
 
@@ -393,30 +370,28 @@ function syncCutoutRimSvgs() {
     if (!t.container) continue;
     const rect = t.container.getBoundingClientRect();
     const w = Math.round(rect.width || window.innerWidth || 390);
+    const svgH = Math.ceil(t.circleRadius + t.gap + t.lineY + 4);
     let svg = t.container.querySelector(`#${t.svgId}`);
     if (!svg) {
       svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.id = t.svgId;
       svg.setAttribute('class', 'rim-cutout-svg');
       svg.setAttribute('aria-hidden', 'true');
-      svg.innerHTML = `<path class="rim-cutout-fill"></path><path class="rim-cutout-stroke"></path>`;
+      svg.innerHTML = `<path class="rim-cutout-stroke"></path>`;
       t.container.prepend(svg);
     }
     svg.setAttribute('width', String(w));
-    svg.setAttribute('height', '24');
-    svg.setAttribute('viewBox', `0 0 ${w} 24`);
+    svg.setAttribute('height', String(svgH));
+    svg.setAttribute('viewBox', `0 0 ${w} ${svgH}`);
+    svg.style.height = `${svgH}px`;
 
-    const fillPath = svg.querySelector('.rim-cutout-fill');
     const strokePath = svg.querySelector('.rim-cutout-stroke');
-    if (fillPath) {
-      fillPath.setAttribute('d', buildTightRimFillD(w, 30, 2, t.dipY));
-      fillPath.setAttribute('fill', t.fill);
-    }
     if (strokePath) {
-      strokePath.setAttribute('d', buildTightRimStrokeD(w, 30, 2, t.dipY));
+      strokePath.setAttribute('d', buildInterruptedRingD(w, t.circleRadius, t.gap, t.lineY));
       strokePath.setAttribute('fill', 'none');
       strokePath.setAttribute('stroke', t.stroke);
-      strokePath.setAttribute('stroke-width', '1.25');
+      strokePath.setAttribute('stroke-width', '1.5');
+      strokePath.setAttribute('stroke-linecap', 'round');
     }
   }
 }
