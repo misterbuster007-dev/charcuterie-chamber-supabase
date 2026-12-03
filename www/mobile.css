@@ -954,19 +954,13 @@ body.is-dragging-cut .edge-guide {
   box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
 }
 
-.nav-fab-wrap {
-  position: relative;
-  width: 60px;
-  height: 60px;
-  transform: translateY(-14px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.bottom-nav {
+  border-top: none;
 }
 
 .nav-fab-circle {
   position: relative;
-  z-index: 2;
+  z-index: 3;
   width: 60px;
   height: 60px;
   border-radius: 999px;
@@ -979,25 +973,16 @@ body.is-dragging-cut .edge-guide {
   display: flex;
   align-items: center;
   justify-content: center;
+  transform: translateY(-18px);
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
   cursor: pointer;
   touch-action: none;
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
-.nav-fab-notch {
-  position: absolute;
-  left: 50%;
-  bottom: -7px;
-  transform: translateX(-50%);
-  width: 66px;
-  height: 16px;
-  border-radius: 50%;
-  background: var(--bg-canvas);
-  border-top: 1px solid var(--border);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55);
-  pointer-events: none;
-  z-index: 1;
+.nav-fab-circle.is-swiping-up {
+  transform: translateY(-24px) scale(1.06);
+  box-shadow: 0 14px 26px rgba(245, 158, 11, 0.35);
 }
 
 .nav-fab-circle.is-swiping-up {
@@ -1635,7 +1620,8 @@ body.is-dragging-cut .drag-trash-zone {
 #add-cut-modal .modal-card {
   position: relative;
   overflow: visible;
-  padding-top: 28px;
+  border-top: none;
+  padding-top: 32px;
 }
 
 .add-cut-top-collar {
@@ -1644,7 +1630,7 @@ body.is-dragging-cut .drag-trash-zone {
 
 .add-cut-top-badge {
   position: absolute;
-  top: -10px;
+  top: -22px;
   left: 50%;
   transform: translateX(-50%);
   width: 60px;
@@ -1664,17 +1650,18 @@ body.is-dragging-cut .drag-trash-zone {
   z-index: 3;
 }
 
-.add-cut-bottom-notch {
+.rim-cutout-svg {
   position: absolute;
-  top: 41px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 66px;
-  height: 16px;
-  border-radius: 50%;
-  background: rgba(2, 6, 15, 0.85);
-  border-top: 1px solid var(--border);
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.6);
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 68px;
   pointer-events: none;
+  z-index: 1;
+}
+
+.modal-card > :not(.rim-cutout-svg):not(.add-cut-top-badge),
+.bottom-nav > :not(.rim-cutout-svg) {
+  position: relative;
   z-index: 2;
 }

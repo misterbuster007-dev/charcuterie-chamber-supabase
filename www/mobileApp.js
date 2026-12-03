@@ -327,6 +327,96 @@ function ensureSelectedCut() {
   return null;
 }
 
+function buildCutoutPathD(width, circleRadius = 30, gap = 5, dipDepth = 36) {
+  const w = Math.max(120, Math.round(width));
+  const cx = w / 2;
+  const rOut = circleRadius + gap;
+  const rInner = Math.max(4, rOut - 8);
+  const leftStart = Math.max(24, cx - rOut - 14);
+  const rightEnd = Math.min(w - 24, cx + rOut + 14);
+  const ctrlY = Math.min(dipDepth, rOut + 6);
+
+  return [
+    `M 0 0`,
+    `L ${leftStart} 0`,
+    `C ${cx - rOut - 5} 0, ${cx - rOut} ${ctrlY * 0.45}, ${cx - rOut} ${ctrlY}`,
+    `A ${rOut} ${rOut} 0 0 0 ${cx + rOut} ${ctrlY}`,
+    `C ${cx + rOut} ${ctrlY * 0.45}, ${cx + rOut + 5} 0, ${rightEnd} 0`,
+    `L ${w} 0`,
+    `L ${w} 68`,
+    `L 0 68`,
+    `Z`,
+  ].join(' ');
+}
+
+function buildBorderStrokeD(width, circleRadius = 30, gap = 5, dipDepth = 36) {
+  const w = Math.max(120, Math.round(width));
+  const cx = w / 2;
+  const rOut = circleRadius + gap;
+  const leftStart = Math.max(24, cx - rOut - 14);
+  const rightEnd = Math.min(w - 24, cx + rOut + 14);
+  const ctrlY = Math.min(dipDepth, rOut + 6);
+
+  return [
+    `M 0 1`,
+    `L ${leftStart} 1`,
+    `C ${cx - rOut - 5} 1, ${cx - rOut} ${ctrlY * 0.45}, ${cx - rOut} ${ctrlY}`,
+    `A ${rOut} ${rOut} 0 0 0 ${cx + rOut} ${ctrlY}`,
+    `C ${cx + rOut} ${ctrlY * 0.45}, ${cx + rOut + 5} 1, ${rightEnd} 1`,
+    `L ${w} 1`,
+  ].join(' ');
+}
+
+function syncCutoutRimSvgs() {
+  const targets = [
+    {
+      container: document.querySelector('#add-cut-modal .modal-card'),
+      svgId: 'add-cut-rim-svg',
+      fill: '#121722',
+      stroke: '#263146',
+      dipDepth: 34,
+    },
+    {
+      container: document.querySelector('.bottom-nav'),
+      svgId: 'bottom-nav-rim-svg',
+      fill: '#121722',
+      stroke: '#263146',
+      dipDepth: 32,
+    },
+  ];
+
+  for (const t of targets) {
+    if (!t.container) continue;
+    const rect = t.container.getBoundingClientRect();
+    const w = Math.round(rect.width || window.innerWidth || 390);
+    let svg = t.container.querySelector(`#${t.svgId}`);
+    if (!svg) {
+      svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.id = t.svgId;
+      svg.setAttribute('class', 'rim-cutout-svg');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = `<path class="rim-cutout-fill"></path><path class="rim-cutout-stroke"></path>`;
+      t.container.prepend(svg);
+    }
+    svg.setAttribute('width', String(w));
+    svg.setAttribute('height', '68');
+    svg.setAttribute('viewBox', `0 0 ${w} 68`);
+
+    const fillPath = svg.querySelector('.rim-cutout-fill');
+    const strokePath = svg.querySelector('.rim-cutout-stroke');
+    if (fillPath) {
+      fillPath.setAttribute('d', buildCutoutPathD(w, 30, 5, t.dipDepth));
+      fillPath.setAttribute('fill', t.fill);
+    }
+    if (strokePath) {
+      strokePath.setAttribute('d', buildBorderStrokeD(w, 30, 5, t.dipDepth));
+      strokePath.setAttribute('fill', 'none');
+      strokePath.setAttribute('stroke', t.stroke);
+      strokePath.setAttribute('stroke-width', '1.5');
+    }
+  }
+}
+
 function renderTopAndNav() {
   syncHeaderChrome();
   ensureBottomNavFourthTab();
@@ -883,6 +973,7 @@ function updateLossPreview(cut) {
 
 function renderAll() {
   renderTopAndNav();
+  requestAnimationFrame(syncCutoutRimSvgs);
   renderSummaryStrip();
   renderCutsGrid();
   if (!document.getElementById('inspector-sheet').classList.contains('hidden')) {
@@ -995,6 +1086,7 @@ function openAddCutModal() {
   modal.classList.remove('is-closing', 'is-rising', 'hidden');
   void modal.offsetWidth;
   modal.classList.add('is-rising');
+  requestAnimationFrame(syncCutoutRimSvgs);
 }
 
 function closeAddCutModal(animated = true) {
@@ -2324,6 +2416,8 @@ function bindUIEvents() {
   bindGlobalDrag();
   bindChamberHorizontalSwipe();
   bindSheetSwipeToClose();
+  window.addEventListener('resize', syncCutoutRimSvgs);
+  syncCutoutRimSvgs();
 }
 
 async function syncAuthScreen(session) {
