@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add sample cuts · Curing Chamber</title>
+  <link rel="stylesheet" href="./mobile.css">
+</head>
+<body class="auth-screen">
+  <main class="auth-card">
+    <h1>Add sample cuts</h1>
+    <p>Add 16 sample cuts each to Fridge, Curing, Fermentation, and Done in your signed-in workspace. Your existing cuts will be kept.</p>
+    <button id="add-samples" type="button" class="mini-btn" disabled>Add 64 sample cuts</button>
+    <p id="sample-status" role="status">Checking your sign-in…</p>
+    <a href="./">Open Curing Chamber</a>
+  </main>
+  <script type="module">
+    import { getSession, fetchWorkspaceData, createCut, completeCut } from './core/api.js';
+
+    const addButton = document.getElementById('add-samples');
+    const status = document.getElementById('sample-status');
+    const types = ['Coppa', 'Pancetta', 'Bresaola', 'Lonzino', 'Speck', 'Salami', 'Guanciale', 'Prosciutto'];
+    const tabs = ['fridge', 'curing', 'fermentation', 'completed'];
+
+    try {
+      if (await getSession()) {
+        addButton.disabled = false;
+        status.textContent = '';
+      } else {
+        status.textContent = 'Sign in through Curing Chamber, then return to this page.';
+      }
+    } catch (error) {
+      status.textContent = error.message;
+    }
+
+    addButton.addEventListener('click', async () => {
+      addButton.disabled = true;
+      status.textContent = 'Loading your workspace…';
+      try {
+        const { chambers, cuts } = await fetchWorkspaceData();
+        const knownCuts = new Map(cuts.map(cut => [cut.name, cut]));
+        let processed = 0;
+        for (const tab of tabs) {
+          for (let index = 0; index < 16; index += 1) {
+            const name = `Sample ${tab} ${index + 1} · ${types[index % types.length]}`;
+            const zone = tab === 'completed' ? 'curing' : tab;
+            const weight = 750 + index * 55;
+            const cut = knownCuts.get(name) || await createCut({
+              name, zone, greenWeightG: weight, startWeightG: weight,
+            }, chambers);
+            if (tab === 'completed' && cut.status !== 'completed') {
+              await completeCut(cut);
+            }
+            processed += 1;
+            status.textContent = `${processed} of 64 sample cuts ready…`;
+          }
+        }
+        status.textContent = 'All 64 sample cuts are ready. Open Curing Chamber to try them.';
+      } catch (error) {
+        status.textContent = `Stopped: ${error.message}. Retry to resume.`;
+        addButton.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

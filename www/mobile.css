@@ -335,6 +335,7 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 2px 2px 10px;
@@ -353,6 +354,8 @@ body {
 }
 
 .cut-card {
+  block-size: 13rem;
+  min-inline-size: 0;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(71, 85, 105, 0.85);
   border-radius: 14px;
