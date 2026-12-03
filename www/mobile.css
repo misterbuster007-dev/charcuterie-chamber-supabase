@@ -1606,10 +1606,17 @@ body.is-dragging-cut .drag-trash-zone {
   will-change: transform;
 }
 
-.add-cut-flying-fab {
-  position: fixed;
-  left: 0;
-  top: 0;
+#add-cut-modal .modal-card {
+  position: relative;
+  overflow: visible;
+  padding-top: 28px;
+}
+
+.add-cut-top-badge {
+  position: absolute;
+  top: -27px;
+  left: 50%;
+  transform: translateX(-50%);
   width: 54px;
   height: 54px;
   border-radius: 999px;
@@ -1622,8 +1629,7 @@ body.is-dragging-cut .drag-trash-zone {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 96;
   pointer-events: none;
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.52);
-  will-change: transform;
+  z-index: 2;
 }

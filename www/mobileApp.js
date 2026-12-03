@@ -962,193 +962,6 @@ function closeInspectorSheet(animated = true) {
   }, 210);
 }
 
-let _flyingFabEl = null;
-let _flyingFabStart = null;
-let _flyingFabAnimId = null;
-
-function getFabAnchorCenter() {
-  const fab = document.getElementById('btn-open-add-cut');
-  if (fab) {
-    const r = fab.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) {
-      return {
-        cx: r.left + r.width / 2,
-        cy: r.top + r.height / 2,
-      };
-    }
-  }
-  const vw = window.innerWidth || 390;
-  const vh = window.innerHeight || 844;
-  return { cx: vw / 2, cy: vh - 46 };
-}
-
-function ensureFlyingFabEl() {
-  const size = 54;
-  if (!_flyingFabEl) {
-    const el = document.createElement('div');
-    el.id = 'add-cut-flying-fab';
-    el.className = 'add-cut-flying-fab hidden';
-    el.setAttribute('aria-hidden', 'true');
-    el.textContent = '+';
-    document.body.appendChild(el);
-    _flyingFabEl = el;
-  }
-  _flyingFabEl.style.width = `${size}px`;
-  _flyingFabEl.style.height = `${size}px`;
-  return { el: _flyingFabEl, size };
-}
-
-function setFlyingFabAtModalTop(card, extraDeltaY = 0) {
-  const { el, size } = ensureFlyingFabEl();
-  const vw = window.innerWidth || 390;
-  const vh = window.innerHeight || 844;
-  const rect = card ? card.getBoundingClientRect() : null;
-  const topEdge = rect && rect.top > 0 ? rect.top : vh;
-  const x = Math.round(vw / 2 - size / 2);
-  const y = Math.round(topEdge - size / 2 + Math.max(0, extraDeltaY));
-  el.style.transition = 'none';
-  el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-  el.classList.remove('hidden');
-  return { x, y };
-}
-
-function stopFlyingFabLoop() {
-  if (_flyingFabAnimId !== null) {
-    cancelAnimationFrame(_flyingFabAnimId);
-    _flyingFabAnimId = null;
-  }
-}
-
-function trackFlyingFabWithCard(card, durationMs, onDone = null) {
-  stopFlyingFabLoop();
-  const fabBtn = document.getElementById('btn-open-add-cut');
-  if (fabBtn) fabBtn.style.opacity = '0';
-
-  const { el, size } = ensureFlyingFabEl();
-  const anchor = getFabAnchorCenter();
-  const vw = window.innerWidth || 390;
-  const vh = window.innerHeight || 844;
-  const startX = Math.round(anchor.cx - size / 2);
-  const startY = Math.round(anchor.cy - size / 2);
-  _flyingFabStart = { x: startX, y: startY };
-
-  el.style.transition = 'none';
-  el.classList.remove('hidden');
-
-  const t0 = performance.now();
-  const step = (now) => {
-    const rawT = Math.min(1, Math.max(0, (now - t0) / Math.max(1, durationMs)));
-    const rect = card ? card.getBoundingClientRect() : null;
-    const modalTop = rect && rect.top > 0 ? rect.top : vh;
-    const targetX = Math.round(vw / 2 - size / 2);
-    const targetY = Math.round(modalTop - size / 2);
-
-    // Blend smoothly between nav anchor and live modal top rim
-    const x = Math.round(startX + (targetX - startX) * rawT);
-    const y = Math.round(startY + (targetY - startY) * rawT);
-    el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-
-    if (rawT < 1) {
-      _flyingFabAnimId = requestAnimationFrame(step);
-    } else {
-      _flyingFabAnimId = null;
-      if (onDone) onDone();
-    }
-  };
-  _flyingFabAnimId = requestAnimationFrame(step);
-}
-
-function syncFlyingFabWithSwipe(deltaY = 0) {
-  stopFlyingFabLoop();
-  const modal = document.getElementById('add-cut-modal');
-  const card = modal?.querySelector('.modal-card');
-  setFlyingFabAtModalTop(card, deltaY);
-}
-
-function resetFlyingFabToModalTop(card = null) {
-  stopFlyingFabLoop();
-  const targetCard = card || document.getElementById('add-cut-modal')?.querySelector('.modal-card');
-  const { el, size } = ensureFlyingFabEl();
-  const vw = window.innerWidth || 390;
-  const vh = window.innerHeight || 844;
-  const rect = targetCard ? targetCard.getBoundingClientRect() : null;
-  const modalTop = rect && rect.top > 0 ? rect.top : vh * 0.12;
-  const x = Math.round(vw / 2 - size / 2);
-  const y = Math.max(8, Math.round(modalTop - size / 2));
-  el.style.transition = 'transform 0.18s cubic-bezier(0.22, 1, 0.36, 1)';
-  el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-  el.classList.remove('hidden');
-}
-
-function hideFlyingFab() {
-  stopFlyingFabLoop();
-  const fabBtn = document.getElementById('btn-open-add-cut');
-  if (fabBtn) fabBtn.style.opacity = '';
-  if (_flyingFabEl) {
-    _flyingFabEl.classList.add('hidden');
-  }
-}
-
-function openAddCutModal() {
-  clearTimeout(state.addModalCloseTimer);
-  state.addModalCloseTimer = null;
-  const modal = document.getElementById('add-cut-modal');
-  const card = modal.querySelector('.modal-card');
-  if (card) {
-    card.style.transform = '';
-    card.scrollTop = 0;
-  }
-  state.addModalSwipe = null;
-
-  document.getElementById('add-cut-form').reset();
-  const defaultZone = ['fridge', 'curing', 'fermentation'].includes(state.activeTab) ? state.activeTab : 'fridge';
-  document.getElementById('new-cut-zone').value = defaultZone;
-  document.getElementById('new-fridge-start').value = todayIsoDate();
-  document.getElementById('new-fridge-ready').value = formatOffsetIsoDate(7);
-  document.getElementById('new-chamber-start').value = todayIsoDate();
-  document.getElementById('new-target-min').value = '30';
-  document.getElementById('new-target-max').value = '35';
-  document.getElementById('new-ferment-hours').value = '48';
-  toggleAddZoneFields();
-
-  modal.classList.remove('is-closing', 'is-rising', 'hidden');
-  void modal.offsetWidth;
-  modal.classList.add('is-rising');
-  trackFlyingFabWithCard(card, 280);
-}
-
-function closeAddCutModal(animated = true) {
-  clearTimeout(state.addModalCloseTimer);
-  state.addModalCloseTimer = null;
-  const modal = document.getElementById('add-cut-modal');
-  const card = modal.querySelector('.modal-card');
-  if (!modal || modal.classList.contains('hidden')) {
-    hideFlyingFab();
-    return;
-  }
-  state.addModalSwipe = null;
-  if (card) card.style.transform = '';
-
-  if (!animated) {
-    modal.classList.remove('is-rising', 'is-closing');
-    modal.classList.add('hidden');
-    hideFlyingFab();
-    return;
-  }
-
-  modal.classList.remove('is-rising');
-  modal.classList.add('is-closing');
-  trackFlyingFabWithCard(card, 220, () => {
-    hideFlyingFab();
-  });
-  state.addModalCloseTimer = setTimeout(() => {
-    modal.classList.remove('is-closing');
-    modal.classList.add('hidden');
-    if (card) card.style.transform = '';
-    hideFlyingFab();
-  }, 225);
-}
-
 /* Plus (+) Tap or Swipe Up -> Rise from Bottom */
 function bindPlusFabGestures() {
   const fab = document.getElementById('btn-open-add-cut');
@@ -1238,7 +1051,6 @@ function bindAddCutDismissGestures() {
         state.addModalSwipe.deltaY = dy;
         const clampedDy = Math.min(280, dy);
         card.style.transform = `translateY(${clampedDy}px)`;
-        syncFlyingFabWithSwipe(clampedDy);
       }
     },
     { passive: true }
@@ -1252,7 +1064,6 @@ function bindAddCutDismissGestures() {
       closeAddCutModal(true);
     } else {
       card.style.transform = '';
-      resetFlyingFabToModalTop(card);
     }
   };
 
