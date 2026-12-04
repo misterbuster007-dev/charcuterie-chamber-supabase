@@ -31,8 +31,9 @@ import {
   computeCutMetrics,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
+  getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=summary-timing';
+} from './core/curingMath.js?v=progress-colors';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -47,6 +48,7 @@ const TONE_HEX = {
   sky: '#38bdf8',
   emerald: '#34d399',
   rose: '#fb7185',
+  violet: '#c4b5fd',
 };
 
 const state = {
@@ -113,27 +115,22 @@ function fridgePillTone(cut) {
 }
 
 function getCutStageTone(cut, m, ferment = null) {
-  if (ferment) {
-    return ferment.tone || 'sky';
-  }
-  const minPct = Number(cut?.target_min_pct) || 30;
-  const maxPct = Number(cut?.target_max_pct) || 35;
+  if (ferment) return ferment.tone;
+  const maxPct = m.lossMax > 0 ? m.lossMax : Number(cut?.target_max_pct) || 35;
   const loss = Number(m?.lossPct) || 0;
 
   if (loss > maxPct) return 'rose';
-  if (loss >= minPct) return 'emerald';
-  if (loss >= Math.max(5, minPct - 4)) return 'sky';
-  return 'amber';
+  return getProgressTone(computeCompletionPct(cut, m));
 }
 
 function computeCompletionPct(cut, m, ferment = null) {
   if (ferment) {
-    return Math.min(100, Math.max(0, Math.round(Number(ferment.progressPct) || 0)));
+    return Math.floor(Math.min(100, Math.max(0, Number(ferment.progressPct) || 0)));
   }
-  const minPct = Number(cut?.target_min_pct) || 30;
+  const minPct = m.lossMin > 0 ? m.lossMin : Number(cut?.target_min_pct) || 30;
   const loss = Math.max(0, Number(m?.lossPct) || 0);
-  if (minPct <= 0) return Math.min(100, Math.max(0, Math.round(Number(m?.progressPct) || 0)));
-  return Math.min(100, Math.max(0, Math.round((loss / minPct) * 100)));
+  if (minPct <= 0) return 0;
+  return Math.floor(Math.min(100, (loss / minPct) * 100));
 }
 
 function renderProgressRing(pct, color = 'sky', label = '') {
@@ -144,7 +141,7 @@ function renderProgressRing(pct, color = 'sky', label = '') {
   const stroke = TONE_HEX[color] || TONE_HEX.sky;
 
   return `
-    <div class="ring-overlay" aria-hidden="true">
+    <div class="ring-overlay" style="--ring-accent:${stroke}" aria-hidden="true">
       <svg class="ring-svg" viewBox="0 0 32 32">
         <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="2.5"/>
         <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.5"
@@ -541,7 +538,7 @@ function renderSummaryStrip() {
       const ferment = computeFermentationInfo(cut);
       const metrics = computeCutMetrics(cut, cut.logs);
       const timing = ferment?.remainingHours ?? null;
-      return { cut, name: cut.name, loss: metrics.lossPct, metrics, timing };
+      return { cut, name: cut.name, loss: metrics.lossPct, metrics, timing, timerTone: ferment?.tone };
     }));
     strip.innerHTML = `
       <div class="summary-totals">
@@ -551,10 +548,9 @@ function renderSummaryStrip() {
       <div class="summary-scroll-body">
         <table class="summary-table summary-table--compact">
           <thead><tr>${renderSummarySortHeader('name', 'Cut name')}${renderSummarySortHeader('loss', 'Weight loss')}${renderSummarySortHeader('timing', 'Timing')}</tr></thead>
-          <tbody>${fermentationRows.map(({ cut: c, metrics: m, timing }) => {
+          <tbody>${fermentationRows.map(({ cut: c, metrics: m, timing, timerTone }) => {
             const lossTone = getCutStageTone(c, m);
-            const timingTone = timing === 0 ? 'tomorrow' : '';
-            return `<tr><td>${escapeCardName(c.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing" data-tone="${timingTone}">${formatCompactFermentationTiming(timing)}</td></tr>`;
+            return `<tr><td>${escapeCardName(c.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-loss" data-tone="${timing === null ? '' : timerTone}">${formatCompactFermentationTiming(timing)}</td></tr>`;
           }).join('')}</tbody>
         </table>
       </div>
@@ -714,7 +710,7 @@ function renderCutsGrid() {
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
           <div class="cut-card-top">
             <span>${formatShortDate(cut.start_date)}</span>
-            <span class="pill-badge ${ferment?.remainingHours === 0 ? 'amber' : tone}">${ferment ? formatCompactFermentationTiming(ferment.remainingHours) : `${m.lossPct.toFixed(1)}%`}</span>
+            <span class="pill-badge ${tone}">${ferment ? formatCompactFermentationTiming(ferment.remainingHours) : `${m.lossPct.toFixed(1)}%`}</span>
           </div>
           ${renderHangingStage(cut, completionPct, tone)}
           <div class="cut-card-info">

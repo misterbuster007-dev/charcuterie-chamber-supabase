@@ -10,6 +10,7 @@
   --sky: #38bdf8;
   --emerald: #34d399;
   --rose: #fb7185;
+  --violet: #c4b5fd;
   --add-button-size: 48px;
   --add-notch-radius: calc(var(--add-button-size) / 2 + 5px);
 }
@@ -331,6 +332,7 @@ body {
 
 :is(.summary-loss, .weight-loss)[data-tone="amber"] { color: var(--amber); }
 :is(.summary-loss, .weight-loss)[data-tone="sky"] { color: var(--sky); }
+:is(.summary-loss, .weight-loss)[data-tone="violet"] { color: var(--violet); }
 :is(.summary-loss, .weight-loss)[data-tone="emerald"] { color: var(--emerald); }
 :is(.summary-loss, .weight-loss)[data-tone="rose"] { color: var(--rose); }
 
@@ -672,7 +674,7 @@ body {
   font-size: 8px;
   font-weight: 700;
   font-family: ui-monospace, monospace;
-  color: var(--ink);
+  color: var(--ring-accent, var(--ink));
 }
 
 /* EQ Fridge Stage Visuals */
@@ -1022,6 +1024,12 @@ body {
   background: rgba(251, 113, 133, 0.16);
   color: #fda4af;
   border-color: rgba(251, 113, 133, 0.42);
+}
+
+.pill-badge.violet {
+  color: var(--violet);
+  background: rgba(167, 139, 250, 0.16);
+  border-color: rgba(167, 139, 250, 0.42);
 }
 
 /* Edge-Drag Chamber Switch Guides */

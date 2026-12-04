@@ -271,6 +271,13 @@ export function computeFridgeScheduleInfo(cut, refIsoDate = todayIsoDate()) {
   return { daysRemaining, countdownLabel: `+${Math.abs(daysRemaining)}d past`, tone: 'amber' };
 }
 
+export function getProgressTone(progressPct) {
+  if (progressPct >= 100) return 'emerald';
+  if (progressPct >= 70) return 'amber';
+  if (progressPct >= 25) return 'violet';
+  return 'sky';
+}
+
 export function computeFermentationInfo(cut, nowMs = Date.now()) {
   if ((cut?.zone || "") !== "fermentation") return null;
   const targetHours = Math.max(1, Number(cut?.fermentation_target_hours ?? cut?.fermentationTargetHours ?? 48) || 48);
@@ -288,7 +295,7 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
       badgeText: `0% · 0.0h / ${targetHours}h`,
       checkLabel: 'No start time',
       statusLabel: "Fermentation — awaiting start",
-      tone: "amber",
+      tone: getProgressTone(0),
     };
   }
 
@@ -300,11 +307,9 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
   const remainingHours = Math.max(0, targetHours - elapsedHours);
 
   let statusLabel = `Fermentation · ${remainingHours.toFixed(1)}h left (${targetHours}h target)`;
-  let tone = "sky";
 
   if (elapsedHours >= targetHours) {
     statusLabel = `Fermentation target reached (${targetHours}h)`;
-    tone = "emerald";
   }
 
   return {
@@ -319,7 +324,7 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
     badgeText: `${Math.round(progressPct)}% · ${elapsedHours.toFixed(1)}h / ${targetHours}h`,
     checkLabel: remainingHours === 0 ? 'Check due' : `Check in ${Math.ceil(remainingHours)}h`,
     statusLabel,
-    tone,
+    tone: getProgressTone(progressPct),
   };
 }
 
