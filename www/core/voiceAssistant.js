@@ -20,13 +20,17 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   let confirmPending = null;
   let recorder = null;
   let browserSpeech = null;
+  const browserConversation = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  let conversation = false;
+  let spokenReply = null;
+  let replyStarted = false;
   let recordingTimer = null;
   let busy = false;
   let generation = 0;
 
   function setBusy(value) {
     busy = value;
-    recordButton.disabled = value;
+    recordButton.disabled = value && !conversation;
     sendButton.disabled = value || Boolean(recorder);
     for (const button of options.querySelectorAll('button')) button.disabled = value;
   }
@@ -49,7 +53,35 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   function speak(text) {
     if (!window.speechSynthesis) return;
     window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    const reply = new SpeechSynthesisUtterance(text);
+    spokenReply = reply;
+    replyStarted = false;
+    reply.onend = reply.onerror = () => {
+      if (spokenReply !== reply) return;
+      spokenReply = null;
+      listenAgain();
+    };
+    playReply();
+  }
+
+  function playReply() {
+    if (!spokenReply || replyStarted || browserSpeech) return;
+    replyStarted = true;
+    window.speechSynthesis.speak(spokenReply);
+  }
+
+  function listenAgain() {
+    if (conversation && dialog.open && !busy && !spokenReply && !browserSpeech) startMicrophone();
+  }
+
+  function endConversation() {
+    conversation = false;
+    const speech = browserSpeech;
+    browserSpeech = null;
+    speech?.abort();
+    spokenReply = null;
+    window.speechSynthesis?.cancel();
+    recordButton.textContent = browserConversation ? 'Start listening' : 'Record';
   }
 
   function renderPending() {
@@ -122,6 +154,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     status.textContent = due.length
       ? due.map(({ cut, countdownLabel }) => `${cut.name} · ${countdownLabel}`).join('\n')
       : 'No fridge cuts have a target date.';
+    speak(status.textContent);
   }
 
   async function requestVoice(body) {
@@ -153,7 +186,10 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
       if (pending?.stage !== 'identify-cut') throw new Error('Start with a command, such as “Log 720 g for Pancetta.”');
       pending = clarifyVoiceCut(pending, intent);
       renderPending();
-      if (pending.noMatch) status.textContent = 'That description did not match. Try again or choose a cut below.';
+      if (pending.noMatch) {
+        status.textContent = 'That description did not match. Try again or choose a cut below.';
+        speak(status.textContent);
+      }
     } else {
       pending = beginVoiceAction(intent, getCuts());
       renderPending();
@@ -199,40 +235,48 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
       }
       if (currentGeneration === generation) applyIntent(intent);
     } catch (error) {
-      if (currentGeneration === generation) status.textContent = error.message || 'Voice request failed.';
+      if (currentGeneration === generation) {
+        status.textContent = error.message || 'Voice request failed.';
+        if (conversation) speak(status.textContent);
+      }
     } finally {
-      if (currentGeneration === generation) setBusy(false);
+      if (currentGeneration === generation) {
+        setBusy(false);
+        listenAgain();
+      }
     }
   }
 
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (command.value.trim()) send({ text: command.value.trim() });
+    if (!command.value.trim()) return;
+    const speech = browserSpeech;
+    browserSpeech = null;
+    speech?.abort();
+    send({ text: command.value.trim() });
   });
 
-  recordButton.addEventListener('click', async () => {
-    if (browserSpeech) {
-      browserSpeech.stop();
-      return;
-    }
+  async function startMicrophone() {
     if (recorder) {
       if (recorder.state === 'recording') recorder.stop();
       return;
     }
     if (busy) return;
-    window.speechSynthesis?.cancel();
     const speechGeneration = generation;
     const speech = createBrowserSpeech({
       onText(text) {
-        if (speechGeneration === generation && dialog.open) send({ text });
+        if (browserSpeech === speech && speechGeneration === generation && dialog.open) send({ text });
       },
       onError(message) {
-        if (speechGeneration === generation) status.textContent = message;
+        if (browserSpeech !== speech || speechGeneration !== generation) return;
+        endConversation();
+        status.textContent = message;
       },
       onEnd() {
         if (browserSpeech !== speech) return;
         browserSpeech = null;
-        recordButton.textContent = 'Record';
+        playReply();
+        listenAgain();
       },
     });
     if (speech) {
@@ -240,8 +284,9 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
         speech.start();
         browserSpeech = speech;
         recordButton.textContent = 'Stop listening';
-        status.textContent = 'Listening…';
+        if (!status.textContent || status.textContent === 'Listening stopped.') status.textContent = 'Listening…';
       } catch {
+        endConversation();
         status.textContent = 'Could not start browser speech recognition. You can dictate with your keyboard.';
       }
       return;
@@ -298,17 +343,33 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     } finally {
       if (currentGeneration === generation) setBusy(false);
     }
+  }
+
+  recordButton.addEventListener('click', () => {
+    if (conversation) {
+      generation += 1;
+      endConversation();
+      setBusy(false);
+      status.textContent = 'Listening stopped.';
+    } else if (browserConversation) {
+      conversation = true;
+      startMicrophone();
+    } else {
+      startMicrophone();
+    }
   });
 
   document.getElementById('btn-voice').addEventListener('click', () => {
     status.textContent = '';
     dialog.showModal();
+    if (browserConversation) {
+      conversation = true;
+      startMicrophone();
+    }
   });
   dialog.addEventListener('close', () => {
     generation += 1;
-    window.speechSynthesis?.cancel();
-    browserSpeech?.abort();
-    browserSpeech = null;
+    endConversation();
     clearTimeout(recordingTimer);
     if (recorder?.state === 'recording') recorder.stop();
     recorder = null;
@@ -318,7 +379,6 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     command.value = '';
     status.textContent = '';
     options.replaceChildren();
-    recordButton.textContent = 'Record';
     setBusy(false);
   });
   return dialog;
