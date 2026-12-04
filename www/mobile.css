@@ -132,6 +132,8 @@
 
 .sensor-history-plot[aria-busy="true"] canvas { opacity: .4; }
 #sensor-history-status { min-height: 2.8em; margin: 0; }
+.sensor-history-export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sensor-history-export-actions [hidden] { display: none; }
 
 * {
   box-sizing: border-box;

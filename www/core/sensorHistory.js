@@ -13,6 +13,7 @@ export function bindSensorHistory() {
   const plot = field('sensor-history-plot');
   const status = field('sensor-history-status');
   const exportButton = field('sensor-history-export');
+  const shareButton = field('sensor-history-share');
   const exportStatus = field('sensor-history-export-status');
   const exportFallback = field('sensor-history-export-fallback');
   const exportText = field('sensor-history-export-text');
@@ -21,6 +22,12 @@ export function bindSensorHistory() {
   let days = 1;
   let rows = [];
   let request = 0;
+  const native = window.Capacitor?.isNativePlatform?.() === true;
+  const files = window.Capacitor?.Plugins?.ChamberFiles;
+  const canShareFile = !native && typeof navigator.share === 'function' &&
+    typeof navigator.canShare === 'function' && typeof File === 'function' &&
+    navigator.canShare({ files: [new File([''], 'sensor.csv', { type: 'text/csv' })] });
+  shareButton.hidden = typeof files?.shareCsv !== 'function' && !canShareFile;
 
   function draw(from, to) {
     const ctx = chart.getContext('2d');
@@ -72,6 +79,7 @@ export function bindSensorHistory() {
     const current = ++request;
     rows = [];
     exportButton.disabled = true;
+    shareButton.disabled = true;
     exportStatus.textContent = '';
     exportFallback.hidden = true;
     exportFallback.open = false;
@@ -102,6 +110,7 @@ export function bindSensorHistory() {
     status.textContent = `${rows.length} readings · ${Math.min(...values)}–${Math.max(...values)}${labels[kind].unit}`;
     chart.hidden = false;
     exportButton.disabled = false;
+    shareButton.disabled = false;
     draw(since.getTime(), now.getTime());
   }
 
@@ -113,14 +122,32 @@ export function bindSensorHistory() {
       load();
     });
   }
-  exportButton.addEventListener('click', async () => {
-    if (!rows.length) return;
+  function makeExport() {
     const csv = [`interval_start_utc,measured_at_utc,${kind}`, ...rows.map(([bucket, value, measured]) =>
       `${new Date(bucket).toISOString()},${new Date(measured).toISOString()},${value}`
     )].join('\r\n');
-    const name = `${zone}-${kind}-history.csv`;
-    const native = window.Capacitor?.isNativePlatform?.() === true;
-    const files = window.Capacitor?.Plugins?.ChamberFiles;
+    const stamp = new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-');
+    return { name: `${zone}-${kind}-${stamp}Z.csv`, csv };
+  }
+
+  shareButton.addEventListener('click', async () => {
+    if (!rows.length) return;
+    const { name, csv } = makeExport();
+    shareButton.disabled = true;
+    try {
+      if (typeof files?.shareCsv === 'function') await files.shareCsv({ name, csv });
+      else await navigator.share({ files: [new File([csv], name, { type: 'text/csv' })] });
+      exportStatus.textContent = 'Share sheet opened.';
+    } catch (error) {
+      exportStatus.textContent = error.name === 'AbortError' ? 'Share canceled.' : 'Could not open sharing. Try Save CSV.';
+    } finally {
+      shareButton.disabled = !rows.length;
+    }
+  });
+
+  exportButton.addEventListener('click', async () => {
+    if (!rows.length) return;
+    const { name, csv } = makeExport();
     if (native && typeof files?.saveCsv === 'function') {
       exportButton.disabled = true;
       try {

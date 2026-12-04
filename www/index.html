@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=history-layout" />
+  <link rel="stylesheet" href="./mobile.css?v=csv-sharing" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -562,7 +562,10 @@
       <canvas id="sensor-history-chart" width="640" height="320" aria-label="Sensor readings over time" role="img" hidden></canvas>
     </div>
     <p id="sensor-history-status" class="sheet-meta" role="status"></p>
-    <button id="sensor-history-export" type="button" class="btn-secondary" disabled>Export CSV</button>
+    <div class="sensor-history-export-actions">
+      <button id="sensor-history-export" type="button" class="btn-secondary" disabled>Save CSV</button>
+      <button id="sensor-history-share" type="button" class="btn-secondary" disabled hidden>Share CSV</button>
+    </div>
     <p id="sensor-history-export-status" class="sheet-meta" role="status"></p>
     <details id="sensor-history-export-fallback" hidden>
       <summary>Copy CSV instead</summary>
@@ -610,6 +613,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=csv-export"></script>
+  <script type="module" src="./mobileApp.js?v=csv-sharing"></script>
 </body>
 </html>
