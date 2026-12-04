@@ -460,13 +460,21 @@ export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, rea
 
 export async function completeCut(cut, notes = '') {
   const latestW = getLatestCutWeight(cut, cut.logs);
-  return updateCut(cut.id, {
+  const patch = {
     status: 'completed',
     sheet_status: 'Completed',
     current_weight_g: latestW > 0 ? latestW : (Number(cut.current_weight_g) || 0),
     green_weight_g: cut.stage === 'fridge' && latestW > 0 ? latestW : (Number(cut.green_weight_g) || 0),
     notes: notes ? String(notes).trim() : (cut.notes || ''),
-  });
+  };
+  try {
+    return await updateCut(cut.id, { ...patch, completed_at: new Date().toISOString() });
+  } catch (error) {
+    const missingColumn = ['PGRST204', '42703'].includes(error.code)
+      && String(error.message).includes('completed_at');
+    if (!missingColumn) throw error;
+    return updateCut(cut.id, patch);
+  }
 }
 
 export async function restoreCutToActive(cut, chambers = []) {

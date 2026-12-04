@@ -255,20 +255,20 @@ body {
   text-align: right;
 }
 
-.summary-table--curing :is(th, td):nth-child(2) {
+.summary-table :is(th, td):nth-child(2) {
   width: 82px;
 }
 
-.summary-table--curing :is(th, td):last-child {
-  width: 104px;
+.summary-table :is(th, td):last-child:not(:first-child) {
+  width: 96px;
 }
 
-.summary-table--fridge :is(th, td):not(:first-child) {
-  width: 78px;
+.summary-table td.summary-timing--estimate {
+  white-space: normal;
 }
 
-.summary-table--compact :is(th, td):not(:first-child) {
-  width: 79px;
+.summary-timing--estimate span {
+  white-space: nowrap;
 }
 
 .summary-sort {

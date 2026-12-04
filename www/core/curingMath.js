@@ -278,6 +278,7 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
   if (!startObj) {
     return {
       elapsedHours: 0,
+      remainingHours: null,
       targetHours,
       progressPct: 0,
       startedText: "—",
@@ -308,6 +309,7 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
 
   return {
     elapsedHours,
+    remainingHours,
     targetHours,
     progressPct,
     startedText: formatShortDateTime(startObj),

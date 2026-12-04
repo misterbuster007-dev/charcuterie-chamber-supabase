@@ -15,7 +15,7 @@ import {
   pullCutToFridge,
   completeCut,
   restoreCutToActive,
-} from './core/api.js?v=weight-history';
+} from './core/api.js?v=summary-timing';
 import {
   pad2,
   formatShortSlashedDate,
@@ -32,7 +32,7 @@ import {
   computeFridgeScheduleInfo,
   computeFermentationInfo,
   getFermentationStart,
-} from './core/curingMath.js?v=weight-history';
+} from './core/curingMath.js?v=summary-timing';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -55,7 +55,7 @@ const state = {
   chambers: [],
   cuts: [],
   activeTab: 'fridge',
-  curingSummarySort: { column: 'finish', direction: 'ascending' },
+  summarySort: {},
   chamberSlideDir: 0,
   selectedCutId: '',
   holdState: null,
@@ -439,24 +439,45 @@ function summaryTimingTone(days) {
   return ['ready', 'tomorrow', 'two-days', 'three-days'][days] || '';
 }
 
-function renderCuringSortHeader(column, label) {
-  const { column: sortedColumn, direction } = state.curingSummarySort;
+const DEFAULT_SUMMARY_SORT = {
+  fridge: { column: 'target', direction: 'ascending' },
+  curing: { column: 'finish', direction: 'ascending' },
+  fermentation: { column: 'timing', direction: 'ascending' },
+  completed: { column: 'final', direction: 'descending' },
+};
+
+function getSummarySort() {
+  return state.summarySort[state.activeTab] || DEFAULT_SUMMARY_SORT[state.activeTab];
+}
+
+function renderSummarySortHeader(column, label) {
+  const { column: sortedColumn, direction } = getSummarySort();
   const active = sortedColumn === column;
   const arrow = active ? (direction === 'ascending' ? '↑' : '↓') : '↕';
   return `<th scope="col" aria-sort="${active ? direction : 'none'}">
-    <button class="summary-sort" type="button" data-curing-sort="${column}">${label}<span aria-hidden="true">${arrow}</span></button>
+    <button class="summary-sort" type="button" data-summary-sort="${column}">${label}<span aria-hidden="true">${arrow}</span></button>
   </th>`;
 }
 
-function compareCuringSummary(a, b) {
-  const { column, direction } = state.curingSummarySort;
+function sortSummaryRows(rows) {
+  const { column, direction } = getSummarySort();
   const order = direction === 'ascending' ? 1 : -1;
-  if (column === 'loss') return (a.metrics.lossPct - b.metrics.lossPct) * order;
+  return rows.sort((a, b) => {
+    const first = a[column];
+    const second = b[column];
+    if (first == null || second == null) return Number(first == null) - Number(second == null);
+    if (column === 'name') return String(first).localeCompare(String(second)) * order;
+    return (first - second) * order;
+  });
+}
 
-  const aDate = a.metrics.estFinishDate;
-  const bDate = b.metrics.estFinishDate;
-  if (!aDate || !bDate) return Number(!aDate) - Number(!bDate);
-  return (aDate - bDate) * order;
+function formatCompactFermentationTiming(hours) {
+  if (hours == null) return 'No start';
+  if (hours === 0) return 'Check due';
+  const rounded = Math.ceil(hours);
+  const days = Math.floor(rounded / 24);
+  const remainder = rounded % 24;
+  return days ? `~${days}d${remainder ? ` ${remainder}h` : ''}` : `~${remainder}h`;
 }
 
 function renderSummaryStrip() {
@@ -467,11 +488,13 @@ function renderSummaryStrip() {
     const totalStartG = cuts.reduce((sum, c) => sum + (Number(c.start_weight_g) || 0), 0);
     const totalFinalG = cuts.reduce((sum, c) => sum + (getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || 0), 0);
     const rowsHtml = cuts.length
-      ? cuts
-          .map((c) => {
-            const w = getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || 0;
-            const start = Number(c.start_weight_g);
-            return `<tr><td>${escapeCardName(c.name)}</td><td class="mono cut-weight-reference">${start > 0 ? `${start}g` : '—'}</td><td class="mono cut-weight--final">${w > 0 ? `${w}g` : '—'}</td></tr>`;
+      ? sortSummaryRows(cuts.map(c => ({
+          name: c.name,
+          start: Number(c.start_weight_g) || null,
+          final: getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || null,
+        })))
+          .map(({ name, start, final }) => {
+            return `<tr><td>${escapeCardName(name)}</td><td class="mono cut-weight-reference">${start > 0 ? `${start}g` : '—'}</td><td class="mono cut-weight--final">${final > 0 ? `${final}g` : '—'}</td></tr>`;
           })
           .join('')
       : `<tr><td colspan="3">No completed cuts yet.</td></tr>`;
@@ -484,7 +507,7 @@ function renderSummaryStrip() {
       </div>
       <div class="summary-scroll-body">
         <table class="summary-table summary-table--compact">
-          <thead><tr><th scope="col">Cut name</th><th scope="col">Starting</th><th scope="col">Final</th></tr></thead>
+          <thead><tr>${renderSummarySortHeader('name', 'Cut name')}${renderSummarySortHeader('start', 'Starting')}${renderSummarySortHeader('final', 'Final')}</tr></thead>
           <tbody>${rowsHtml}</tbody>
         </table>
       </div>
@@ -506,8 +529,10 @@ function renderSummaryStrip() {
   }
 
   if (state.activeTab === 'fridge') {
-    const schedule = cuts.map(cut => ({ cut, ...computeFridgeScheduleInfo(cut) }))
-      .sort((a, b) => (a.daysRemaining ?? Infinity) - (b.daysRemaining ?? Infinity));
+    const schedule = sortSummaryRows(cuts.map(cut => {
+      const sched = computeFridgeScheduleInfo(cut);
+      return { cut, name: cut.name, target: sched.daysRemaining, timing: sched.daysRemaining, ...sched };
+    }));
     strip.innerHTML = `
       <div class="summary-totals">
         <span>EQ Fridge: <strong>${cuts.length}</strong></span>
@@ -515,7 +540,7 @@ function renderSummaryStrip() {
       </div>
       <div class="summary-scroll-body">
         <table class="summary-table summary-table--fridge">
-          <thead><tr><th scope="col">Cut name</th><th scope="col">Target date</th><th scope="col">Timing</th></tr></thead>
+          <thead><tr>${renderSummarySortHeader('name', 'Cut name')}${renderSummarySortHeader('target', 'Target date')}${renderSummarySortHeader('timing', 'Timing')}</tr></thead>
           <tbody>${schedule.map(({ cut, daysRemaining, countdownLabel }) => {
             const date = formatShortSlashedDate(parseIsoDateOnly(cut.ready_date));
             const timing = daysRemaining === null ? '—' : daysRemaining === 0 ? 'Ready' : countdownLabel;
@@ -529,6 +554,12 @@ function renderSummaryStrip() {
   }
 
   if (state.activeTab === 'fermentation') {
+    const fermentationRows = sortSummaryRows(cuts.map(cut => {
+      const ferment = computeFermentationInfo(cut);
+      const metrics = computeCutMetrics(cut, cut.logs);
+      const timing = ferment?.remainingHours ?? null;
+      return { cut, name: cut.name, loss: metrics.lossPct, metrics, timing };
+    }));
     strip.innerHTML = `
       <div class="summary-totals">
         <span>Fermenting: <strong>${cuts.length}</strong></span>
@@ -536,13 +567,11 @@ function renderSummaryStrip() {
       </div>
       <div class="summary-scroll-body">
         <table class="summary-table summary-table--compact">
-          <thead><tr><th scope="col">Cut name</th><th scope="col">Weight loss</th><th scope="col">Timing</th></tr></thead>
-          <tbody>${cuts.map((c) => {
-            const f = computeFermentationInfo(c);
-            const m = computeCutMetrics(c, c.logs);
+          <thead><tr>${renderSummarySortHeader('name', 'Cut name')}${renderSummarySortHeader('loss', 'Weight loss')}${renderSummarySortHeader('timing', 'Timing')}</tr></thead>
+          <tbody>${fermentationRows.map(({ cut: c, metrics: m, timing }) => {
             const lossTone = getCutStageTone(c, m);
-            const timingTone = f?.checkLabel === 'Check due' ? 'tomorrow' : '';
-            return `<tr><td>${escapeCardName(c.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing" data-tone="${timingTone}">${f?.checkLabel || 'No start time'}</td></tr>`;
+            const timingTone = timing === 0 ? 'tomorrow' : '';
+            return `<tr><td>${escapeCardName(c.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing" data-tone="${timingTone}">${formatCompactFermentationTiming(timing)}</td></tr>`;
           }).join('')}</tbody>
         </table>
       </div>
@@ -553,13 +582,13 @@ function renderSummaryStrip() {
   let initTotal = 0;
   let currTotal = 0;
   let expTotal = 0;
-  const curingRows = cuts.map((c) => {
+  const curingRows = sortSummaryRows(cuts.map((c) => {
     const m = computeCutMetrics(c, c.logs);
     initTotal += Number(c.start_weight_g) || 0;
     currTotal += getLatestCutWeight(c, c.logs);
     expTotal += Number(m.targetWeight) || 0;
-    return { cut: c, metrics: m };
-  }).sort(compareCuringSummary);
+    return { cut: c, name: c.name, loss: m.lossPct, finish: m.estFinishDate, metrics: m };
+  }));
   const today = parseIsoDateOnly(todayIsoDate());
 
   strip.innerHTML = `
@@ -570,15 +599,15 @@ function renderSummaryStrip() {
     </div>
     <div class="summary-scroll-body">
       <table class="summary-table summary-table--curing">
-        <thead><tr><th scope="col">Cut name</th>${renderCuringSortHeader('loss', 'Weight loss')}${renderCuringSortHeader('finish', 'Est. finish')}</tr></thead>
+        <thead><tr>${renderSummarySortHeader('name', 'Cut name')}${renderSummarySortHeader('loss', 'Weight loss')}${renderSummarySortHeader('finish', 'Est. finish')}</tr></thead>
         <tbody>${curingRows.map(({ cut, metrics: m }) => {
           const date = m.estFinishDate;
           const days = date ? Math.round((date - today) / 86400000) : null;
-          const timing = days > 0 ? `+${days}d` : days < 0 ? `${Math.abs(days)}d past` : 'Today';
-          const estimate = m.estDaysLeft === 0 ? 'Ready' : date ? `${formatShortSlashedDate(date)} · ${timing}` : 'Awaiting trend';
+          const timing = days > 0 ? `+${days}d` : days < 0 ? `−${Math.abs(days)}d` : 'Today';
+          const estimate = m.estDaysLeft === 0 ? 'Ready' : date ? `${formatShortSlashedDate(date).slice(0, 5)} <span>${timing}</span>` : 'Awaiting trend';
           const tone = summaryTimingTone(m.estDaysLeft === 0 ? 0 : days);
           const lossTone = getCutStageTone(cut, m);
-          return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing" data-tone="${tone}">${estimate}</td></tr>`;
+          return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing summary-timing--estimate" data-tone="${tone}">${estimate}</td></tr>`;
         }).join('')}</tbody>
       </table>
     </div>
@@ -632,11 +661,15 @@ function renderCutsGrid() {
         const isSelected = cut.id === state.selectedCutId;
         const w = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
         const startWeight = Number(cut.start_weight_g);
+        const completedAt = parseDateFlexible(cut.completed_at);
+        const lastUpdate = completedAt || parseDateFlexible(cut.updated_at);
+        const doneDate = lastUpdate ? `${completedAt ? '' : '~'}${formatShortSlashedDate(lastUpdate)}` : 'Done';
+        const doneLabel = completedAt ? 'Completion date' : lastUpdate ? 'Approximate date from last update' : 'Completion date unknown';
         return `
           <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
-              <span>${formatShortDate(cut.start_date)}</span>
-              <span class="pill-badge emerald">DONE</span>
+              <span title="Start date">${formatShortDate(cut.start_date)}</span>
+              <span class="pill-badge emerald" title="${doneLabel}" aria-label="${doneLabel}: ${doneDate}">${doneDate}</span>
             </div>
             ${renderCompletedStage(cut)}
             <div class="cut-card-info">
@@ -697,7 +730,7 @@ function renderCutsGrid() {
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
           <div class="cut-card-top">
             <span>${formatShortDate(cut.start_date)}</span>
-            <span class="pill-badge ${ferment?.checkLabel === 'Check due' ? 'amber' : tone}">${ferment?.checkLabel || `${m.lossPct.toFixed(1)}%`}</span>
+            <span class="pill-badge ${ferment?.remainingHours === 0 ? 'amber' : tone}">${ferment ? formatCompactFermentationTiming(ferment.remainingHours) : `${m.lossPct.toFixed(1)}%`}</span>
           </div>
           ${renderHangingStage(cut, completionPct, tone)}
           <div class="cut-card-info">
@@ -2311,17 +2344,17 @@ function bindUIEvents() {
   removeCompletedAccordionFromSheet();
   const summary = document.getElementById('chamber-summary-strip');
   summary.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-curing-sort]');
+    const button = event.target.closest('[data-summary-sort]');
     if (!button) return;
-    const column = button.dataset.curingSort;
-    const current = state.curingSummarySort;
+    const column = button.dataset.summarySort;
+    const current = getSummarySort();
     const direction = column === current.column
       ? (current.direction === 'ascending' ? 'descending' : 'ascending')
-      : (column === 'loss' ? 'descending' : 'ascending');
-    state.curingSummarySort = { column, direction };
+      : (['loss', 'start', 'final'].includes(column) ? 'descending' : 'ascending');
+    state.summarySort[state.activeTab] = { column, direction };
     const restoreFocus = document.activeElement === button;
     renderSummaryStrip();
-    if (restoreFocus) summary.querySelector(`[data-curing-sort="${column}"]`)?.focus();
+    if (restoreFocus) summary.querySelector(`[data-summary-sort="${column}"]`)?.focus();
   });
 
   document.getElementById('auth-form').addEventListener('submit', async (e) => {
