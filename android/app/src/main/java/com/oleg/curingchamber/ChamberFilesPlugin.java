@@ -50,8 +50,8 @@ public class ChamberFilesPlugin extends Plugin {
             Intent share = new Intent(Intent.ACTION_SEND)
                 .setType("text/csv")
                 .putExtra(Intent.EXTRA_STREAM, uri)
-                .setClipData(ClipData.newRawUri(name, uri))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            share.setClipData(ClipData.newRawUri(name, uri));
             getActivity().runOnUiThread(() -> {
                 try {
                     getActivity().startActivity(Intent.createChooser(share, "Share CSV"));
