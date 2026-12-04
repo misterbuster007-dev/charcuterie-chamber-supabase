@@ -72,6 +72,7 @@
     const command = document.getElementById('voice-preview-command');
     let activeSpeech = null;
     let pendingRequest = null;
+    let confirmation = null;
 
     function showOptions(message, choices) {
       status.textContent = message;
@@ -88,6 +89,7 @@
 
     function chooseRequest() {
       pendingRequest = null;
+      confirmation = null;
       showOptions('Try a sample request', [
         ['“Log 720 g for Pancetta.”', () => showPending(beginVoiceAction({
           type: 'log_weight', cutName: 'Pancetta', weightG: 720,
@@ -100,6 +102,7 @@
 
     function showPending(pending) {
       pendingRequest = pending;
+      confirmation = null;
       const { action, candidates } = pending;
       const request = action.type === 'log_weight'
         ? `Log ${action.weightG} g`
@@ -115,16 +118,23 @@
           }]);
         }
         showOptions(`${request}. Which Pancetta?`, choices);
+        speak(`${request}. Which Pancetta?`);
         return;
       }
 
       const [cut] = candidates;
-      showOptions(`${request} for ${cut.name} started on ${cut.start_date}?`, [
-        ['Confirm preview', () => showOptions('Confirmation received. Your workspace was untouched.', [
-          ['Try another request', chooseRequest],
-        ])],
+      confirmation = () => {
+        confirmation = null;
+        pendingRequest = null;
+        showOptions('Confirmation received. Your workspace was untouched.', [['Try another request', chooseRequest]]);
+        speak('Confirmed in the preview.');
+      };
+      const question = `${request} for ${cut.name} started on ${cut.start_date}?`;
+      showOptions(question, [
+        ['Confirm preview', confirmation],
         ['Cancel', chooseRequest],
       ]);
+      speak(`${question} Say yes to confirm or no to cancel.`);
     }
 
     document.getElementById('open-voice-preview').addEventListener('click', () => {
@@ -133,7 +143,23 @@
       dialog.showModal();
     });
 
+    function speak(text) {
+      if (!window.speechSynthesis) return;
+      window.speechSynthesis.cancel();
+      window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+    }
+
     function submitCommand(text) {
+      const answer = text.trim().toLowerCase().replace(/[.!?]+$/, '');
+      if (confirmation && /^(yes|confirm|yes please|no|cancel)$/.test(answer)) {
+        if (/^(no|cancel)$/.test(answer)) {
+          chooseRequest();
+          speak('Canceled.');
+        } else {
+          confirmation();
+        }
+        return;
+      }
       const awaitingCut = pendingRequest?.stage === 'identify-cut';
       const intent = parseVoiceCommand(text, awaitingCut);
       if (intent?.type === 'next_due') {
@@ -182,6 +208,7 @@
         return;
       }
       try {
+        window.speechSynthesis?.cancel();
         speech.start();
         activeSpeech = speech;
         listen.textContent = 'Stop listening';
@@ -192,6 +219,7 @@
     });
 
     dialog.addEventListener('close', () => {
+      window.speechSynthesis?.cancel();
       activeSpeech?.abort();
       activeSpeech = null;
       listen.textContent = 'Start microphone';
