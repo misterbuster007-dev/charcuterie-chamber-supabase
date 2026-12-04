@@ -25,8 +25,8 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   let poll;
   let generation = 0;
 
-  function render() {
-    const choice = choices.find(item => item.zone === getZone());
+  function getReadings(chamber) {
+    const choice = choices.find(item => item.zone === chamber);
     const bridge = sources.find(item => item.id === choice?.source_id);
     const sensors = bridge?.sensors;
     const readings = choice
@@ -34,20 +34,29 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
           temperature: sensors?.find(item => item.id === choice.temperature_id),
           humidity: sensors?.find(item => item.id === choice.humidity_id),
         }
-      : previousLinks.find(item => item.zone === getZone())?.readings;
+      : previousLinks.find(item => item.zone === chamber)?.readings;
+    if (!readings) return null;
+    return {
+      ...readings,
+      selectable: Boolean(choice),
+      isStale(kind) {
+        const freshness = Date.now() - Date.parse(bridge ? bridge.published_at : readings[kind]?.measuredAt);
+        return !Number.isFinite(freshness) || freshness >= 300000;
+      },
+    };
+  }
+
+  function render() {
+    const readings = getReadings(getZone());
     visible.hidden = !readings;
     if (!readings) return;
-    const now = Date.now();
-    const bridgeAge = now - Date.parse(bridge?.published_at);
     const metrics = [['temperature', ' °C'], ['humidity', '% RH']];
     for (const [key, unit] of metrics) {
       const sample = readings[key];
-      const age = now - Date.parse(sample?.measuredAt);
-      const freshness = bridge ? bridgeAge : age;
       const button = field(`active-chamber-${key}`);
       button.textContent = Number.isFinite(sample?.value) ? `${sample.value}${unit}` : '—';
-      button.disabled = !choice;
-      const stale = !Number.isFinite(freshness) || freshness >= 300000;
+      button.disabled = !readings.selectable;
+      const stale = readings.isStale(key);
       button.classList.toggle('is-stale', stale);
       button.setAttribute('aria-label', `${key} history, ${button.textContent}${stale ? ', stale reading' : ''}`);
     }
@@ -228,6 +237,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       refresh();
     },
     render,
+    getReadings,
     setUser(id) {
       if (id === userId) return;
       generation += 1;

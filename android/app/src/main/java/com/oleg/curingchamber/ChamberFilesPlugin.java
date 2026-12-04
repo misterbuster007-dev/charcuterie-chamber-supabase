@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
+import android.util.Base64;
 import androidx.activity.result.ActivityResult;
 import androidx.core.content.FileProvider;
 import com.getcapacitor.JSObject;
@@ -25,13 +26,29 @@ public class ChamberFilesPlugin extends Plugin {
         String name = call.getString("name");
         String csv = call.getString("csv");
         if (!validate(call, name, csv)) return;
+        openSavePicker(call, name, "text/csv");
+    }
+
+    @PluginMethod
+    public void saveWorkbook(PluginCall call) {
+        String name = call.getString("name");
+        String workbook = call.getString("base64");
+        if (name == null || !name.matches("[a-zA-Z0-9_-]{1,80}\\.xlsx") ||
+            workbook == null || workbook.isEmpty() || workbook.length() > 8_000_000) {
+            call.reject("Invalid or oversized Excel export.");
+            return;
+        }
+        openSavePicker(call, name, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    }
+
+    private void openSavePicker(PluginCall call, String name, String mimeType) {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("text/csv")
+            .setType(mimeType)
             .putExtra(Intent.EXTRA_TITLE, name);
         getActivity().runOnUiThread(() -> {
             try {
-                startActivityForResult(call, intent, "writeCsv");
+                startActivityForResult(call, intent, "writeDocument");
             } catch (RuntimeException error) {
                 call.reject("Could not open Android’s save-file picker.");
             }
@@ -73,7 +90,7 @@ public class ChamberFilesPlugin extends Plugin {
     }
 
     @ActivityCallback
-    private void writeCsv(PluginCall call, ActivityResult result) {
+    private void writeDocument(PluginCall call, ActivityResult result) {
         if (call == null) return;
         Intent data = result.getData();
         Uri destination = data != null ? data.getData() : null;
@@ -83,13 +100,17 @@ public class ChamberFilesPlugin extends Plugin {
         }
         getBridge().execute(() -> {
             try {
+                String workbook = call.getString("base64");
+                byte[] contents = workbook == null
+                    ? call.getString("csv").getBytes(StandardCharsets.UTF_8)
+                    : Base64.decode(workbook, Base64.NO_WRAP);
                 try (OutputStream output = getContext().getContentResolver().openOutputStream(destination, "w")) {
                     if (output == null) throw new IOException("Destination unavailable");
-                    output.write(call.getString("csv").getBytes(StandardCharsets.UTF_8));
+                    output.write(contents);
                 }
                 call.resolve(new JSObject().put("saved", true));
-            } catch (IOException | SecurityException error) {
-                call.reject("Could not write the CSV file.");
+            } catch (IOException | SecurityException | IllegalArgumentException error) {
+                call.reject("Could not write the file.");
             }
         });
     }

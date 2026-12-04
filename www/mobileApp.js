@@ -41,10 +41,13 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=numbered-cuts';
-import { bindChamberSettings } from './core/chamberSettings.js?v=csv-sharing';
+import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notifications';
 import { bindCalendar } from './core/calendar.js';
+import { bindNotifications } from './core/notifications.js';
+import { exportWorkspace } from './core/workspaceExport.js';
 
 let chamberSettings;
+let notifications;
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
@@ -1067,6 +1070,7 @@ function renderAll() {
   renderTopAndNav();
   renderSummaryStrip();
   renderCutsGrid();
+  notifications?.refresh();
   if (!document.getElementById('inspector-sheet').classList.contains('hidden')) {
     renderInspectorSheet();
   }
@@ -2405,6 +2409,38 @@ function bindUIEvents() {
     },
   });
   bindDialogBackdrop(chamberSettings.dialog);
+  notifications = bindNotifications({
+    getWorkspace: () => ({ cuts: state.cuts, chambers: state.chambers, getReadings: chamberSettings.getReadings }),
+    openAlert({ zone, cutId }) {
+      setActiveTab(zone);
+      if (cutId && state.cuts.some(cut => cut.id === cutId && cut.zone === zone && cut.status === 'active')) {
+        state.selectedCutId = cutId;
+        gridHighlightSelected(cutId);
+        openInspectorSheet();
+      }
+    },
+  });
+  bindDialogBackdrop(notifications.dialog);
+  document.getElementById('btn-notifications').addEventListener('click', () => {
+    accountMenu.close();
+    notifications.open();
+  });
+  const exportButton = document.getElementById('btn-workspace-export');
+  const exportStatus = document.getElementById('workspace-export-status');
+  exportButton.addEventListener('click', async () => {
+    const userId = state.session?.user?.id;
+    if (!userId) return;
+    exportButton.disabled = true;
+    exportStatus.textContent = 'Preparing workbook…';
+    try {
+      const message = await exportWorkspace(userId);
+      if (state.session?.user?.id === userId) exportStatus.textContent = message;
+    } catch (error) {
+      if (state.session?.user?.id === userId) exportStatus.textContent = error.message || 'Could not export the workspace.';
+    } finally {
+      exportButton.disabled = false;
+    }
+  });
   document.getElementById('btn-chamber-settings').addEventListener('click', () => {
     accountMenu.close();
     chamberSettings.open();
@@ -2733,12 +2769,18 @@ function bindUIEvents() {
 
 async function syncAuthScreen(session) {
   const sameUser = session && state.session?.user?.id === session.user?.id;
+  if (!sameUser) {
+    state.cuts = [];
+    state.chambers = [];
+  }
   state.session = session;
+  notifications?.setUser(session?.user?.id || null);
   chamberSettings?.setUser(session?.user?.id || null);
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
 
   if (!session) {
+    document.getElementById('workspace-export-status').textContent = '';
     document.getElementById('account-menu').close();
     document.getElementById('voice-assistant').close();
     authScreen.classList.remove('hidden');

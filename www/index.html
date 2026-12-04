@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=chamber-visuals" />
+  <link rel="stylesheet" href="./mobile.css?v=workspace-notifications" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -62,6 +62,7 @@
             <circle cx="12" cy="8" r="3.3" />
             <path d="M5 20v-1a7 5 0 0 1 14 0v1" />
           </svg>
+          <span id="notification-badge" class="notification-badge" hidden></span>
         </button>
       </div>
     </header>
@@ -498,7 +499,24 @@
       </label>
     </section>
     <button id="btn-chamber-settings" type="button" class="btn-secondary">Chamber settings</button>
+    <button id="btn-notifications" type="button" class="btn-secondary">Notifications</button>
+    <button id="btn-workspace-export" type="button" class="btn-secondary">Export workspace to Excel</button>
+    <p id="workspace-export-status" class="sheet-meta" role="status"></p>
     <button id="btn-sign-out" type="button" class="btn-secondary">Sign out</button>
+  </dialog>
+
+  <dialog id="notifications" class="app-dialog" aria-labelledby="notifications-title">
+    <div class="modal-head">
+      <h2 id="notifications-title" class="modal-title">Notifications</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close notifications">✕</button></form>
+    </div>
+    <div id="notification-list" class="stack-gap"></div>
+    <details>
+      <summary>In-app notification settings</summary>
+      <label class="account-setting"><span>Cuts due or at target</span><input type="checkbox" data-alert-kind="cuts"></label>
+      <label class="account-setting"><span>Fermentation timer</span><input type="checkbox" data-alert-kind="fermentation"></label>
+      <label class="account-setting"><span>Temperature and humidity out of range</span><input type="checkbox" data-alert-kind="sensors"></label>
+    </details>
   </dialog>
 
   <dialog id="chamber-settings" class="app-dialog" aria-labelledby="chamber-settings-title">
@@ -613,6 +631,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=chamber-visuals"></script>
+  <script type="module" src="./mobileApp.js?v=workspace-notifications"></script>
 </body>
 </html>
