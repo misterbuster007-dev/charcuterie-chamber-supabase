@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient.js';
 import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=curing-vocabulary';
 import { computeFridgeScheduleInfo } from './curingMath.js';
-import { parseVoiceCommand } from './voiceCommands.js?v=weight-reference';
+import { parseVoiceCommand } from './voiceCommands.js?v=natural-weight';
 import { createBrowserSpeech } from './browserSpeech.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing', fermentation: 'Fermentation' };
