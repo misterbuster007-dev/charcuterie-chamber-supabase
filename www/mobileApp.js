@@ -153,8 +153,8 @@ function renderProgressRing(pct, color = 'sky', label = '') {
   return `
     <div class="ring-overlay" style="--ring-accent:${stroke}" aria-hidden="true">
       <svg class="ring-svg" viewBox="0 0 32 32">
-        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="3.5"/>
-        <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="3.5"
+        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="2.25"/>
+        <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.25"
           stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/>
       </svg>
       ${label ? `<span class="ring-label">${label}</span>` : ''}
@@ -172,8 +172,8 @@ function renderHangingStage(cut, completionPct, ringColor) {
       </div>
       <div class="cut-visual-wrap" style="height: ${dim.heightPx}px;">
         ${renderCutArtwork(dim.artwork, dim.widthPx, dim.heightPx)}
-        ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
       </div>
+      ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
     </div>
   `;
 }
@@ -2349,7 +2349,6 @@ function bindCutPickers() {
   bindChoicePicker('new-cure-method', 'Curing method');
   bindChoicePicker('prep-hang-zone', 'Destination chamber');
   bindChoicePicker('pull-mode', 'Choose an action');
-  bindChoicePicker('account-theme', 'Choose theme');
   bindChoicePicker('recipe-zone', 'Starting chamber');
   bindChoicePicker('recipe-artwork', 'Choose artwork');
   bindChoicePicker('recipe-cure-method', 'Curing method');
@@ -2399,16 +2398,28 @@ function bindUIEvents() {
 
   const accountMenu = document.getElementById('account-menu');
   const theme = document.getElementById('account-theme');
+  const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+  const themeModes = ['system', 'dark', 'light'];
+  let themeMode = 'system';
   try {
-    theme.value = localStorage.getItem('curing-chamber.theme') === 'light' ? 'light' : 'dark';
+    const saved = localStorage.getItem('curing-chamber.theme');
+    if (themeModes.includes(saved)) themeMode = saved;
   } catch {
-    theme.value = 'dark';
+    // The device preference is still available when storage is disabled.
   }
-  document.documentElement.dataset.theme = theme.value;
-  theme.addEventListener('change', () => {
-    document.documentElement.dataset.theme = theme.value;
+  const renderTheme = () => {
+    document.documentElement.dataset.theme = themeMode === 'system'
+      ? (systemTheme.matches ? 'dark' : 'light') : themeMode;
+    theme.textContent = themeMode[0].toUpperCase() + themeMode.slice(1);
+    theme.setAttribute('aria-label', `Theme: ${theme.textContent}. Tap to change.`);
+  };
+  renderTheme();
+  systemTheme.addEventListener('change', renderTheme);
+  theme.addEventListener('click', () => {
+    themeMode = themeModes[(themeModes.indexOf(themeMode) + 1) % themeModes.length];
+    renderTheme();
     try {
-      localStorage.setItem('curing-chamber.theme', theme.value);
+      localStorage.setItem('curing-chamber.theme', themeMode);
     } catch {
       showToast('Theme changed for this session.');
     }

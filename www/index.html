@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=preset-recipes" />
+  <link rel="stylesheet" href="./mobile.css?v=ring-theme" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -506,12 +506,10 @@
         <span>Play welcome animation</span>
         <input id="account-play-welcome" type="checkbox" role="switch" checked>
       </label>
-      <label class="field-label">Theme
-        <select id="account-theme" class="input-field">
-          <option value="dark">Dark</option>
-          <option value="light">Light</option>
-        </select>
-      </label>
+      <div class="account-setting">
+        <span>Theme</span>
+        <button id="account-theme" class="btn-secondary" type="button">System</button>
+      </div>
     </section>
     <button id="btn-chamber-settings" type="button" class="btn-secondary">Chamber settings</button>
     <button id="btn-notifications" type="button" class="btn-secondary">Notifications</button>
@@ -802,6 +800,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=preset-recipes"></script>
+  <script type="module" src="./mobileApp.js?v=ring-theme"></script>
 </body>
 </html>
