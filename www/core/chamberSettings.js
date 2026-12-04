@@ -1,6 +1,6 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
-import { bindSensorHistory } from './sensorHistory.js';
+import { bindSensorHistory } from './sensorHistory.js?v=history-layout';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);

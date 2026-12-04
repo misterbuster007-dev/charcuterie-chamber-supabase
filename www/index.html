@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=sensor-history" />
+  <link rel="stylesheet" href="./mobile.css?v=history-layout" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -558,7 +558,9 @@
       <button type="button" class="btn-secondary" data-history-days="7">7 days</button>
       <button type="button" class="btn-secondary" data-history-days="30">30 days</button>
     </div>
-    <canvas id="sensor-history-chart" width="640" height="320" aria-label="Sensor readings over time" role="img" hidden></canvas>
+    <div id="sensor-history-plot" class="sensor-history-plot">
+      <canvas id="sensor-history-chart" width="640" height="320" aria-label="Sensor readings over time" role="img" hidden></canvas>
+    </div>
     <p id="sensor-history-status" class="sheet-meta" role="status"></p>
     <button id="sensor-history-export" type="button" class="btn-secondary" disabled>Export CSV</button>
   </dialog>
@@ -600,6 +602,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=ha-addon"></script>
+  <script type="module" src="./mobileApp.js?v=history-layout"></script>
 </body>
 </html>

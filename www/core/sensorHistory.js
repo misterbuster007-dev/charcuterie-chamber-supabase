@@ -10,6 +10,7 @@ export function bindSensorHistory() {
   const field = id => document.getElementById(id);
   const dialog = field('sensor-history');
   const chart = field('sensor-history-chart');
+  const plot = field('sensor-history-plot');
   const status = field('sensor-history-status');
   const exportButton = field('sensor-history-export');
   let zone;
@@ -68,7 +69,7 @@ export function bindSensorHistory() {
     const current = ++request;
     rows = [];
     exportButton.disabled = true;
-    chart.hidden = true;
+    plot.setAttribute('aria-busy', 'true');
     status.textContent = 'Loading history…';
     const now = new Date();
     const since = new Date(now);
@@ -78,12 +79,15 @@ export function bindSensorHistory() {
       chamber_zone: zone, sensor_kind: kind, from_time: since.toISOString(),
     });
     if (current !== request || !dialog.open) return;
+    plot.setAttribute('aria-busy', 'false');
     if (error) {
+      chart.hidden = true;
       status.textContent = 'Could not load sensor history.';
       return;
     }
     rows = Array.isArray(data) ? data.filter(row => Number.isFinite(row[1])) : [];
     if (!rows.length) {
+      chart.hidden = true;
       status.textContent = 'No readings recorded in this range yet.';
       return;
     }
@@ -121,6 +125,7 @@ export function bindSensorHistory() {
       zone = chamber;
       kind = metric;
       days = 1;
+      chart.hidden = true;
       for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.historyDays === '1'));
       field('sensor-history-title').textContent = `${labels[kind].title} history`;
       dialog.showModal();
