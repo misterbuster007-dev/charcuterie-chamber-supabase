@@ -13,6 +13,9 @@ export function bindSensorHistory() {
   const plot = field('sensor-history-plot');
   const status = field('sensor-history-status');
   const exportButton = field('sensor-history-export');
+  const exportStatus = field('sensor-history-export-status');
+  const exportFallback = field('sensor-history-export-fallback');
+  const exportText = field('sensor-history-export-text');
   let zone;
   let kind;
   let days = 1;
@@ -69,6 +72,10 @@ export function bindSensorHistory() {
     const current = ++request;
     rows = [];
     exportButton.disabled = true;
+    exportStatus.textContent = '';
+    exportFallback.hidden = true;
+    exportFallback.open = false;
+    exportText.value = '';
     plot.setAttribute('aria-busy', 'true');
     status.textContent = 'Loading history…';
     const now = new Date();
@@ -106,17 +113,60 @@ export function bindSensorHistory() {
       load();
     });
   }
-  exportButton.addEventListener('click', () => {
+  exportButton.addEventListener('click', async () => {
     if (!rows.length) return;
     const csv = [`interval_start_utc,measured_at_utc,${kind}`, ...rows.map(([bucket, value, measured]) =>
       `${new Date(bucket).toISOString()},${new Date(measured).toISOString()},${value}`
     )].join('\r\n');
+    const name = `${zone}-${kind}-history.csv`;
+    const native = window.Capacitor?.isNativePlatform?.() === true;
+    const files = window.Capacitor?.Plugins?.ChamberFiles;
+    if (native && typeof files?.saveCsv === 'function') {
+      exportButton.disabled = true;
+      try {
+        const result = await files.saveCsv({ name, csv });
+        exportStatus.textContent = result.saved ? `Saved ${name}.` : 'Save canceled.';
+      } catch {
+        exportStatus.textContent = 'Could not save the file. You can copy the CSV below.';
+        exportText.value = csv;
+        exportFallback.hidden = false;
+        exportFallback.open = true;
+      } finally {
+        exportButton.disabled = !rows.length;
+      }
+      return;
+    }
+
+    if (native) {
+      exportText.value = csv;
+      exportFallback.hidden = false;
+      exportFallback.open = true;
+      exportStatus.textContent = 'Copy the CSV below, or update the APK to save it as a file.';
+      return;
+    }
+
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${zone}-${kind}-history.csv`;
+    link.download = name;
+    link.hidden = true;
+    document.body.append(link);
     link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    exportStatus.textContent = `Download requested for ${name}.`;
+    exportText.value = csv;
+    exportFallback.hidden = false;
+  });
+  field('sensor-history-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(exportText.value);
+      exportStatus.textContent = 'CSV copied.';
+    } catch {
+      exportText.focus();
+      exportText.select();
+      exportStatus.textContent = 'Select Copy to copy the CSV.';
+    }
   });
   dialog.addEventListener('close', () => { request += 1; });
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });

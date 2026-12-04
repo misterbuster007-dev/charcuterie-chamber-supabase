@@ -563,6 +563,14 @@
     </div>
     <p id="sensor-history-status" class="sheet-meta" role="status"></p>
     <button id="sensor-history-export" type="button" class="btn-secondary" disabled>Export CSV</button>
+    <p id="sensor-history-export-status" class="sheet-meta" role="status"></p>
+    <details id="sensor-history-export-fallback" hidden>
+      <summary>Copy CSV instead</summary>
+      <label class="field-label">CSV data
+        <textarea id="sensor-history-export-text" class="input-field mono" rows="3" readonly></textarea>
+      </label>
+      <button id="sensor-history-copy" type="button" class="btn-secondary">Copy CSV</button>
+    </details>
   </dialog>
 
   <dialog id="app-calendar" class="app-dialog" aria-labelledby="calendar-month">
@@ -602,6 +610,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=history-layout"></script>
+  <script type="module" src="./mobileApp.js?v=csv-export"></script>
 </body>
 </html>
