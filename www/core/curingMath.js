@@ -267,6 +267,7 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
       window48hText: "—",
       window72hText: "—",
       badgeText: `0% · 0.0h / ${targetHours}h`,
+      checkLabel: 'No start time',
       statusLabel: "Fermentation — awaiting start",
       tone: "amber",
     };
@@ -296,6 +297,7 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
     window48hText: formatShortDateTime(date48),
     window72hText: formatShortDateTime(date72),
     badgeText: `${Math.round(progressPct)}% · ${elapsedHours.toFixed(1)}h / ${targetHours}h`,
+    checkLabel: remainingHours === 0 ? 'Check due' : `Check in ${Math.ceil(remainingHours)}h`,
     statusLabel,
     tone,
   };

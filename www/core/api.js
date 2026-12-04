@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient.js';
-import { getExplicitCutArtwork } from './cutArtwork.js';
+import { getExplicitCutArtwork } from './cutArtwork.js?v=chamber-summary';
 import {
   todayIsoDate,
   formatOffsetIsoDate,

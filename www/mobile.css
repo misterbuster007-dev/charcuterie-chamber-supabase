@@ -227,6 +227,46 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
+.summary-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+
+.summary-table th,
+.summary-table td {
+  padding: 2px 4px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.summary-table th {
+  position: sticky;
+  top: 0;
+  color: var(--muted);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.summary-table :is(th, td):not(:first-child) {
+  text-align: right;
+}
+
+.summary-table--curing :is(th, td):nth-child(2) {
+  width: 70px;
+}
+
+.summary-table--curing :is(th, td):last-child {
+  width: 104px;
+}
+
+.summary-table--fridge :is(th, td):not(:first-child) {
+  width: 78px;
+}
+
 .summary-row {
   display: flex;
   justify-content: space-between;
@@ -1157,6 +1197,16 @@ body.is-dragging-cut .edge-guide {
   flex-direction: column;
   gap: 6px;
   margin-top: 8px;
+}
+
+#sheet-history-list {
+  max-height: 12rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#sheet-history-list .history-row {
+  flex-shrink: 0;
 }
 
 .history-row {

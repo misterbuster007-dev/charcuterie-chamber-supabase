@@ -15,7 +15,7 @@ import {
   pullCutToFridge,
   completeCut,
   restoreCutToActive,
-} from './core/api.js';
+} from './core/api.js?v=chamber-summary';
 import {
   pad2,
   formatShortSlashedDate,
@@ -30,13 +30,13 @@ import {
   computeCutMetrics,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
-} from './core/curingMath.js';
+} from './core/curingMath.js?v=chamber-summary';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
   getCutArtwork,
   getExplicitCutArtwork,
-} from './core/cutArtwork.js';
+} from './core/cutArtwork.js?v=chamber-summary';
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
@@ -437,7 +437,7 @@ function renderSummaryStrip() {
             const w = getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || 0;
             const m = computeCutMetrics(c, c.logs);
             const lossLabel = Number(c.start_weight_g) > 0 && w > 0 ? ` • ${m.lossPct.toFixed(1)}%` : '';
-            return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g${lossLabel}` : 'Completed'}</span></div>`;
+            return `<div class="summary-row"><strong>${escapeCardName(c.name)}</strong><span class="mono">${w > 0 ? `${w}g${lossLabel}` : 'Completed'}</span></div>`;
           })
           .join('')
       : `<div class="summary-row"><span class="mono" style="color:var(--muted)">No completed cuts yet.</span></div>`;
@@ -466,20 +466,22 @@ function renderSummaryStrip() {
   }
 
   if (state.activeTab === 'fridge') {
-    const totalMeatG = cuts.reduce((sum, c) => sum + (getLatestCutWeight(c, c.logs) || 0), 0);
+    const schedule = cuts.map(cut => ({ cut, ...computeFridgeScheduleInfo(cut) }))
+      .sort((a, b) => (a.daysRemaining ?? Infinity) - (b.daysRemaining ?? Infinity));
     strip.innerHTML = `
       <div class="summary-totals">
         <span>EQ Fridge: <strong>${cuts.length}</strong></span>
-        <span>Total: <strong style="color:var(--sky)">${totalMeatG.toFixed(0)}g</strong></span>
+        <span>Due: <strong>${schedule.filter(item => item.daysRemaining !== null && item.daysRemaining <= 0).length}</strong></span>
       </div>
       <div class="summary-scroll-body">
-        ${cuts
-          .map((c) => {
-            const sched = computeFridgeScheduleInfo(c);
-            const w = getLatestCutWeight(c, c.logs);
-            return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${w > 0 ? `${w}g • ` : ''}${sched.countdownLabel}</span></div>`;
-          })
-          .join('')}
+        <table class="summary-table summary-table--fridge">
+          <thead><tr><th scope="col">Cut</th><th scope="col">Target date</th><th scope="col">Timing</th></tr></thead>
+          <tbody>${schedule.map(({ cut, daysRemaining, countdownLabel }) => {
+            const date = formatShortSlashedDate(parseIsoDateOnly(cut.ready_date));
+            const timing = daysRemaining === null ? '—' : countdownLabel;
+            return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono">${date || 'No date'}</td><td class="mono">${timing}</td></tr>`;
+          }).join('')}</tbody>
+        </table>
       </div>
     `;
     return;
@@ -495,7 +497,7 @@ function renderSummaryStrip() {
         ${cuts
           .map((c) => {
             const f = computeFermentationInfo(c);
-            return `<div class="summary-row"><strong>${c.name}</strong><span class="mono">${f ? f.badgeText : '48–72h'}</span></div>`;
+            return `<div class="summary-row"><strong>${escapeCardName(c.name)}</strong><span class="mono">${f?.checkLabel || 'No start time'}</span></div>`;
           })
           .join('')}
       </div>
@@ -520,14 +522,22 @@ function renderSummaryStrip() {
       <span>Target: <strong style="color:var(--emerald)">${expTotal.toFixed(0)}g</strong></span>
     </div>
     <div class="summary-scroll-body">
-      ${cuts
-        .map((c) => {
+      <table class="summary-table summary-table--curing">
+        <thead><tr><th scope="col">Cut</th><th scope="col">Weight loss</th><th scope="col">Est. finish</th></tr></thead>
+        <tbody>${cuts.map((c) => {
           const m = computeCutMetrics(c, c.logs);
-          return `<div class="summary-row"><span>${c.name}</span><span class="mono">${m.lossPct.toFixed(1)}% • ${m.estFinishText}</span></div>`;
-        })
-        .join('')}
+          const estimate = m.estFinishText === 'Pending' ? 'Awaiting trend' : m.estFinishText;
+          return `<tr><td>${escapeCardName(c.name)}</td><td class="mono">${m.lossPct.toFixed(1)}%</td><td class="mono">${estimate}</td></tr>`;
+        }).join('')}</tbody>
+      </table>
     </div>
   `;
+}
+
+function escapeCardName(name) {
+  const text = document.createElement('span');
+  text.textContent = name || '';
+  return text.innerHTML;
 }
 
 function renderCutsGrid() {
@@ -570,6 +580,7 @@ function renderCutsGrid() {
       .map((cut) => {
         const isSelected = cut.id === state.selectedCutId;
         const w = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
+        const startWeight = Number(cut.start_weight_g);
         return `
           <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
@@ -578,8 +589,12 @@ function renderCutsGrid() {
             </div>
             ${renderCompletedStage(cut)}
             <div class="cut-card-info">
-              <div class="cut-name">${cut.name}</div>
-              <div class="cut-weight cut-weight--final">${w > 0 ? `${w}g` : 'Completed'}</div>
+              <div class="cut-name">${escapeCardName(cut.name)}</div>
+              <div class="cut-weight">
+                <span class="cut-weight-reference" title="Starting weight">${startWeight > 0 ? `${startWeight}g` : '—'}</span>
+                <span class="cut-weight-reference" aria-hidden="true">→</span>
+                <span class="cut-weight--final" title="Final weight">${w > 0 ? `${w}g` : '—'}</span>
+              </div>
             </div>
           </div>
         `;
@@ -612,7 +627,7 @@ function renderCutsGrid() {
             </div>
             ${renderFridgeStage(cut)}
             <div class="cut-card-info">
-              <div class="cut-name">${cut.name}</div>
+              <div class="cut-name">${escapeCardName(cut.name)}</div>
               <div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>
               <div class="cut-meta cut-meta--countdown">${sched.countdownLabel}</div>
               ${formattedReady ? `<div class="cut-meta">Target: ${formattedReady}</div>` : ''}
@@ -631,17 +646,17 @@ function renderCutsGrid() {
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
           <div class="cut-card-top">
             <span>${formatShortDate(cut.start_date)}</span>
-            <span class="pill-badge ${tone}">${m.lossPct.toFixed(1)}%</span>
+            <span class="pill-badge ${ferment?.checkLabel === 'Check due' ? 'amber' : tone}">${ferment?.checkLabel || `${m.lossPct.toFixed(1)}%`}</span>
           </div>
           ${renderHangingStage(cut, completionPct, tone)}
           <div class="cut-card-info">
-            <div class="cut-name">${cut.name}</div>
+            <div class="cut-name">${escapeCardName(cut.name)}</div>
             <div class="cut-weight">
               <span title="Current weight">${w > 0 ? `${w}g` : '—'}</span>
               <span class="cut-weight-reference" aria-hidden="true">/</span>
               <span class="cut-weight-reference" title="Starting weight">${startWeight > 0 ? `${startWeight}g` : '—'}</span>
             </div>
-            <div class="cut-meta">${ferment ? ferment.badgeText : `Target: ${m.targetWeight}g`}</div>
+            <div class="cut-meta">${ferment ? `Weight loss: ${m.lossPct.toFixed(1)}%` : `Target: ${m.targetWeight}g`}</div>
           </div>
         </div>
       `;
@@ -933,7 +948,6 @@ document.getElementById('btn-save-ferment-hours')?.addEventListener('click', asy
       if (!confirmed) return;
       await deleteWeightLog(logId, targetCutId);
       await refreshWorkspace();
-      showToast('Deleted weight log.');
     });
   });
 }
@@ -1300,7 +1314,7 @@ function bindSheetSwipeToClose() {
   panel.addEventListener(
     'touchstart',
     (e) => {
-      if (sheet.classList.contains('hidden') || e.touches.length !== 1) return;
+      if (sheet.classList.contains('hidden') || e.touches.length !== 1 || e.target.closest('#sheet-history-list')) return;
       const t = e.touches[0];
       state.sheetSwipe = {
         startY: t.clientY,
@@ -1868,7 +1882,6 @@ function bindGlobalDrag() {
           if (state.selectedCutId === cut.id) state.selectedCutId = '';
           ensureSelectedCut();
           renderAll();
-          showToast(`Deleted "${cut.name}".`);
         } catch (err) {
           console.error('Failed to delete cut:', err);
           alert(err.message || 'Failed to delete cut.');
@@ -1898,7 +1911,6 @@ function bindGlobalDrag() {
         state.activeTab = landedTab;
         state.selectedCutId = cut.id;
         await refreshWorkspace();
-        showToast(`Restored "${cut.name}" to ${chamberDisplayLabel(landedTab)}.`);
         return;
       }
 
@@ -2249,7 +2261,6 @@ function bindUIEvents() {
       document.getElementById('sheet-log-note').value = '';
       await refreshWorkspace();
       closeInspectorSheet(true);
-      showToast(`Logged ${weightG}g for "${cut.name}".`);
     } catch (err) {
       showToast(err.message);
     }
@@ -2275,14 +2286,12 @@ function bindUIEvents() {
       state.activeTab = cut.zone || 'curing';
       closeInspectorSheet(false);
       await refreshWorkspace();
-      showToast(`Restored "${cut.name}".`);
       return;
     }
     if (cut.zone === 'fridge') {
       await completeCut(cut);
       closeInspectorSheet(false);
       await refreshWorkspace();
-      showToast(`Completed "${cut.name}".`);
     } else {
       openPullModalForCut(cut, 'finish_complete');
     }
@@ -2305,7 +2314,6 @@ function bindUIEvents() {
     await deleteCut(cut.id);
     closeInspectorSheet(false);
     await refreshWorkspace();
-    showToast(`Deleted "${cut.name}".`);
   });
 
   /* Add Cut Modal */
@@ -2343,7 +2351,6 @@ function bindUIEvents() {
       state.activeTab = zone;
       state.selectedCutId = created.id;
       await refreshWorkspace();
-      showToast(`Added "${created.name}".`);
     } catch (err) {
       showToast(err.message);
     }
@@ -2377,7 +2384,6 @@ function bindUIEvents() {
       closeInspectorSheet(false);
       state.activeTab = zone;
       await refreshWorkspace();
-      showToast(`Hung "${cut.name}".`);
     } catch (err) {
       showToast(err.message);
     }
@@ -2401,7 +2407,6 @@ function bindUIEvents() {
 
     if (mode === 'finish_complete') {
       await completeCut(cut, notes);
-      showToast(`Completed "${cut.name}".`);
     } else {
       const days = parseInt(document.getElementById('pull-eq-days').value, 10) || 7;
       const readyDate = document.getElementById('pull-eq-ready-date').value || formatOffsetIsoDate(days);
@@ -2430,7 +2435,6 @@ function bindUIEvents() {
         await placeCutAtTargetPosition(cut.id, 'fridge', dropTargetId, dropSide);
       }
       await refreshWorkspace();
-      showToast(`Moved "${cut.name}" to EQ Fridge.`);
       return;
     }
 
@@ -2476,7 +2480,6 @@ function bindUIEvents() {
       await updateCut(cut.id, patch);
       document.getElementById('edit-cut-modal').classList.add('hidden');
       await refreshWorkspace();
-      showToast(`Updated "${patch.name}".`);
     } catch (err) {
       showToast(err.message);
     }

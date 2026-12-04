@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="84" height="114" viewBox="0 0 84 114">
+          <defs>
+<linearGradient id="curedRoseMuscle" x1="12%" y1="5%" x2="88%" y2="95%">
+          <stop offset="0%" stop-color="#e37c72" />
+          <stop offset="35%" stop-color="#c64e44" />
+          <stop offset="75%" stop-color="#9e3229" />
+          <stop offset="100%" stop-color="#6e1b15" />
+        </linearGradient>
+<linearGradient id="ivoryFatGrad" x1="10%" y1="0%" x2="90%" y2="100%">
+          <stop offset="0%" stop-color="#fffbf5" />
+          <stop offset="55%" stop-color="#f6e6d8" />
+          <stop offset="100%" stop-color="#e1c7b5" />
+        </linearGradient>
+<linearGradient id="boneGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff" />
+          <stop offset="60%" stop-color="#f2eadc" />
+          <stop offset="100%" stop-color="#d4c3ac" />
+        </linearGradient>
+<radialGradient id="softShade" cx="42%" cy="48%" r="58%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16" />
+          <stop offset="65%" stop-color="#2b0805" stop-opacity="0.12" />
+          <stop offset="100%" stop-color="#2b0805" stop-opacity="0.48" />
+        </radialGradient>
+</defs>
+          <defs>
+            <clipPath id="legHookClip">
+              <path d="M43 12
+                       C51 12, 57 14, 57 18
+                       C56 27, 55 38, 56 47
+                       C58 57, 65 66, 66 78
+                       C67 90, 60 99, 51 106
+                       C45 110, 37 112, 31 110
+                       C25 108, 22 100, 21 90
+                       C19 76, 22 63, 27 51
+                       C32 39, 36 27, 38 17
+                       C39 14, 40 12, 43 12 Z" />
+            </clipPath>
+          </defs>
+
+          <g>
+            <rect x="38.2" y="2" width="7.8" height="13" rx="3.2" fill="url(#boneGrad)" stroke="#5c4d3e" stroke-width="1.6" />
+            <ellipse cx="42.1" cy="3.2" rx="4.8" ry="2.2" fill="#fffdf9" stroke="#5c4d3e" stroke-width="1.4" />
+          </g>
+
+          <g clip-path="url(#legHookClip)">
+            <rect x="16" y="11" width="54" height="102" fill="url(#ivoryFatGrad)" />
+            <path d="M37 19 C46 22, 49 36, 46 51 C43 58, 34 57, 33 46 C32 34, 34 22, 37 19 Z"
+                  fill="url(#curedRoseMuscle)" />
+            <path d="M48 31 C55 36, 56 49, 51 57 C46 60, 45 50, 46 40 Z"
+                  fill="#c7453c" fill-opacity="0.92" />
+            <path d="M44 59 C55 56, 65 63, 65 76 C65 86, 55 91, 46 85 C39 80, 39 63, 44 59 Z"
+                  fill="url(#curedRoseMuscle)" />
+            <path d="M24 64 C33 59, 42 61, 43 71 C44 82, 35 92, 26 95 C20 96, 19 72, 24 64 Z"
+                  fill="url(#curedRoseMuscle)" />
+            <path d="M30 88 C41 84, 52 88, 50 98 C48 106, 36 110, 29 106 C25 102, 26 92, 30 88 Z"
+                  fill="#a63128" />
+            <path d="M45 67 C52 66, 57 71, 56 79 M26 72 C32 70, 36 76, 33 85"
+                  fill="none" stroke="#fff2ea" stroke-opacity="0.5" stroke-width="1.7" stroke-linecap="round" />
+            <circle cx="38.5" cy="85" r="5.7" fill="url(#boneGrad)" stroke="#762f27" stroke-width="1.4" />
+            <circle cx="38.5" cy="85" r="2.7" fill="#c9493f" />
+            <rect x="16" y="11" width="54" height="102" fill="url(#softShade)" />
+          </g>
+
+          <path d="M43 12
+                   C51 12, 57 14, 57 18
+                   C56 27, 55 38, 56 47
+                   C58 57, 65 66, 66 78
+                   C67 90, 60 99, 51 106
+                   C45 110, 37 112, 31 110
+                   C25 108, 22 100, 21 90
+                   C19 76, 22 63, 27 51
+                   C32 39, 36 27, 38 17
+                   C39 14, 40 12, 43 12 Z"
+                fill="none" stroke="#64322a" stroke-width="2" stroke-linejoin="round" />
+        </svg>
