@@ -9,6 +9,9 @@ const cutThenWeight = new RegExp(
 const originalThenNew = new RegExp(
   String.raw`^(.+?)\s+${startingPattern}\s*[,.;]?\s*(?:is\s+now|now\s+is|now|is)\s+${weightPattern}$`, 'i',
 );
+const startingWeightFirst = new RegExp(
+  String.raw`^${weightPattern}\s+(.+?)\s*[,.;]?\s+(?:is\s+now|now\s+is|now|is)\s+${weightPattern}$`, 'i',
+);
 const missingNewWeight = new RegExp(String.raw`^(.+?)\s+${startingPattern}\s+(?:is(?:\s+now)?|now)$`, 'i');
 const newWeightReply = new RegExp(String.raw`^(?:now\s+|is\s+)?${weightPattern}$`, 'i');
 const originalAtEnd = new RegExp(String.raw`^(.+?)\s+${startingPattern}$`, 'i');
@@ -60,6 +63,15 @@ export function parseVoiceCommand(text, awaitingCut = false, awaitingWeight = fa
       cutName: weighIn[1].trim(),
       startingWeightG: grams(weighIn[2], weighIn[3]),
       weightG: grams(weighIn[4], weighIn[5]),
+    };
+  }
+  const startingFirst = command.match(startingWeightFirst);
+  if (startingFirst) {
+    return {
+      type: 'log_weight',
+      startingWeightG: grams(startingFirst[1], startingFirst[2]),
+      cutName: startingFirst[3].trim(),
+      weightG: grams(startingFirst[4], startingFirst[5]),
     };
   }
   const incompleteWeighIn = command.match(missingNewWeight);

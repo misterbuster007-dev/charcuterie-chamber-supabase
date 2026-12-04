@@ -207,6 +207,23 @@ body {
   white-space: pre-line;
 }
 
+#voice-assistant {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#voice-command-form {
+  display: grid;
+  gap: 12px;
+}
+
+#voice-command-form .two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
 #voice-options {
   max-height: 34dvh;
   overflow-y: auto;

@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient.js';
 import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=spoken-cut-names';
 import { computeFridgeScheduleInfo } from './curingMath.js';
-import { parseVoiceCommand } from './voiceCommands.js?v=starting-weight';
+import { parseVoiceCommand } from './voiceCommands.js?v=android-voice';
 import { createBrowserSpeech } from './browserSpeech.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing', fermentation: 'Fermentation' };
@@ -20,7 +20,8 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   let confirmPending = null;
   let recorder = null;
   let browserSpeech = null;
-  const browserConversation = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const nativeApp = window.Capacitor?.isNativePlatform?.() === true;
+  const browserConversation = !nativeApp && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
   let conversation = false;
   let spokenReply = null;
   let replyStarted = false;
@@ -263,7 +264,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     }
     if (busy) return;
     const speechGeneration = generation;
-    const speech = createBrowserSpeech({
+    const speech = browserConversation ? createBrowserSpeech({
       onText(text) {
         if (browserSpeech === speech && speechGeneration === generation && dialog.open) send({ text });
       },
@@ -278,7 +279,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
         playReply();
         listenAgain();
       },
-    });
+    }) : null;
     if (speech) {
       try {
         speech.start();
