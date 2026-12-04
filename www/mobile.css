@@ -11,8 +11,9 @@
   --sky: #38bdf8;
   --emerald: #34d399;
   --rose: #fb7185;
-  --violet: #c4b5fd;
-  --add-button-size: 48px;
+  --teal: #5eead4;
+  --add-button-size: 44px;
+  --add-button-ink: #0b1120;
   --add-notch-radius: calc(var(--add-button-size) / 2 + 5px);
 }
 
@@ -29,7 +30,8 @@
   --sky: #086c9a;
   --emerald: #087754;
   --rose: #a52c46;
-  --violet: #6841a2;
+  --teal: #087168;
+  --add-button-ink: #fff;
 }
 
 :root[data-theme="light"] .fridge-cabinet-shell {
@@ -46,7 +48,7 @@
 :root[data-theme="light"] :is(.btn-emerald, .pill-badge.emerald) { color: var(--emerald); }
 :root[data-theme="light"] :is(.btn-danger, .pill-badge.rose, .error-banner) { color: var(--rose); }
 :root[data-theme="light"] .pill-badge.amber { color: var(--amber); }
-:root[data-theme="light"] .pill-badge.violet { color: var(--violet); }
+:root[data-theme="light"] .pill-badge.teal { color: var(--teal); }
 
 .calendar-field {
   position: relative;
@@ -483,7 +485,7 @@ body {
 
 :is(.summary-loss, .weight-loss)[data-tone="amber"] { color: var(--amber); }
 :is(.summary-loss, .weight-loss)[data-tone="sky"] { color: var(--sky); }
-:is(.summary-loss, .weight-loss)[data-tone="violet"] { color: var(--violet); }
+:is(.summary-loss, .weight-loss)[data-tone="teal"] { color: var(--teal); }
 :is(.summary-loss, .weight-loss)[data-tone="emerald"] { color: var(--emerald); }
 :is(.summary-loss, .weight-loss)[data-tone="rose"] { color: var(--rose); }
 
@@ -1177,10 +1179,10 @@ body {
   border-color: rgba(251, 113, 133, 0.42);
 }
 
-.pill-badge.violet {
-  color: var(--violet);
-  background: rgba(167, 139, 250, 0.16);
-  border-color: rgba(167, 139, 250, 0.42);
+.pill-badge.teal {
+  color: var(--teal);
+  background: rgba(45, 212, 191, 0.16);
+  border-color: rgba(45, 212, 191, 0.42);
 }
 
 /* Edge-Drag Chamber Switch Guides */
@@ -1228,7 +1230,7 @@ body.is-dragging-cut .edge-guide {
 .bottom-nav {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr)) calc(2 * var(--add-notch-radius) + 10px) repeat(2, minmax(0, 1fr));
   align-items: center;
   gap: 5px;
   padding: 8px 9px calc(9px + env(safe-area-inset-bottom, 0px));
@@ -1247,7 +1249,7 @@ body.is-dragging-cut .edge-guide {
   border-radius: 999px;
   border: 0;
   background: var(--amber);
-  color: #0b1120;
+  color: var(--add-button-ink);
   font-size: 29px;
   font-weight: 700;
   line-height: 1;
@@ -1255,7 +1257,8 @@ body.is-dragging-cut .edge-guide {
   align-items: center;
   justify-content: center;
   align-self: start;
-  transform: translateY(-12px);
+  justify-self: center;
+  transform: translateY(calc(12px - var(--add-button-size) / 2));
   box-shadow: 0 10px 22px rgba(0, 0, 0, 0.55);
   cursor: pointer;
   touch-action: none;
@@ -1294,7 +1297,7 @@ body.is-dragging-cut .edge-guide {
 }
 
 .nav-label {
-  font-size: 10.5px;
+  font-size: clamp(8px, 2.4vw, 10.5px);
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
@@ -2044,7 +2047,7 @@ body.is-dragging-cut .drag-trash-zone {
   border: 0;
   border-radius: 50%;
   background: var(--amber);
-  color: #0b1120;
+  color: var(--add-button-ink);
   font-size: 29px;
   font-weight: 700;
   line-height: 1;

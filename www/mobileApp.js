@@ -33,7 +33,7 @@ import {
   computeFermentationInfo,
   getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=progress-colors';
+} from './core/curingMath.js?v=teal-progress';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -53,7 +53,7 @@ const TONE_HEX = {
   sky: '#38bdf8',
   emerald: '#34d399',
   rose: '#fb7185',
-  violet: '#c4b5fd',
+  teal: '#5eead4',
 };
 
 const state = {
@@ -239,7 +239,7 @@ function ensureBottomNavFourthTab() {
     btn.type = 'button';
     btn.className = 'nav-tab';
     btn.setAttribute('data-nav-tab', 'completed');
-    btn.innerHTML = `<span class="nav-label">Done</span>`;
+    btn.innerHTML = `<span class="nav-label">Completed<br>Cuts</span>`;
     nav.appendChild(btn);
   }
 }
@@ -433,7 +433,9 @@ const DEFAULT_SUMMARY_SORT = {
 };
 
 function getSummarySort() {
-  return state.summarySort[state.activeTab] || DEFAULT_SUMMARY_SORT[state.activeTab];
+  const saved = state.summarySort[state.activeTab];
+  if (state.activeTab === 'fermentation' && saved?.column === 'loss') return DEFAULT_SUMMARY_SORT.fermentation;
+  return saved || DEFAULT_SUMMARY_SORT[state.activeTab];
 }
 
 function renderSummarySortHeader(column, label) {
@@ -542,21 +544,19 @@ function renderSummaryStrip() {
   if (state.activeTab === 'fermentation') {
     const fermentationRows = sortSummaryRows(cuts.map(cut => {
       const ferment = computeFermentationInfo(cut);
-      const metrics = computeCutMetrics(cut, cut.logs);
       const timing = ferment?.remainingHours ?? null;
-      return { cut, name: cut.name, loss: metrics.lossPct, metrics, timing, timerTone: ferment?.tone };
+      return { name: cut.name, elapsed: timing === null ? null : ferment.elapsedHours, timing, timerTone: ferment?.tone };
     }));
     strip.innerHTML = `
       <div class="summary-totals">
         <span>Fermenting: <strong>${cuts.length}</strong></span>
-        <span style="color:var(--emerald)">20–24°C • 85–90% RH</span>
+        <span style="color:var(--emerald)">${escapeCardName(getChamberMeta('fermentation').env)}</span>
       </div>
       <div class="summary-scroll-body">
         <table class="summary-table summary-table--compact">
-          <thead><tr>${renderSummarySortHeader('name', 'Cut name')}${renderSummarySortHeader('loss', 'Weight loss')}${renderSummarySortHeader('timing', 'Timing')}</tr></thead>
-          <tbody>${fermentationRows.map(({ cut: c, metrics: m, timing, timerTone }) => {
-            const lossTone = getCutStageTone(c, m);
-            return `<tr><td>${escapeCardName(c.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-loss" data-tone="${timing === null ? '' : timerTone}">${formatCompactFermentationTiming(timing)}</td></tr>`;
+          <thead><tr>${renderSummarySortHeader('name', 'Cut name')}${renderSummarySortHeader('elapsed', 'Elapsed')}${renderSummarySortHeader('timing', 'Remaining')}</tr></thead>
+          <tbody>${fermentationRows.map(({ name, elapsed, timing, timerTone }) => {
+            return `<tr><td>${escapeCardName(name)}</td><td class="mono">${elapsed === null ? '—' : `${elapsed.toFixed(1)}h`}</td><td class="mono summary-loss" data-tone="${timing === null ? '' : timerTone}">${formatCompactFermentationTiming(timing)}</td></tr>`;
           }).join('')}</tbody>
         </table>
       </div>
@@ -2335,6 +2335,7 @@ function bindCutPickers() {
   bindChoicePicker('new-cure-method', 'Curing method');
   bindChoicePicker('prep-hang-zone', 'Destination chamber');
   bindChoicePicker('pull-mode', 'Choose an action');
+  bindChoicePicker('account-theme', 'Choose theme');
 }
 
 function bindUIEvents() {

@@ -274,7 +274,7 @@ export function computeFridgeScheduleInfo(cut, refIsoDate = todayIsoDate()) {
 export function getProgressTone(progressPct) {
   if (progressPct >= 100) return 'emerald';
   if (progressPct >= 70) return 'amber';
-  if (progressPct >= 25) return 'violet';
+  if (progressPct >= 25) return 'teal';
   return 'sky';
 }
 
