@@ -587,10 +587,11 @@ function renderSummaryStrip() {
           const date = m.estFinishDate;
           const days = date ? Math.round((date - today) / 86400000) : null;
           const timing = days > 0 ? `+${days}d` : days < 0 ? `−${Math.abs(days)}d` : 'Today';
-          const estimate = m.estDaysLeft === 0 ? 'Ready' : date ? `${formatShortSlashedDate(date).slice(0, 5)} <span>${timing}</span>` : 'Awaiting trend';
+          const estimate = m.estDaysLeft === 0 ? 'Ready' : date ? `${formatShortSlashedDate(date).slice(0, 5)} ${timing}` : 'Pending';
           const tone = summaryTimingTone(m.estDaysLeft === 0 ? 0 : days);
           const lossTone = getCutStageTone(cut, m);
-          return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing summary-timing--estimate" data-tone="${tone}">${estimate}</td></tr>`;
+          const hint = estimate === 'Pending' ? ' title="More weight history is needed to estimate the finish date"' : '';
+          return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing" data-tone="${tone}"${hint}>${estimate}</td></tr>`;
         }).join('')}</tbody>
       </table>
     </div>
@@ -1322,12 +1323,13 @@ function bindAddCutDismissGestures() {
 
 /* Live Finger-Pull Horizontal Drag Between Chambers */
 function bindChamberHorizontalSwipe() {
+  const shell = document.getElementById('app-shell');
   const scrollArea = document.getElementById('chamber-scroll-area');
-  if (!scrollArea) return;
+  if (!shell || !scrollArea) return;
 
   const getCabinet = () => scrollArea.querySelector('.fridge-cabinet-shell');
 
-  scrollArea.addEventListener(
+  shell.addEventListener(
     'touchstart',
     (e) => {
       if (state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
@@ -1339,19 +1341,24 @@ function bindChamberHorizontalSwipe() {
         startY: t.clientY,
         dx: 0,
         lockedHorizontal: false,
-        triggered: false,
+        lockedVertical: false,
       };
     },
     { passive: true }
   );
 
-  scrollArea.addEventListener(
+  shell.addEventListener(
     'touchmove',
     (e) => {
       if (!state.chamberSwipe || state.drag || state.holdState?.wiggled || e.touches.length !== 1) return;
       const t = e.touches[0];
       const dx = t.clientX - state.chamberSwipe.startX;
       const dy = t.clientY - state.chamberSwipe.startY;
+      if (state.chamberSwipe.lockedVertical) return;
+      if (!state.chamberSwipe.lockedHorizontal && Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) {
+        state.chamberSwipe.lockedVertical = true;
+        return;
+      }
       state.chamberSwipe.dx = dx;
 
       if (!state.chamberSwipe.lockedHorizontal && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.35) {
@@ -1372,14 +1379,14 @@ function bindChamberHorizontalSwipe() {
     { passive: true }
   );
 
-  const finishChamberSwipe = () => {
+  const finishChamberSwipe = (event) => {
     if (!state.chamberSwipe) return;
     const { dx, lockedHorizontal } = state.chamberSwipe;
     state.chamberSwipe = null;
     const cab = getCabinet();
     if (cab) cab.classList.remove('is-finger-pulling');
 
-    if (lockedHorizontal && Math.abs(dx) > 64) {
+    if (event.type === 'touchend' && !state.drag && lockedHorizontal && Math.abs(dx) > 64) {
       const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
       const dir = dx < 0 ? 1 : -1;
       const nextIdx = (curIdx + dir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
@@ -1394,8 +1401,8 @@ function bindChamberHorizontalSwipe() {
     }
   };
 
-  scrollArea.addEventListener('touchend', finishChamberSwipe, { passive: true });
-  scrollArea.addEventListener('touchcancel', finishChamberSwipe, { passive: true });
+  shell.addEventListener('touchend', finishChamberSwipe, { passive: true });
+  shell.addEventListener('touchcancel', finishChamberSwipe, { passive: true });
 }
 
 /* Swipe Down on Logging Sheet to Close with Slide Animation */

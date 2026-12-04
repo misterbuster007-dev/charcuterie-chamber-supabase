@@ -134,6 +134,7 @@ body {
 
 /* Main App Shell */
 .app-shell {
+  touch-action: pan-y;
   height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -240,9 +241,7 @@ body {
 .summary-strip {
   margin: 8px 14px 6px;
   padding: 8px 12px;
-  height: 118px;
-  min-height: 118px;
-  max-height: 118px;
+  height: 128px;
   border-radius: 14px;
   background: var(--bg-surface);
   border: 1px solid var(--border);
@@ -310,14 +309,6 @@ body {
 
 .summary-table :is(th, td):last-child:not(:first-child) {
   width: 96px;
-}
-
-.summary-table td.summary-timing--estimate {
-  white-space: normal;
-}
-
-.summary-timing--estimate span {
-  white-space: nowrap;
 }
 
 .summary-sort {
