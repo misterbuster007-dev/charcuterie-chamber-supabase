@@ -9,6 +9,7 @@
     body { margin: 0; background: #101417; color: #eef2f4; }
     main { max-width: 430px; margin: auto; padding: 20px; }
     section, form { display: grid; gap: 12px; }
+    #readings[hidden] { display: none; }
     form, #readings { margin-block: 18px; padding: 16px; border: 1px solid #354148; border-radius: 14px; background: #1a2227; }
     label { display: grid; gap: 4px; }
     select, button { width: 100%; min-height: 44px; padding: 8px; border-radius: 8px; }
@@ -84,7 +85,9 @@
       getField('saved-chamber').textContent = chamber.selectedOptions[0].textContent;
       for (const field of fields) {
         const device = devices.find(item => item.id === saved[field]);
-        getField(`saved-${field}`).textContent = `${device[field]} · ${device.name}`;
+        const label = field === 'temperature' ? 'Temperature' : 'Humidity';
+        getField(`saved-${field}`).textContent = `${label}: ${device[field]} · View history`;
+        getField(`saved-${field}`).title = device.name;
       }
       readings.dataset.stale = String(Boolean(saved.stale));
       getField('freshness').textContent = saved.stale
@@ -104,6 +107,7 @@
       connections[chamber.value] = Object.fromEntries(fields.map(field => [field, getField(field).value]));
       localStorage.setItem(storageKey, JSON.stringify(connections));
       showConnection();
+      openHistory('temperature');
     });
     simulate.addEventListener('click', () => {
       const saved = connections[chamber.value];
@@ -166,12 +170,14 @@
       getField('history-summary').textContent = `${device.name} · ${values.length} sample readings · five-minute intervals`;
     }
 
+    function openHistory(field) {
+      kind.value = field;
+      renderHistory();
+      history.showModal();
+    }
+
     for (const field of fields) {
-      getField(`saved-${field}`).addEventListener('click', () => {
-        kind.value = field;
-        renderHistory();
-        history.showModal();
-      });
+      getField(`saved-${field}`).addEventListener('click', () => openHistory(field));
     }
     kind.addEventListener('change', renderHistory);
     range.addEventListener('change', renderHistory);
