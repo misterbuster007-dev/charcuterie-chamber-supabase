@@ -1,9 +1,16 @@
+const spokenDigits = {
+  zero: '0', one: '1', two: '2', three: '3', four: '4',
+  five: '5', six: '6', seven: '7', eight: '8', nine: '9',
+};
+
 function normalizeName(value) {
   return String(value || '').normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
     .replace(/[^\p{Letter}\p{Number}]+/gu, ' ')
-    .trim();
+    .trim()
+    .replace(/\b(?:zero|one|two|three|four|five|six|seven|eight|nine)\b/g, word => spokenDigits[word])
+    .replace(/\b\d+(?: +\d+)+\b/g, digits => digits.replaceAll(' ', ''));
 }
 
 function narrowCandidates(candidates, { cutName, startingWeightG, cutId } = {}) {
