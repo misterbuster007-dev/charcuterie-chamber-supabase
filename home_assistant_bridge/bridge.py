@@ -128,7 +128,7 @@ def publish(settings, get_inventory=local_inventory):
         time.sleep(10)
 
 
-def setup_page(settings, get_inventory=local_inventory, ingress=False):
+def setup_page(settings, get_inventory=local_inventory, ingress=False, standalone=False):
     allowed_hosts = {"127.0.0.1:8124", "localhost:8124"}
     allowed_origins = {None, "null", *(f"http://{host}" for host in allowed_hosts)}
     csrf = secrets.token_urlsafe(32)
@@ -229,7 +229,10 @@ def setup_page(settings, get_inventory=local_inventory, ingress=False):
                 return
             self.show("Paired successfully. Sensor discovery may take a few seconds.")
 
-    address = ("0.0.0.0", 8099) if ingress else ("127.0.0.1", 8124)
+    if ingress:
+        address = ("0.0.0.0", 8099)
+    else:
+        address = ("0.0.0.0" if standalone else "127.0.0.1", 8124)
     ThreadingHTTPServer(address, SetupHandler).serve_forever()
 
 
@@ -239,8 +242,9 @@ if __name__ == "__main__":
     mode.add_argument("--pair", action="store_true")
     mode.add_argument("--setup", action="store_true")
     mode.add_argument("--addon", action="store_true")
+    mode.add_argument("--standalone", action="store_true")
     args = parser.parse_args()
-    settings_path = Path(__file__).with_name("project.json") if args.addon else SETTINGS
+    settings_path = Path(__file__).with_name("project.json") if args.addon or args.standalone else SETTINGS
     settings = json.loads(settings_path.read_text())
     if args.pair:
         try:
@@ -253,5 +257,8 @@ if __name__ == "__main__":
     elif args.addon:
         threading.Thread(target=publish, args=(settings, supervisor_inventory), daemon=True).start()
         setup_page(settings, supervisor_inventory, ingress=True)
+    elif args.standalone:
+        threading.Thread(target=publish, args=(settings,), daemon=True).start()
+        setup_page(settings, standalone=True)
     else:
         publish(settings)

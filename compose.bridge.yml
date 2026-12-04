@@ -1,0 +1,20 @@
+services:
+  curing-chamber-bridge:
+    build:
+      context: ./home_assistant_bridge
+    command: ["--standalone"]
+    restart: unless-stopped
+    read_only: true
+    ports:
+      - "127.0.0.1:8124:8124"
+    volumes:
+      - type: bind
+        source: ${HOME_ASSISTANT_CONFIG:?Set HOME_ASSISTANT_CONFIG to your Home Assistant configuration directory}
+        target: /config
+        read_only: true
+      - type: volume
+        source: curing_chamber_bridge
+        target: /data
+
+volumes:
+  curing_chamber_bridge:
