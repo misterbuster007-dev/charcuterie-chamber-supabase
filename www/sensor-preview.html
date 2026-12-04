@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connect sensors · Preview</title>
+  <link rel="stylesheet" href="./mobile.css">
+  <style>
+    body { margin: 0; background: #101417; color: #eef2f4; }
+    main { max-width: 430px; margin: auto; padding: 20px; }
+    section, form { display: grid; gap: 12px; }
+    form, #readings { margin-block: 18px; padding: 16px; border: 1px solid #354148; border-radius: 14px; background: #1a2227; }
+    label { display: grid; gap: 4px; }
+    select, button { width: 100%; min-height: 44px; padding: 8px; border-radius: 8px; }
+    select { color-scheme: dark; background: #101417; color: inherit; }
+    p { margin: 0; }
+    #readings[data-stale="true"] #freshness { color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Connect sensors</h1>
+    <p>Home Assistant preview with sample readings.</p>
+    <form id="connection">
+      <label>Chamber
+        <select id="chamber">
+          <option value="curing">Curing Chamber</option>
+          <option value="fermentation">Fermentation Chamber</option>
+          <option value="fridge">EQ Fridge</option>
+        </select>
+      </label>
+      <label>Temperature sensor <select id="temperature" required></select></label>
+      <label>Humidity sensor <select id="humidity" required></select></label>
+      <button class="btn-emerald">Save sensors</button>
+    </form>
+    <section id="readings" hidden aria-live="polite">
+      <strong id="saved-chamber"></strong>
+      <p id="saved-temperature"></p>
+      <p id="saved-humidity"></p>
+      <p id="freshness"></p>
+      <button id="simulate" type="button" class="btn-secondary">Simulate connection loss</button>
+    </section>
+  </main>
+  <script type="module">
+    const devices = [
+      { id: 'basement', name: 'Basement · SONOFF THR316D', temperature: '11.4 °C', humidity: '73%' },
+      { id: 'kitchen', name: 'Kitchen · Inkbird IBS-TH2', temperature: '21.2 °C', humidity: '49%' },
+      { id: 'bedroom', name: 'Bedroom · Inkbird IBS-TH1', temperature: '19.6 °C', humidity: '54%' },
+    ];
+    const chamber = document.getElementById('chamber');
+    const readings = document.getElementById('readings');
+    const simulate = document.getElementById('simulate');
+    const fields = ['temperature', 'humidity'];
+    const getField = key => document.getElementById(key);
+    const storageKey = 'curing-chamber-sensor-preview';
+    const connections = JSON.parse(localStorage.getItem(storageKey) || '{}');
+    for (const field of fields) {
+      getField(field).add(new Option('Choose a sensor', ''));
+      for (const device of devices) {
+        getField(field).add(new Option(`${device.name} (${device[field]})`, device.id));
+      }
+    }
+
+    function showConnection() {
+      const saved = connections[chamber.value];
+      readings.hidden = !saved;
+      if (!saved) return;
+      getField('saved-chamber').textContent = chamber.selectedOptions[0].textContent;
+      for (const field of fields) {
+        const device = devices.find(item => item.id === saved[field]);
+        getField(`saved-${field}`).textContent = `${device[field]} · ${device.name}`;
+      }
+      readings.dataset.stale = String(Boolean(saved.stale));
+      getField('freshness').textContent = saved.stale
+        ? 'Connection lost · showing the last readings from 15 minutes ago'
+        : 'Connected · updated just now';
+      simulate.textContent = saved.stale ? 'Restore sample connection' : 'Simulate connection loss';
+    }
+
+    function loadChamber() {
+      for (const field of fields) getField(field).value = connections[chamber.value]?.[field] || '';
+      showConnection();
+    }
+
+    chamber.addEventListener('change', loadChamber);
+    getField('connection').addEventListener('submit', event => {
+      event.preventDefault();
+      connections[chamber.value] = Object.fromEntries(fields.map(field => [field, getField(field).value]));
+      localStorage.setItem(storageKey, JSON.stringify(connections));
+      showConnection();
+    });
+    simulate.addEventListener('click', () => {
+      const saved = connections[chamber.value];
+      saved.stale = !saved.stale;
+      localStorage.setItem(storageKey, JSON.stringify(connections));
+      showConnection();
+    });
+    loadChamber();
+  </script>
+</body>
+</html>
