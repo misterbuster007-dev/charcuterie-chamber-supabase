@@ -256,7 +256,7 @@ body {
 }
 
 .summary-table--curing :is(th, td):nth-child(2) {
-  width: 70px;
+  width: 82px;
 }
 
 .summary-table--curing :is(th, td):last-child {
@@ -266,6 +266,33 @@ body {
 .summary-table--fridge :is(th, td):not(:first-child) {
   width: 78px;
 }
+
+.summary-table--compact :is(th, td):not(:first-child) {
+  width: 79px;
+}
+
+.summary-sort {
+  padding: 1px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.summary-sort span {
+  margin-left: 3px;
+}
+
+.summary-table th[aria-sort]:not([aria-sort="none"]) .summary-sort {
+  color: var(--ink);
+}
+
+:is(.summary-loss, .weight-loss)[data-tone="amber"] { color: var(--amber); }
+:is(.summary-loss, .weight-loss)[data-tone="sky"] { color: var(--sky); }
+:is(.summary-loss, .weight-loss)[data-tone="emerald"] { color: var(--emerald); }
+:is(.summary-loss, .weight-loss)[data-tone="rose"] { color: var(--rose); }
 
 .summary-timing[data-tone="overdue"] { color: var(--rose); }
 .summary-timing[data-tone="ready"] { color: var(--emerald); font-weight: 700; }
@@ -1595,6 +1622,26 @@ body.is-dragging-cut .drag-trash-zone {
 .cut-card.is-drop-target {
   border-color: var(--sky);
   box-shadow: 0 0 0 1px var(--sky), 0 8px 20px rgba(56, 189, 248, 0.22);
+}
+
+.cut-card.is-swap-target {
+  position: relative;
+  border-color: var(--amber);
+  box-shadow: 0 0 0 1px var(--amber);
+}
+
+.cut-card.is-swap-target::after {
+  content: 'Swap';
+  position: absolute;
+  inset: auto 50% 5px auto;
+  transform: translateX(50%);
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--bg-canvas);
+  background: var(--amber);
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
 }
 
 .cut-card.is-shoved-left {

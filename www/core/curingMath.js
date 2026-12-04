@@ -178,14 +178,17 @@ export function computeCutMetrics(cut, logs = []) {
   let estFinishText = 'Pending';
   let expectedFullDateText = 'Pending (>1d loss rate)';
   let estDaysLeft = null;
+  let estFinishDate = null;
 
   if (remainingPct <= 0) {
     estFinishText = 'Ready';
     expectedFullDateText = lDate ? formatShortSlashedDate(lDate) : 'Target reached';
     estDaysLeft = 0;
+    estFinishDate = lDate;
   } else if (ratePctPerDay > 0 && lDate) {
     estDaysLeft = Math.max(1, Math.round(remainingPct / ratePctPerDay));
     const estDate = new Date(lDate.getFullYear(), lDate.getMonth(), lDate.getDate() + estDaysLeft);
+    estFinishDate = estDate;
     const shortDate = formatShortSlashedDate(estDate);
     expectedFullDateText = shortDate;
     estFinishText = `${shortDate} (~${estDaysLeft}d)`;
@@ -220,6 +223,7 @@ export function computeCutMetrics(cut, logs = []) {
     elapsedDays,
     ratePctPerDay,
     estDaysLeft,
+    estFinishDate,
     expectedFullDateText,
     estFinishText,
     progressPct,

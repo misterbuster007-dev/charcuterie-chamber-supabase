@@ -30,7 +30,7 @@ import {
   computeCutMetrics,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
-} from './core/curingMath.js?v=chamber-summary';
+} from './core/curingMath.js?v=summary-sort';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -53,6 +53,7 @@ const state = {
   chambers: [],
   cuts: [],
   activeTab: 'fridge',
+  curingSummarySort: { column: 'finish', direction: 'ascending' },
   chamberSlideDir: 0,
   selectedCutId: '',
   holdState: null,
@@ -425,29 +426,61 @@ function renderTopAndNav() {
   });
 }
 
+function summaryTimingTone(days) {
+  if (days === null) return '';
+  if (days < 0) return 'overdue';
+  return ['ready', 'tomorrow', 'two-days', 'three-days'][days] || '';
+}
+
+function renderCuringSortHeader(column, label) {
+  const { column: sortedColumn, direction } = state.curingSummarySort;
+  const active = sortedColumn === column;
+  const arrow = active ? (direction === 'ascending' ? '↑' : '↓') : '↕';
+  return `<th scope="col" aria-sort="${active ? direction : 'none'}">
+    <button class="summary-sort" type="button" data-curing-sort="${column}">${label}<span aria-hidden="true">${arrow}</span></button>
+  </th>`;
+}
+
+function compareCuringSummary(a, b) {
+  const { column, direction } = state.curingSummarySort;
+  const order = direction === 'ascending' ? 1 : -1;
+  if (column === 'loss') return (a.metrics.lossPct - b.metrics.lossPct) * order;
+
+  const aDate = a.metrics.estFinishDate;
+  const bDate = b.metrics.estFinishDate;
+  if (!aDate || !bDate) return Number(!aDate) - Number(!bDate);
+  return (aDate - bDate) * order;
+}
+
 function renderSummaryStrip() {
   const strip = document.getElementById('chamber-summary-strip');
   const cuts = cutsForTab(state.activeTab);
 
   if (state.activeTab === 'completed') {
+    const totalStartG = cuts.reduce((sum, c) => sum + (Number(c.start_weight_g) || 0), 0);
     const totalFinalG = cuts.reduce((sum, c) => sum + (getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || 0), 0);
     const rowsHtml = cuts.length
       ? cuts
           .map((c) => {
             const w = getLatestCutWeight(c, c.logs) || Number(c.start_weight_g) || 0;
-            const m = computeCutMetrics(c, c.logs);
-            const lossLabel = Number(c.start_weight_g) > 0 && w > 0 ? ` • ${m.lossPct.toFixed(1)}%` : '';
-            return `<div class="summary-row"><strong>${escapeCardName(c.name)}</strong><span class="mono">${w > 0 ? `${w}g${lossLabel}` : 'Completed'}</span></div>`;
+            const start = Number(c.start_weight_g);
+            return `<tr><td>${escapeCardName(c.name)}</td><td class="mono cut-weight-reference">${start > 0 ? `${start}g` : '—'}</td><td class="mono cut-weight--final">${w > 0 ? `${w}g` : '—'}</td></tr>`;
           })
           .join('')
-      : `<div class="summary-row"><span class="mono" style="color:var(--muted)">No completed cuts yet.</span></div>`;
+      : `<tr><td colspan="3">No completed cuts yet.</td></tr>`;
 
     strip.innerHTML = `
       <div class="summary-totals">
         <span>Completed: <strong>${cuts.length}</strong></span>
-        <span>Final Mass: <strong style="color:var(--emerald)">${totalFinalG.toFixed(0)}g</strong></span>
+        <span>Starting: <strong>${totalStartG.toFixed(0)}g</strong></span>
+        <span>Final: <strong class="cut-weight--final">${totalFinalG.toFixed(0)}g</strong></span>
       </div>
-      <div class="summary-scroll-body">${rowsHtml}</div>
+      <div class="summary-scroll-body">
+        <table class="summary-table summary-table--compact">
+          <thead><tr><th scope="col">Cut name</th><th scope="col">Starting</th><th scope="col">Final</th></tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
     `;
     return;
   }
@@ -475,15 +508,11 @@ function renderSummaryStrip() {
       </div>
       <div class="summary-scroll-body">
         <table class="summary-table summary-table--fridge">
-          <thead><tr><th scope="col">Cut</th><th scope="col">Target date</th><th scope="col">Timing</th></tr></thead>
+          <thead><tr><th scope="col">Cut name</th><th scope="col">Target date</th><th scope="col">Timing</th></tr></thead>
           <tbody>${schedule.map(({ cut, daysRemaining, countdownLabel }) => {
             const date = formatShortSlashedDate(parseIsoDateOnly(cut.ready_date));
-            let timing = '—';
-            let tone = '';
-            if (daysRemaining !== null) {
-              timing = daysRemaining === 0 ? 'Ready' : countdownLabel;
-              tone = daysRemaining < 0 ? 'overdue' : ['ready', 'tomorrow', 'two-days', 'three-days'][daysRemaining] || '';
-            }
+            const timing = daysRemaining === null ? '—' : daysRemaining === 0 ? 'Ready' : countdownLabel;
+            const tone = summaryTimingTone(daysRemaining);
             return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono">${date || 'No date'}</td><td class="mono summary-timing" data-tone="${tone}">${timing}</td></tr>`;
           }).join('')}</tbody>
         </table>
@@ -499,12 +528,16 @@ function renderSummaryStrip() {
         <span style="color:var(--emerald)">20–24°C • 85–90% RH</span>
       </div>
       <div class="summary-scroll-body">
-        ${cuts
-          .map((c) => {
+        <table class="summary-table summary-table--compact">
+          <thead><tr><th scope="col">Cut name</th><th scope="col">Weight loss</th><th scope="col">Timing</th></tr></thead>
+          <tbody>${cuts.map((c) => {
             const f = computeFermentationInfo(c);
-            return `<div class="summary-row"><strong>${escapeCardName(c.name)}</strong><span class="mono">${f?.checkLabel || 'No start time'}</span></div>`;
-          })
-          .join('')}
+            const m = computeCutMetrics(c, c.logs);
+            const lossTone = getCutStageTone(c, m);
+            const timingTone = f?.checkLabel === 'Check due' ? 'tomorrow' : '';
+            return `<tr><td>${escapeCardName(c.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing" data-tone="${timingTone}">${f?.checkLabel || 'No start time'}</td></tr>`;
+          }).join('')}</tbody>
+        </table>
       </div>
     `;
     return;
@@ -513,12 +546,14 @@ function renderSummaryStrip() {
   let initTotal = 0;
   let currTotal = 0;
   let expTotal = 0;
-  cuts.forEach((c) => {
+  const curingRows = cuts.map((c) => {
     const m = computeCutMetrics(c, c.logs);
     initTotal += Number(c.start_weight_g) || 0;
     currTotal += getLatestCutWeight(c, c.logs);
     expTotal += Number(m.targetWeight) || 0;
-  });
+    return { cut: c, metrics: m };
+  }).sort(compareCuringSummary);
+  const today = parseIsoDateOnly(todayIsoDate());
 
   strip.innerHTML = `
     <div class="summary-totals">
@@ -528,11 +563,15 @@ function renderSummaryStrip() {
     </div>
     <div class="summary-scroll-body">
       <table class="summary-table summary-table--curing">
-        <thead><tr><th scope="col">Cut</th><th scope="col">Weight loss</th><th scope="col">Est. finish</th></tr></thead>
-        <tbody>${cuts.map((c) => {
-          const m = computeCutMetrics(c, c.logs);
-          const estimate = m.estFinishText === 'Pending' ? 'Awaiting trend' : m.estFinishText;
-          return `<tr><td>${escapeCardName(c.name)}</td><td class="mono">${m.lossPct.toFixed(1)}%</td><td class="mono">${estimate}</td></tr>`;
+        <thead><tr><th scope="col">Cut name</th>${renderCuringSortHeader('loss', 'Weight loss')}${renderCuringSortHeader('finish', 'Est. finish')}</tr></thead>
+        <tbody>${curingRows.map(({ cut, metrics: m }) => {
+          const date = m.estFinishDate;
+          const days = date ? Math.round((date - today) / 86400000) : null;
+          const timing = days > 0 ? `+${days}d` : days < 0 ? `${Math.abs(days)}d past` : 'Today';
+          const estimate = m.estDaysLeft === 0 ? 'Ready' : date ? `${formatShortSlashedDate(date)} · ${timing}` : 'Awaiting trend';
+          const tone = summaryTimingTone(m.estDaysLeft === 0 ? 0 : days);
+          const lossTone = getCutStageTone(cut, m);
+          return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing" data-tone="${tone}">${estimate}</td></tr>`;
         }).join('')}</tbody>
       </table>
     </div>
@@ -661,7 +700,7 @@ function renderCutsGrid() {
               <span class="cut-weight-reference" aria-hidden="true">/</span>
               <span class="cut-weight-reference" title="Starting weight">${startWeight > 0 ? `${startWeight}g` : '—'}</span>
             </div>
-            <div class="cut-meta">${ferment ? `Weight loss: ${m.lossPct.toFixed(1)}%` : `Target: ${m.targetWeight}g`}</div>
+            <div class="cut-meta">${ferment ? `Weight loss: <span class="weight-loss" data-tone="${getCutStageTone(cut, m)}">${m.lossPct.toFixed(1)}%</span>` : `Target: ${m.targetWeight}g`}</div>
           </div>
         </div>
       `;
@@ -1619,7 +1658,7 @@ function updateDragAutoScroll(clientY) {
 
 function clearCardHoverFeedback() {
   document.querySelectorAll('#cuts-grid .cut-card').forEach((el) => {
-    el.classList.remove('is-drop-target', 'is-shoved-left', 'is-shoved-right');
+    el.classList.remove('is-drop-target', 'is-swap-target', 'is-shoved-left', 'is-shoved-right');
   });
   if (state.drag) {
     state.drag.hoverTargetId = null;
@@ -1638,7 +1677,11 @@ function updateCardHoverOnly(targetCard, clientX, clientY) {
   const placeBefore = Math.abs(clientX - midX) > 4
     ? clientX < midX
     : clientY < rect.top + rect.height / 2;
-  const side = placeBefore ? 'before' : 'after';
+  const source = state.cuts.find(cut => cut.id === state.drag.cutId);
+  const sourceTab = source?.status === 'completed' ? 'completed' : source?.zone;
+  const centered = Math.abs(clientX - midX) <= rect.width * 0.22
+    && clientY >= rect.top && clientY <= rect.bottom;
+  const side = centered && sourceTab === state.activeTab ? 'swap' : placeBefore ? 'before' : 'after';
 
   if (state.drag.hoverTargetId === targetCutId && state.drag.hoverSide === side) {
     return;
@@ -1646,7 +1689,7 @@ function updateCardHoverOnly(targetCard, clientX, clientY) {
 
   clearCardHoverFeedback();
   targetCard.classList.add('is-drop-target');
-  targetCard.classList.add(placeBefore ? 'is-shoved-right' : 'is-shoved-left');
+  targetCard.classList.add(side === 'swap' ? 'is-swap-target' : placeBefore ? 'is-shoved-right' : 'is-shoved-left');
   state.drag.hoverTargetId = targetCutId;
   state.drag.hoverSide = side;
 }
@@ -1681,13 +1724,16 @@ async function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, d
   if (fromIdx === -1 || targetIdx === -1) return false;
 
   const reordered = [...tabCuts];
-  const [moved] = reordered.splice(fromIdx, 1);
-  let insertIdx = side === 'before' ? targetIdx : targetIdx + 1;
-  if (fromIdx < targetIdx) insertIdx -= 1;
-  insertIdx = Math.max(0, Math.min(reordered.length, insertIdx));
-  if (insertIdx === fromIdx) return false;
-
-  reordered.splice(insertIdx, 0, moved);
+  if (side === 'swap') {
+    [reordered[fromIdx], reordered[targetIdx]] = [reordered[targetIdx], reordered[fromIdx]];
+  } else {
+    const [moved] = reordered.splice(fromIdx, 1);
+    let insertIdx = side === 'before' ? targetIdx : targetIdx + 1;
+    if (fromIdx < targetIdx) insertIdx -= 1;
+    insertIdx = Math.max(0, Math.min(reordered.length, insertIdx));
+    if (insertIdx === fromIdx) return false;
+    reordered.splice(insertIdx, 0, moved);
+  }
   for (const [index, item] of reordered.entries()) {
     const order = index + 1;
     if (Number(item.sort_order) !== order) {
@@ -1751,7 +1797,7 @@ function ensureDragGhost(sourceCard, clientX, clientY) {
 
   const ghost = sourceCard.cloneNode(true);
   ghost.id = 'drag-floating-ghost';
-  ghost.classList.remove('is-selected', 'is-dragging', 'is-wiggling', 'is-drop-target', 'is-shoved-left', 'is-shoved-right');
+  ghost.classList.remove('is-selected', 'is-dragging', 'is-wiggling', 'is-drop-target', 'is-swap-target', 'is-shoved-left', 'is-shoved-right');
   ghost.classList.add('is-floating-ghost');
   ghost.style.position = 'fixed';
   ghost.style.left = '0px';
@@ -2229,6 +2275,20 @@ function bindUIEvents() {
   syncHeaderChrome();
   ensureBottomNavFourthTab();
   removeCompletedAccordionFromSheet();
+  const summary = document.getElementById('chamber-summary-strip');
+  summary.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-curing-sort]');
+    if (!button) return;
+    const column = button.dataset.curingSort;
+    const current = state.curingSummarySort;
+    const direction = column === current.column
+      ? (current.direction === 'ascending' ? 'descending' : 'ascending')
+      : (column === 'loss' ? 'descending' : 'ascending');
+    state.curingSummarySort = { column, direction };
+    const restoreFocus = document.activeElement === button;
+    renderSummaryStrip();
+    if (restoreFocus) summary.querySelector(`[data-curing-sort="${column}"]`)?.focus();
+  });
 
   document.getElementById('auth-form').addEventListener('submit', async (e) => {
     e.preventDefault();
