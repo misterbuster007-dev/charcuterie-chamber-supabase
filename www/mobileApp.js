@@ -53,12 +53,12 @@ let recipeTools;
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
-const TONE_HEX = {
-  amber: '#f59e0b',
-  sky: '#38bdf8',
-  emerald: '#34d399',
-  rose: '#fb7185',
-  teal: '#5eead4',
+const RING_COLORS = {
+  sky: '#fb8a32',
+  teal: '#f4b73e',
+  amber: '#b4cf4d',
+  emerald: '#42ce87',
+  rose: '#f35459',
 };
 
 const state = {
@@ -148,13 +148,13 @@ function renderProgressRing(pct, color = 'sky', label = '') {
   const c = 2 * Math.PI * r;
   const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
   const offset = c - (clamped / 100) * c;
-  const stroke = TONE_HEX[color] || TONE_HEX.sky;
+  const stroke = RING_COLORS[color] || RING_COLORS.sky;
 
   return `
     <div class="ring-overlay" style="--ring-accent:${stroke}" aria-hidden="true">
       <svg class="ring-svg" viewBox="0 0 32 32">
-        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="2.5"/>
-        <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.5"
+        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="3.5"/>
+        <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="3.5"
           stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/>
       </svg>
       ${label ? `<span class="ring-label">${label}</span>` : ''}
