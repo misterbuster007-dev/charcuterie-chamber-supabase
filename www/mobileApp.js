@@ -642,12 +642,12 @@ function renderCutsGrid() {
     grid.innerHTML = cuts
       .map((cut) => {
         const isSelected = cut.id === state.selectedCutId;
-        const w = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
+        const w = getLatestCutWeight(cut, cut.logs);
         const startWeight = Number(cut.start_weight_g);
+        const weightChange = startWeight > 0 && w > 0 ? (startWeight - w) / startWeight * 100 : null;
         const completedAt = parseDateFlexible(cut.completed_at);
-        const lastUpdate = completedAt || parseDateFlexible(cut.updated_at);
-        const doneDate = lastUpdate ? `${completedAt ? '' : '~'}${formatShortSlashedDate(lastUpdate)}` : 'Done';
-        const doneLabel = completedAt ? 'Completion date' : lastUpdate ? 'Approximate date from last update' : 'Completion date unknown';
+        const doneDate = completedAt ? formatShortSlashedDate(completedAt) : '—';
+        const doneLabel = completedAt ? 'Completion date' : 'Completion date unknown';
         return `
           <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             <div class="cut-card-top">
@@ -662,6 +662,7 @@ function renderCutsGrid() {
                 <span class="cut-weight-reference" aria-hidden="true">→</span>
                 <span class="cut-weight--final" title="Final weight">${w > 0 ? `${w}g` : '—'}</span>
               </div>
+              <div class="cut-meta">${weightChange === null ? 'Weight loss: —' : `Weight ${weightChange < 0 ? 'gain' : 'loss'}: ${Math.abs(weightChange).toFixed(1)}%`}</div>
             </div>
           </div>
         `;
