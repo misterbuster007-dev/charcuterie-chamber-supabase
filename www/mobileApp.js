@@ -40,7 +40,7 @@ import {
   getCutArtwork,
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
-import { bindVoiceAssistant } from './core/voiceAssistant.js?v=native-speech';
+import { bindVoiceAssistant } from './core/voiceAssistant.js?v=android-transcription';
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 

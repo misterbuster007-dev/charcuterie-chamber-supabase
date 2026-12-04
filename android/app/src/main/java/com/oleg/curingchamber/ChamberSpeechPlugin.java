@@ -1,17 +1,31 @@
 package com.oleg.curingchamber;
 
+import android.Manifest;
+import android.content.Intent;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.UUID;
 
-@CapacitorPlugin(name = "ChamberSpeech")
+@CapacitorPlugin(
+    name = "ChamberSpeech",
+    permissions = @Permission(alias = "microphone", strings = { Manifest.permission.RECORD_AUDIO })
+)
 public class ChamberSpeechPlugin extends Plugin {
     private final Handler main = new Handler(Looper.getMainLooper());
     private TextToSpeech engine;
@@ -19,6 +33,8 @@ public class ChamberSpeechPlugin extends Plugin {
     private String utterance;
     private boolean ready;
     private boolean failed;
+    private SpeechRecognizer recognizer;
+    private PluginCall listening;
 
     @Override
     public void load() {
@@ -63,8 +79,87 @@ public class ChamberSpeechPlugin extends Plugin {
     public void stop(PluginCall call) {
         main.post(() -> {
             cancelPending();
+            if (listening != null) finishListening(listening, "", null);
             call.resolve();
         });
+    }
+
+    @PluginMethod
+    public void listen(PluginCall call) {
+        main.post(() -> {
+            if (listening != null) finishListening(listening, "", null);
+            listening = call;
+            if (getPermissionState("microphone") == PermissionState.GRANTED) {
+                startListening(call);
+            } else {
+                requestPermissionForAlias("microphone", call, "microphonePermission");
+            }
+        });
+    }
+
+    @PermissionCallback
+    private void microphonePermission(PluginCall call) {
+        main.post(() -> {
+            if (listening != call) return;
+            if (getPermissionState("microphone") == PermissionState.GRANTED) startListening(call);
+            else finishListening(call, null, "Allow microphone access in Android settings.");
+        });
+    }
+
+    private void startListening(PluginCall call) {
+        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+            finishListening(call, null, "Android speech recognition is unavailable. Try keyboard dictation.");
+            return;
+        }
+        try {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle params) {}
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float rmsdB) {}
+                @Override public void onBufferReceived(byte[] buffer) {}
+                @Override public void onEndOfSpeech() {}
+                @Override public void onPartialResults(Bundle partialResults) {}
+                @Override public void onEvent(int eventType, Bundle params) {}
+                @Override public void onResults(Bundle results) {
+                    ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    finishListening(call, matches == null || matches.isEmpty() ? "" : matches.get(0), null);
+                }
+                @Override public void onError(int error) {
+                    if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                        finishListening(call, "", null);
+                    } else {
+                        finishListening(call, null, "Android speech recognition could not complete (" + error + ").");
+                    }
+                }
+            });
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            recognizer.startListening(intent);
+            main.postDelayed(() -> finishListening(call, "", null), 20000);
+        } catch (RuntimeException error) {
+            finishListening(call, null, "Could not start Android speech recognition.");
+        }
+    }
+
+    private void finishListening(PluginCall call, String text, String error) {
+        if (listening != call) return;
+        listening = null;
+        if (recognizer != null) {
+            recognizer.cancel();
+            recognizer.destroy();
+            recognizer = null;
+        }
+        if (error != null) {
+            call.reject(error);
+        } else {
+            JSObject result = new JSObject();
+            result.put("text", text);
+            call.resolve(result);
+        }
     }
 
     private void startPending() {
@@ -91,6 +186,7 @@ public class ChamberSpeechPlugin extends Plugin {
     protected void handleOnDestroy() {
         main.post(() -> {
             cancelPending();
+            if (listening != null) finishListening(listening, "", null);
             if (engine != null) engine.shutdown();
             engine = null;
         });

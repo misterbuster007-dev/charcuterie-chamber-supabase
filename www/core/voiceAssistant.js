@@ -24,6 +24,8 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   let browserSpeech = null;
   const nativeApp = window.Capacitor?.isNativePlatform?.() === true;
   const nativeSpeech = nativeApp ? window.Capacitor?.Plugins?.ChamberSpeech : null;
+  const nativeRecognition = typeof nativeSpeech?.listen === 'function';
+  let nativeListening = false;
   const browserConversation = !nativeApp && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
   let conversation = false;
   let spokenReply = null;
@@ -63,7 +65,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   }
 
   function playReply() {
-    if (!spokenReply || replyStarted || browserSpeech || recorder) return;
+    if (!spokenReply || replyStarted || browserSpeech || nativeListening || recorder) return;
     const reply = spokenReply;
     replyStarted = true;
     const finish = () => {
@@ -81,13 +83,14 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   }
 
   function listenAgain() {
-    if (conversation && dialog.open && !busy && !spokenReply && !browserSpeech && !recorder) startMicrophone();
+    if (conversation && dialog.open && !busy && !spokenReply && !browserSpeech && !nativeListening && !recorder) startMicrophone();
   }
 
   function endConversation() {
     conversation = false;
     const speech = browserSpeech;
     browserSpeech = null;
+    nativeListening = false;
     speech?.abort();
     spokenReply = null;
     nativeSpeech?.stop().catch(() => {});
@@ -293,6 +296,28 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     }
     if (busy) return;
     const speechGeneration = generation;
+    if (nativeRecognition) {
+      if (nativeListening) return;
+      nativeListening = true;
+      recordButton.textContent = 'Stop listening';
+      dialog.dataset.listening = 'true';
+      try {
+        const { text } = await nativeSpeech.listen();
+        if (speechGeneration !== generation || !nativeListening || !dialog.open) return;
+        nativeListening = false;
+        dialog.removeAttribute('data-listening');
+        if (text?.trim()) await send({ text }, 'Android transcription');
+        else {
+          endConversation();
+          status.textContent = 'No speech detected. Tap Start listening to try again.';
+        }
+      } catch (error) {
+        if (speechGeneration !== generation || !nativeListening) return;
+        endConversation();
+        status.textContent = error.message || 'Android speech recognition is unavailable.';
+      }
+      return;
+    }
     const speech = browserConversation ? createBrowserSpeech({
       onText(text) {
         if (browserSpeech === speech && speechGeneration === generation && dialog.open) send({ text }, 'Browser transcription');
@@ -432,7 +457,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     status.textContent = '';
     source.textContent = '';
     dialog.showModal();
-    if (browserConversation) {
+    if (browserConversation || nativeRecognition) {
       conversation = true;
       startMicrophone();
     }
