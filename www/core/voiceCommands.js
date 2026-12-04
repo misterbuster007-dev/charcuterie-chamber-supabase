@@ -1,7 +1,10 @@
 const weightPattern = String.raw`(\d+(?:[.,]\d+)?)\s*(kilograms?|kgs?|grams?|g)?`;
 const startingPattern = String.raw`(?:that\s+)?started\s+(?:at|as|with)\s+${weightPattern}`;
 const logPattern = new RegExp(
-  String.raw`^(?:log|record)\s+${weightPattern}\s+(?:for|on)\s+(.+)$`, 'i',
+  String.raw`^(?:log|lock|logger|record)\s+${weightPattern}\s+(?:(?:for|four|4|on)\s+)?(.+)$`, 'i',
+);
+const cutThenWeight = new RegExp(
+  String.raw`^(?:(?:log|lock|logger|record)\s+)?([\p{L}][\p{L}\p{N} '\-]*?)\s+${weightPattern}$`, 'iu',
 );
 const originalThenNew = new RegExp(
   String.raw`^(.+?)\s+${startingPattern}\s*[,.;]?\s*(?:is\s+)?now\s+${weightPattern}$`, 'i',
@@ -37,7 +40,7 @@ export function parseVoiceCommand(text, awaitingCut = false) {
   }
 
   const log = command.match(logPattern);
-  if (log) {
+  if (log && !/^(?:kilograms?|kgs?|grams?|g|for|four|4|on)$/i.test(log[3])) {
     return { type: 'log_weight', weightG: grams(log[1], log[2]), ...cutReference(log[3]) };
   }
 
@@ -55,6 +58,11 @@ export function parseVoiceCommand(text, awaitingCut = false) {
   if (move) {
     const zone = move[2].toLowerCase().replace(/^eq /, '');
     return { type: 'move_cut', zone, ...cutReference(move[1]) };
+  }
+
+  const cutFirst = command.match(cutThenWeight);
+  if (cutFirst && !/^(?:create|add|new|delete|remove|move|log|lock|logger|record)\b/i.test(cutFirst[1])) {
+    return { type: 'log_weight', ...cutReference(cutFirst[1]), weightG: grams(cutFirst[2], cutFirst[3]) };
   }
 
   if (/^(?:what(?:'s| is) (?:due|ready)(?: next)?|what (?:is )?due next)(?: (?:in|from) (?:the )?(?:eq )?fridge)?$/i.test(command)) {
