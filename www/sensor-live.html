@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Live chamber readings</title>
+  <link rel="stylesheet" href="./mobile.css">
+  <style>
+    main { max-width: 430px; margin: auto; padding: 20px; }
+    .card-box { padding: 16px; }
+    strong { font-size: 1.8rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Curing Chamber</h1>
+    <p>SONOFF THR316D · Home Assistant</p>
+    <section class="card-box">
+      <p>Temperature <strong id="temperature">—</strong></p>
+      <p id="temperature-time"></p>
+      <p>Humidity <strong id="humidity">—</strong></p>
+      <p id="humidity-time"></p>
+      <p id="status" role="status">Connecting…</p>
+    </section>
+  </main>
+  <script type="module">
+    import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './core/supabaseClient.js';
+
+    const token = location.hash.slice(1);
+    const status = document.getElementById('status');
+    let timer;
+
+    function render(name, unit, reading) {
+      document.getElementById(name).textContent = Number.isFinite(reading?.value) ? `${reading.value}${unit}` : '—';
+      const time = Date.parse(reading?.measuredAt);
+      document.getElementById(`${name}-time`).textContent = Number.isFinite(time)
+        ? `Last recorded at ${new Date(time).toLocaleTimeString()}`
+        : 'No reading received';
+    }
+
+    async function refresh() {
+      try {
+        const reply = await fetch(`${SUPABASE_URL}/rest/v1/rpc/read_sensor_preview`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: SUPABASE_PUBLISHABLE_KEY },
+          body: JSON.stringify({ token }),
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!reply.ok) throw new Error();
+        const readings = await reply.json();
+        if (!readings) {
+          status.textContent = 'This preview link has expired or is invalid.';
+          return;
+        }
+        render('temperature', ' °C', readings.temperature);
+        render('humidity', '%', readings.humidity);
+        const times = [readings.temperature, readings.humidity].map(reading => Date.parse(reading?.measuredAt));
+        status.textContent = times.some(time => Number.isFinite(time) && Date.now() - time < 5 * 60000)
+          ? 'Receiving recent Home Assistant readings.'
+          : 'No readings recorded in the last five minutes.';
+      } catch {
+        status.textContent = 'Connection interrupted. Retrying…';
+      }
+      timer = setTimeout(refresh, 10000);
+    }
+
+    if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(token)) refresh();
+    else status.textContent = 'Open the private test link to view readings.';
+    window.addEventListener('pagehide', () => clearTimeout(timer));
+  </script>
+</body>
+</html>
