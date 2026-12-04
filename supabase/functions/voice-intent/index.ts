@@ -32,6 +32,8 @@ const instructions = [
   'This is a draft. Do not claim that anything has been saved or that a cut is safe to eat.',
 ].join(' ');
 
+const curingVocabulary = 'This is a charcuterie curing app. Typical cut names are Coppa (often heard as Copa), Pancetta, Salami Milano (also Salame Milano or Milano Salami), Finocchiona, Guanciale, Bresaola, Soppressata, Fuet, and Tenderloin. Use these spellings when clearly spoken as cut names. Preserve spoken numbers and qualifiers. Do not invent a cut name or replace an unrelated name.';
+
 function reply(body: object, status = 200) {
   return Response.json(body, { status, headers: cors });
 }
@@ -143,9 +145,9 @@ Deno.serve(async (request) => {
         : commandSchema;
       const instruction = recording
         ? transcriptionOnly
-          ? 'Transcribe the audio verbatim. Return an empty transcript if there is no intelligible speech.'
-          : `Transcribe the audio verbatim and interpret it. ${instructions}`
-        : instructions;
+          ? `Transcribe the audio. Return an empty transcript if there is no intelligible speech. ${curingVocabulary}`
+          : `Transcribe the audio and interpret it. ${curingVocabulary} ${instructions}`
+        : `${instructions} ${curingVocabulary}`;
       const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(geminiModel)}:generateContent`,
         {
@@ -177,6 +179,7 @@ Deno.serve(async (request) => {
       const form = new FormData();
       form.set('file', recording);
       form.set('model', 'gpt-transcribe');
+      form.set('prompt', curingVocabulary);
       const response = await fetch('https://api.openai.com/v1/audio/transcriptions', {
         method: 'POST',
         headers: { Authorization: `Bearer ${key}` },
@@ -196,7 +199,7 @@ Deno.serve(async (request) => {
       body: JSON.stringify({
         model,
         store: false,
-        instructions,
+        instructions: `${instructions} ${curingVocabulary}`,
         input: transcript,
         max_output_tokens: 300,
         text: { format: { type: 'json_schema', name: 'voice_command', strict: true, schema: commandSchema } },

@@ -9,6 +9,10 @@ function normalizeName(value) {
     .toLowerCase()
     .replace(/[^\p{Letter}\p{Number}]+/gu, ' ')
     .trim()
+    .replace(/\b(?:copa|copas|kopa|koppas?|copy|copper|coppas)\b/g, 'coppa')
+    .replace(/\b(?:salame|salames|salamis)\b/g, 'salami')
+    .replace(/\bmilano salami\b/g, 'salami milano')
+    .replace(/\b(?:tenderline|tender line)\b/g, 'tenderloin')
     .replace(/\b(?:zero|one|two|three|four|five|six|seven|eight|nine)\b/g, word => spokenDigits[word])
     .replace(/\b\d+(?: +\d+)+\b/g, digits => digits.replaceAll(' ', ''));
 }

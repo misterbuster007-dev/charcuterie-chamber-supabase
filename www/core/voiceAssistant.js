@@ -1,5 +1,5 @@
 import { supabase } from './supabaseClient.js';
-import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=weight-reference';
+import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=curing-vocabulary';
 import { computeFridgeScheduleInfo } from './curingMath.js';
 import { parseVoiceCommand } from './voiceCommands.js?v=weight-reference';
 import { createBrowserSpeech } from './browserSpeech.js';
