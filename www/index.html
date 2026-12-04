@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=summary-timing" />
+  <link rel="stylesheet" href="./mobile.css?v=account-menu" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -39,12 +39,18 @@
   <div id="app-shell" class="app-shell hidden">
     <!-- Top Compact Header -->
     <header class="top-bar">
-      <div class="top-bar-left">
+      <div class="top-bar-left"></div>
+      <div class="top-bar-center">
         <div id="active-chamber-title" class="chamber-heading">EQ Fridge</div>
         <div id="active-chamber-env" class="chamber-sub">2–4°C • EQ / Brine</div>
       </div>
       <div class="top-bar-right">
-        <button id="btn-sign-out" type="button" class="icon-btn-muted" aria-label="Sign Out">Exit</button>
+        <button id="btn-account" type="button" class="icon-btn-muted account-trigger" aria-label="Account and settings" aria-haspopup="dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="3.3" />
+            <path d="M5 20v-1a7 5 0 0 1 14 0v1" />
+          </svg>
+        </button>
       </div>
     </header>
 
@@ -423,7 +429,18 @@
     </div>
   </div>
 
-  <dialog id="cut-picker" aria-labelledby="cut-picker-title">
+  <dialog id="account-menu" class="app-dialog" aria-labelledby="account-menu-title">
+    <div class="modal-head">
+      <h2 id="account-menu-title" class="modal-title">Account</h2>
+      <form method="dialog">
+        <button type="submit" class="icon-btn-muted" aria-label="Close account menu" autofocus>✕</button>
+      </form>
+    </div>
+    <p id="account-email" class="sheet-meta"></p>
+    <button id="btn-sign-out" type="button" class="btn-secondary">Sign out</button>
+  </dialog>
+
+  <dialog id="cut-picker" class="app-dialog" aria-labelledby="cut-picker-title">
     <div class="modal-head">
       <h2 id="cut-picker-title" class="modal-title"></h2>
       <form method="dialog">
@@ -438,6 +455,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=summary-timing"></script>
+  <script type="module" src="./mobileApp.js?v=account-menu"></script>
 </body>
 </html>

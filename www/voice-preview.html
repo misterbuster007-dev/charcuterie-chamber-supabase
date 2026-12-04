@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice assistant preview</title>
+  <link rel="stylesheet" href="./mobile.css?v=account-menu">
+  <style>
+    .voice-preview { max-width: 430px; margin: auto; }
+    .voice-preview main { padding: 18px 14px; }
+    .voice-preview h1 { margin: 0 0 8px; font-size: 19px; }
+    .voice-preview p { margin: 0; }
+    .voice-preview .card-box { display: grid; gap: 12px; }
+    #voice-preview-options { display: grid; gap: 8px; }
+    #voice-preview-options button { min-height: 44px; }
+  </style>
+</head>
+<body>
+  <div class="voice-preview">
+    <header class="top-bar">
+      <div class="top-bar-left">
+        <button id="open-voice-preview" type="button" class="icon-btn-muted account-trigger" aria-label="Open voice assistant" aria-haspopup="dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="12" rx="3"/>
+            <path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/>
+          </svg>
+        </button>
+      </div>
+      <div class="chamber-heading">Curing Chamber</div>
+      <div></div>
+    </header>
+    <main>
+      <div class="card-box">
+        <h1>Voice assistant preview</h1>
+        <p>Tap the microphone to try a sample request. The commands and cuts are simulated. No audio is recorded and no cuts are saved.</p>
+        <a href="./">Open Curing Chamber</a>
+      </div>
+    </main>
+  </div>
+  <dialog id="voice-preview-dialog" class="app-dialog" aria-labelledby="voice-preview-title">
+    <div class="modal-head">
+      <h2 id="voice-preview-title" class="modal-title">Voice assistant</h2>
+      <form method="dialog">
+        <button type="submit" class="icon-btn-muted" aria-label="Close preview">✕</button>
+      </form>
+    </div>
+    <p id="voice-preview-status" class="sheet-meta" role="status"></p>
+    <div id="voice-preview-options"></div>
+  </dialog>
+  <script type="module">
+    import { beginVoiceAction, clarifyVoiceCut } from './core/voiceActions.js';
+
+    const exampleCuts = [
+      { id: 'friday', name: 'Pancetta', start_weight_g: 850, start_date: '2026-11-27', zone: 'curing', status: 'active' },
+      { id: 'sunday', name: 'Pancetta', start_weight_g: 850, start_date: '2026-11-29', zone: 'curing', status: 'active' },
+      { id: 'monday', name: 'Pancetta', start_weight_g: 920, start_date: '2026-11-30', zone: 'fridge', status: 'active' },
+    ];
+    const dialog = document.getElementById('voice-preview-dialog');
+    const status = document.getElementById('voice-preview-status');
+    const options = document.getElementById('voice-preview-options');
+
+    function showOptions(message, choices) {
+      status.textContent = message;
+      options.replaceChildren();
+      for (const [label, select] of choices) {
+        const button = document.createElement('button');
+        button.textContent = label;
+        button.type = 'button';
+        button.className = 'btn-secondary';
+        button.addEventListener('click', select);
+        options.append(button);
+      }
+    }
+
+    function chooseRequest() {
+      showOptions('Try a sample request', [
+        ['“Log 720 g for Pancetta.”', () => showPending(beginVoiceAction({
+          type: 'log_weight', cutName: 'Pancetta', weightG: 720,
+        }, exampleCuts))],
+        ['“Pancetta to fermentation.”', () => showPending(beginVoiceAction({
+          type: 'move_cut', cutName: 'Pancetta', zone: 'fermentation',
+        }, exampleCuts))],
+      ]);
+    }
+
+    function showPending(pending) {
+      const { action, candidates } = pending;
+      const request = action.type === 'log_weight'
+        ? `Log ${action.weightG} g`
+        : `Move to ${action.zone}`;
+      if (pending.stage === 'identify-cut') {
+        const choices = candidates.map(cut => [
+          `${cut.name} · ${cut.start_weight_g} g start · ${cut.zone} · ${cut.start_date}`,
+          () => showPending(clarifyVoiceCut(pending, { cutId: cut.id })),
+        ]);
+        if (candidates.length === 3) {
+          choices.unshift(['“The one that started at 850.”', () => {
+            showPending(clarifyVoiceCut(pending, { startingWeightG: 850 }));
+          }]);
+        }
+        showOptions(`${request}. Which Pancetta?`, choices);
+        return;
+      }
+
+      const [cut] = candidates;
+      showOptions(`${request} for ${cut.name} started on ${cut.start_date}?`, [
+        ['Confirm preview', () => showOptions('Confirmation received. Your workspace was untouched.', [
+          ['Try another request', chooseRequest],
+        ])],
+        ['Cancel', chooseRequest],
+      ]);
+    }
+
+    document.getElementById('open-voice-preview').addEventListener('click', () => {
+      chooseRequest();
+      dialog.showModal();
+    });
+  </script>
+</body>
+</html>

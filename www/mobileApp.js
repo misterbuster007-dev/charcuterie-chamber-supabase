@@ -229,32 +229,6 @@ function renderFridgeStage(cut) {
   `;
 }
 
-function syncHeaderChrome() {
-  const signOutBtn = document.getElementById('btn-sign-out');
-  if (signOutBtn) {
-    signOutBtn.textContent = 'Logout';
-    signOutBtn.setAttribute('aria-label', 'Logout');
-  }
-
-  const topBar = document.querySelector('.top-bar');
-  const titleEl = document.getElementById('active-chamber-title');
-  const envEl = document.getElementById('active-chamber-env');
-  if (topBar && titleEl && !topBar.querySelector('.top-bar-center')) {
-    const leftSlot = document.createElement('div');
-    leftSlot.className = 'top-bar-left';
-    const centerSlot = document.createElement('div');
-    centerSlot.className = 'top-bar-center';
-    centerSlot.appendChild(titleEl);
-    if (envEl) centerSlot.appendChild(envEl);
-
-    const existingRight = topBar.querySelector('.top-bar-right');
-    topBar.innerHTML = '';
-    topBar.appendChild(leftSlot);
-    topBar.appendChild(centerSlot);
-    if (existingRight) topBar.appendChild(existingRight);
-  }
-}
-
 function ensureBottomNavFourthTab() {
   const nav = document.querySelector('.bottom-nav');
   if (!nav) return;
@@ -420,7 +394,6 @@ function ensureSelectedCut() {
 }
 
 function renderTopAndNav() {
-  syncHeaderChrome();
   ensureBottomNavFourthTab();
   removeCompletedAccordionFromSheet();
   const meta = getChamberMeta(state.activeTab);
@@ -2224,18 +2197,22 @@ function syncChoicePicker(selectId) {
   setCutPickerLabel(`${selectId}-trigger`, select.selectedOptions[0]?.textContent.trim() || 'Choose');
 }
 
+function bindDialogBackdrop(dialog) {
+  dialog.addEventListener('click', (event) => {
+    if (event.target !== dialog) return;
+    const { left, right, top, bottom } = dialog.getBoundingClientRect();
+    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
+      dialog.close();
+    }
+  });
+}
+
 function bindCutPickers() {
   const picker = document.getElementById('cut-picker');
   const title = document.getElementById('cut-picker-title');
   const list = document.getElementById('cut-picker-options');
 
-  picker.addEventListener('click', (event) => {
-    if (event.target !== picker) return;
-    const { left, right, top, bottom } = picker.getBoundingClientRect();
-    if (event.clientX < left || event.clientX > right || event.clientY < top || event.clientY > bottom) {
-      picker.close();
-    }
-  });
+  bindDialogBackdrop(picker);
 
   function bindPicker(triggerId, heading, groups, onSelect) {
     document.getElementById(triggerId).addEventListener('click', () => {
@@ -2339,7 +2316,6 @@ function bindCutPickers() {
 }
 
 function bindUIEvents() {
-  syncHeaderChrome();
   ensureBottomNavFourthTab();
   removeCompletedAccordionFromSheet();
   const summary = document.getElementById('chamber-summary-strip');
@@ -2364,8 +2340,24 @@ function bindUIEvents() {
 
   document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
 
-  document.getElementById('btn-sign-out').addEventListener('click', async () => {
-    await signOut();
+  const accountMenu = document.getElementById('account-menu');
+  bindDialogBackdrop(accountMenu);
+  document.getElementById('btn-account').addEventListener('click', () => {
+    document.getElementById('account-email').textContent = state.session?.user?.email || '';
+    accountMenu.showModal();
+  });
+  const signOutButton = document.getElementById('btn-sign-out');
+  signOutButton.addEventListener('click', async () => {
+    signOutButton.disabled = true;
+    try {
+      await signOut();
+      accountMenu.close();
+    } catch (error) {
+      accountMenu.close();
+      showToast(error.message || 'Could not sign out.');
+    } finally {
+      signOutButton.disabled = false;
+    }
   });
 
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
@@ -2667,6 +2659,7 @@ async function syncAuthScreen(session) {
   const appShell = document.getElementById('app-shell');
 
   if (!session) {
+    document.getElementById('account-menu').close();
     authScreen.classList.remove('hidden');
     appShell.classList.add('hidden');
     return;
