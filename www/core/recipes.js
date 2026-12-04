@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient.js';
 import { CUT_ARTWORK_OPTIONS, CUT_PRESET_GROUPS, getCutArtwork } from './cutArtwork.js';
 import { computeEquilibriumCureGrams } from './curingMath.js';
-import { RECIPE_CATALOG } from './recipeCatalog.js';
+import { RECIPE_CATALOG } from './recipeCatalog.js?v=recipe-sheet';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing Chamber', fermentation: 'Fermentation Chamber' };
 const calculatorTitles = { eq: 'EQ cure calculator', target: 'Target weight calculator' };
@@ -40,6 +40,7 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
   const applyButton = field('recipe-detail-apply');
   const editor = field('recipe-editor');
   const calculator = field('recipe-calculator');
+  const eqForm = calculator.querySelector('[data-calculator="eq"]');
   const snapshot = field('recipe-snapshot-dialog');
   const recipeForm = field('recipe-form');
   const recipeList = field('recipe-list');
@@ -86,7 +87,7 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     source.hidden = !recipe.source;
     if (recipe.source) source.href = recipe.source;
     field('recipe-region').hidden = !recipe.source;
-    detailWeight.value = getDraft().weight || '';
+    detailWeight.value = getDraft().weight || recipe.base_weight_g;
     renderDetail();
     detail.showModal();
   }
@@ -99,19 +100,7 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     if (cut) {
       const entries = RECIPE_CATALOG.filter(recipe => recipe.presets.includes(cut));
       if (!entries.length) recipeList.textContent = 'No published recipe in the app for this cut yet.';
-      for (const recipe of entries) {
-        if (recipe.ingredients) {
-          recipeList.append(button(recipe.name, () => openDetail(recipe)));
-        } else {
-          const link = document.createElement('a');
-          link.href = recipe.source;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.className = 'btn-secondary';
-          link.textContent = `${recipe.name} · Original recipe`;
-          recipeList.append(link);
-        }
-      }
+      for (const recipe of entries) recipeList.append(button(recipe.name, () => openDetail(recipe)));
       return;
     }
     for (const [label, cuts] of CUT_PRESET_GROUPS) {
@@ -133,11 +122,29 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
   }
 
   detailWeight.addEventListener('input', renderDetail);
-  calculator.querySelector('[data-calculator="eq"]').addEventListener('input', () => {
+  eqForm.addEventListener('input', () => {
     eqIngredients = [];
     field('calculator-copy').hidden = true;
     field('calculator-output').replaceChildren();
     calculatorStatus.textContent = '';
+  });
+  field('calculator-convert').addEventListener('click', () => {
+    const ppm = eqForm.elements.namedItem('ppm');
+    const strength = eqForm.elements.namedItem('strength');
+    if (!ppm.validity.valid || !strength.validity.valid || !(ppm.valueAsNumber >= 0) || !(strength.valueAsNumber > 0)) {
+      calculatorStatus.textContent = 'Enter a recipe target and the sodium nitrite percentage printed on your curing mix.';
+      return;
+    }
+    const basis = eqForm.elements.namedItem('ppm-basis').value;
+    const sodiumNitritePpm = ppm.valueAsNumber * (basis === 'ion' ? 69 / 46 : 1);
+    const curePct = sodiumNitritePpm / (100 * strength.valueAsNumber);
+    if (curePct > 100) {
+      calculatorStatus.textContent = 'Check the target and mix strength. The calculated percentage exceeds 100%.';
+      return;
+    }
+    eqForm.elements.namedItem('cure').value = Number(curePct.toPrecision(8));
+    eqForm.dispatchEvent(new Event('input'));
+    calculatorStatus.textContent = `Curing mix set to ${formatNumber.format(curePct)}%. Enter the batch weight and tap Calculate.`;
   });
   field('recipe-detail-back').addEventListener('click', () => detail.close());
   field('recipe-us').addEventListener('click', () => showRegion('us'));

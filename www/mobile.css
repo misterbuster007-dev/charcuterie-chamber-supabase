@@ -370,17 +370,16 @@ body {
 }
 #recipe-detail {
   box-sizing: border-box;
-  max-height: 100dvh;
-  width: min(100%, 520px);
+  max-height: min(84dvh, 38rem);
+  width: min(calc(100% - 16px), 440px);
+  margin: auto auto max(8px, env(safe-area-inset-bottom));
   overflow: auto;
 }
 #recipe-detail [aria-pressed="true"] { border-color: var(--ink); }
 #recipe-region {
   border: 1px solid var(--border);
   border-radius: 12px;
-}
-@media (max-width: 520px) {
-  #recipe-detail { height: 100dvh; max-width: 100%; margin: 0; border-radius: 0; }
+  padding: 8px;
 }
 .recipe-method { white-space: pre-wrap; overflow-wrap: anywhere; }
 .recipe-ingredient-row, .calculator-percents {
@@ -880,8 +879,8 @@ body {
 
 .ring-overlay {
   position: absolute;
-  right: 0;
-  bottom: 1px;
+  right: calc(-1 * clamp(17px, 60% - 14px, 22px));
+  bottom: -3px;
   pointer-events: none;
   width: 32px;
   height: 32px;

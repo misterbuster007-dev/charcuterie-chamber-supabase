@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=ring-theme" />
+  <link rel="stylesheet" href="./mobile.css?v=recipe-sheet" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -543,8 +543,8 @@
 
   <dialog id="recipe-detail" class="app-dialog recipe-detail" aria-labelledby="recipe-detail-title">
     <div class="modal-head">
-      <button id="recipe-detail-back" type="button" class="btn-secondary">Back</button>
       <h2 id="recipe-detail-title" class="modal-title"></h2>
+      <button id="recipe-detail-back" type="button" class="btn-secondary">Back</button>
     </div>
     <label class="field-label">Meat weight (g)
       <input id="recipe-detail-weight" class="input-field" type="number" inputmode="decimal" min="0.01" step="any" placeholder="e.g., 1000">
@@ -553,15 +553,15 @@
     <ul id="recipe-detail-ingredients" class="recipe-ingredients" aria-live="polite"></ul>
     <p id="recipe-detail-method" class="sheet-meta"></p>
     <a id="recipe-detail-source" target="_blank" rel="noopener noreferrer">Original recipe and method</a>
-    <fieldset id="recipe-region">
-      <legend>Curing rules reference</legend>
+    <details id="recipe-region">
+      <summary>Curing rules reference</summary>
       <div class="recipe-actions">
         <button id="recipe-us" type="button" class="btn-secondary">US</button>
         <button id="recipe-eu" type="button" class="btn-secondary">EU</button>
       </div>
       <p id="recipe-region-note" class="sheet-meta"></p>
       <a id="recipe-region-link" target="_blank" rel="noopener noreferrer">Read the rules</a>
-    </fieldset>
+    </details>
     <button id="recipe-detail-apply" type="button" class="btn-primary">Use in Add Cut</button>
   </dialog>
 
@@ -645,10 +645,22 @@
       </div>
       <p class="sheet-meta">Enter percentages from your validated recipe. They apply to the combined meat and water weight. Enter the percentage of the curing salt mix, not pure nitrite.</p>
       <div class="calculator-percents">
-        <label class="field-label">Salt (%)<input name="salt" type="number" min="0" max="100" step="any" class="input-field" required></label>
-        <label class="field-label">Curing mix (%)<input name="cure" type="number" min="0" max="100" step="any" class="input-field" required></label>
-        <label class="field-label">Sugar (%)<input name="sugar" type="number" min="0" max="100" step="any" class="input-field" required></label>
+        <label class="field-label">Salt (%)<input name="salt" type="number" min="0" max="100" step="any" value="2.5" class="input-field" required></label>
+        <label class="field-label">Curing mix (%)<input name="cure" type="number" min="0" max="100" step="any" value="0.25" class="input-field" required></label>
+        <label class="field-label">Sugar (%)<input name="sugar" type="number" min="0" max="100" step="any" value="0" class="input-field" required></label>
       </div>
+      <details>
+        <summary>Convert a recipe’s nitrite ppm</summary>
+        <div class="recipe-actions">
+          <label><input type="radio" name="ppm-basis" value="sodium" checked> US · sodium nitrite</label>
+          <label><input type="radio" name="ppm-basis" value="ion"> EU · nitrite ion</label>
+        </div>
+        <div class="two-col">
+          <label class="field-label">Recipe target (ppm)<input name="ppm" type="number" min="0" step="any" class="input-field"></label>
+          <label class="field-label">Sodium nitrite on mix label (%)<input name="strength" type="number" min="0.001" max="100" step="any" class="input-field"></label>
+        </div>
+        <button id="calculator-convert" type="button" class="btn-secondary">Set curing mix %</button>
+      </details>
       <button class="btn-primary">Calculate</button>
     </form>
     <form data-calculator="target" class="stack-gap" hidden>
@@ -800,6 +812,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=ring-theme"></script>
+  <script type="module" src="./mobileApp.js?v=recipe-sheet"></script>
 </body>
 </html>

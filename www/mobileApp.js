@@ -45,7 +45,7 @@ import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notif
 import { bindCalendar } from './core/calendar.js';
 import { bindNotifications } from './core/notifications.js';
 import { exportWorkspace } from './core/workspaceExport.js';
-import { bindRecipeTools } from './core/recipes.js?v=preset-recipes';
+import { bindRecipeTools } from './core/recipes.js?v=recipe-sheet';
 
 let chamberSettings;
 let notifications;
@@ -172,8 +172,8 @@ function renderHangingStage(cut, completionPct, ringColor) {
       </div>
       <div class="cut-visual-wrap" style="height: ${dim.heightPx}px;">
         ${renderCutArtwork(dim.artwork, dim.widthPx, dim.heightPx)}
+        ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
       </div>
-      ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
     </div>
   `;
 }
