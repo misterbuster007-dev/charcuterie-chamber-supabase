@@ -89,7 +89,6 @@
 .calendar-day[aria-pressed="true"] { border-color: var(--sky); color: var(--sky); }
 #calendar-time-row[hidden], #calendar-clear[hidden] { display: none; }
 #chamber-settings-pairing-code[hidden] { display: none; }
-.pairing-command { overflow-wrap: anywhere; }
 
 * {
   box-sizing: border-box;

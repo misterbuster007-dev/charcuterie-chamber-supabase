@@ -1,20 +1,26 @@
 import argparse
 import getpass
+import html
 import json
 import math
 import os
+import secrets
 import sqlite3
 import time
 import urllib.request
 import uuid
 from contextlib import closing
 from datetime import datetime, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from urllib.parse import parse_qs
 
 
 ROOT = Path("/config")
 SETTINGS = ROOT / ".curing-chamber-bridge.json"
-WRITER = ROOT / ".curing-chamber-writer"
+PAIRING_DIR = Path(os.environ.get("CURING_BRIDGE_PAIRING_DIR", ROOT / ".curing-chamber-pairing"))
+WRITER = PAIRING_DIR / "writer"
+LEGACY_WRITER = ROOT / ".curing-chamber-writer"
 
 
 def call(settings, name, data):
@@ -27,17 +33,15 @@ def call(settings, name, data):
         return json.load(response)
 
 
-def pair(settings):
-    code = str(uuid.UUID(getpass.getpass("Home Assistant pairing code: ").strip()))
-    writer = call(settings, "register_home_assistant_bridge", {"code": code})
+def pair(settings, code):
+    writer = call(settings, "register_home_assistant_bridge", {"code": str(uuid.UUID(code.strip()))})
     if not writer:
-        raise SystemExit("That code has expired or was already used.")
-    temporary = WRITER.with_suffix(".tmp")
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(descriptor, "w") as stream:
+        raise ValueError("That code has expired or was already used.")
+    PAIRING_DIR.mkdir(mode=0o700, exist_ok=True)
+    temporary = PAIRING_DIR / (".writer-" + uuid.uuid4().hex)
+    with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as stream:
         stream.write(writer)
     temporary.replace(WRITER)
-    print("Paired. The sensors should appear in Curing Chamber shortly.")
 
 
 def inventory(db):
@@ -82,8 +86,9 @@ def publish(settings):
     last_publish = 0
     while True:
         try:
-            if WRITER.is_file():
-                writer = WRITER.read_text().strip()
+            writer_file = WRITER if WRITER.is_file() else LEGACY_WRITER
+            if writer_file.is_file():
+                writer = writer_file.read_text().strip()
                 with closing(sqlite3.connect("file:/config/home-assistant_v2.db?mode=ro", uri=True)) as db:
                     sample = inventory(db)
                 now = time.monotonic()
@@ -96,12 +101,117 @@ def publish(settings):
         time.sleep(10)
 
 
+def setup_page(settings):
+    allowed_hosts = {"127.0.0.1:8124", "localhost:8124"}
+    csrf = secrets.token_urlsafe(32)
+
+    class SetupHandler(BaseHTTPRequestHandler):
+        def show(self, message="", error=False):
+            if self.headers.get("Host") not in allowed_hosts or self.path != "/":
+                self.send_error(404)
+                return
+            try:
+                with closing(sqlite3.connect("file:/config/home-assistant_v2.db?mode=ro", uri=True)) as db:
+                    sensors = inventory(db)
+            except sqlite3.Error:
+                sensors = []
+            counts = {kind: sum(sensor["kind"] == kind for sensor in sensors) for kind in ("temperature", "humidity")}
+            connected = WRITER.is_file() or LEGACY_WRITER.is_file()
+            feedback = f'<p class="feedback" role="status">{html.escape(message)}</p>' if message else ""
+            form = "" if connected and not error else f"""
+                <form method="post">
+                  <input type="hidden" name="csrf" value="{csrf}">
+                  <label for="code">One-time pairing code</label>
+                  <input id="code" name="code" required maxlength="36" autocomplete="off" spellcheck="false">
+                  <button>Pair Home Assistant</button>
+                </form>"""
+            description = (
+                "Home Assistant is paired. Return to Curing Chamber to choose the sensors for each chamber."
+                if connected else
+                "In Curing Chamber, open Account → Chamber settings → Connect Home Assistant. Enter the code here."
+            )
+            page = f"""<!doctype html>
+              <html lang="en"><head><meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1">
+                <title>Connect Home Assistant · Curing Chamber</title>
+                <style>
+                  :root {{ color-scheme: dark; font-family: system-ui,sans-serif; background: #0b0e14; color: #f1f5f9; }}
+                  body {{ margin: 0; padding: 28px 16px; }}
+                  main {{ max-width: 430px; margin: auto; padding: 24px; background: #121722; border: 1px solid #263146; border-radius: 20px; }}
+                  h1 {{ font-size: 24px; margin: 0 0 12px; }}
+                  p {{ line-height: 1.5; }}
+                  form {{ display: grid; gap: 10px; margin: 20px 0; }}
+                  input,button {{ font: inherit; padding: 10px 12px; border-radius: 10px; min-height: 44px; box-sizing: border-box; }}
+                  input {{ border: 1px solid #3b4962; background: #0d111a; color: #fff; }}
+                  button {{ border: 0; background: #f59e0b; color: #1c1304; font-weight: 700; }}
+                  a {{ color: #7dd3fc; }}
+                  .feedback {{ color: #fbbf24; }}
+                </style>
+              </head><body><main>
+                <h1>Connect Home Assistant</h1>
+                <p>{description}</p>
+                <p>Found {counts['temperature']} temperature and {counts['humidity']} humidity sensors.</p>
+                {feedback}
+                {form}
+                <a href="https://charcuterie-chamber-supabase.onrender.com/">Open Curing Chamber</a>
+              </main></body></html>""".encode()
+            self.send_response(400 if error else 200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.end_headers()
+            self.wfile.write(page)
+
+        def do_GET(self):
+            self.show()
+
+        def do_POST(self):
+            host = self.headers.get("Host")
+            if (self.path != "/" or host not in allowed_hosts or
+                self.headers.get("Origin") != f"http://{host}" or
+                self.headers.get_content_type() != "application/x-www-form-urlencoded"):
+                self.send_error(403)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 512:
+                    self.send_error(400)
+                    return
+                data = parse_qs(self.rfile.read(length).decode(), max_num_fields=2)
+                if not secrets.compare_digest(data.get("csrf", [""])[0], csrf):
+                    self.send_error(403)
+                    return
+                if WRITER.is_file() or LEGACY_WRITER.is_file():
+                    self.show("This Home Assistant is already paired.")
+                    return
+                pair(settings, data.get("code", [""])[0])
+            except ValueError:
+                self.show("Check the pairing code. It may have expired or already been used.", error=True)
+                return
+            except OSError:
+                self.show("Could not reach Curing Chamber. Try again.", error=True)
+                return
+            self.show("Paired successfully. Sensor discovery may take a few seconds.")
+
+    ThreadingHTTPServer(("127.0.0.1", 8124), SetupHandler).serve_forever()
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--pair", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pair", action="store_true")
+    mode.add_argument("--setup", action="store_true")
     args = parser.parse_args()
     settings = json.loads(SETTINGS.read_text())
     if args.pair:
-        pair(settings)
+        try:
+            pair(settings, getpass.getpass("Home Assistant pairing code: "))
+        except ValueError as error:
+            raise SystemExit(str(error))
+        print("Paired. The sensors should appear in Curing Chamber shortly.")
+    elif args.setup:
+        setup_page(settings)
     else:
         publish(settings)

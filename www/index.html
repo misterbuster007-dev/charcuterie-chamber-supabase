@@ -526,8 +526,8 @@
           <input id="chamber-settings-code" class="input-field mono" readonly>
         </label>
         <button id="chamber-settings-copy" type="button" class="btn-secondary">Copy code</button>
-        <p class="sheet-meta">Run this on the Home Assistant host and paste the code when prompted.</p>
-        <code class="pairing-command">sudo docker exec -it curing-home-assistant python /config/curing_chamber_bridge.py --pair</code>
+        <p class="sheet-meta">On the computer running the bridge, open its setup page and enter this code.</p>
+        <a class="btn-secondary" href="http://127.0.0.1:8124/" target="_blank" rel="noopener noreferrer">Open local bridge setup</a>
       </div>
       <label class="field-label">Home Assistant connection
         <select id="chamber-settings-source" class="input-field" required></select>
@@ -581,6 +581,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=chamber-controls"></script>
+  <script type="module" src="./mobileApp.js?v=bridge-setup"></script>
 </body>
 </html>
