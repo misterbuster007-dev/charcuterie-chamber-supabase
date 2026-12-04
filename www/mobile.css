@@ -200,6 +200,42 @@ body {
   overflow-wrap: anywhere;
 }
 
+.account-appearance {
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.account-appearance h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.account-setting {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.account-setting input {
+  appearance: none;
+  width: 42px;
+  height: 24px;
+  flex: 0 0 42px;
+  margin: 0;
+  border-radius: 999px;
+  background: radial-gradient(circle at 11px 50%, #f1f5f9 6px, transparent 7px), #475569;
+  cursor: pointer;
+}
+
+.account-setting input:checked {
+  background: radial-gradient(circle at 30px 50%, #121722 6px, transparent 7px), var(--amber);
+}
+
 /* Fixed 6-Line Summary Card with Pinned Header & Scrollable Body */
 .summary-strip {
   margin: 8px 14px 6px;

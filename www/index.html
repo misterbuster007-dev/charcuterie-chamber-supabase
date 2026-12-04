@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=account-menu" />
+  <link rel="stylesheet" href="./mobile.css?v=welcome-setting" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -437,6 +437,13 @@
       </form>
     </div>
     <p id="account-email" class="sheet-meta"></p>
+    <section class="account-appearance" aria-labelledby="account-appearance-title">
+      <h3 id="account-appearance-title">Appearance</h3>
+      <label class="account-setting">
+        <span>Play welcome animation</span>
+        <input id="account-play-welcome" type="checkbox" role="switch" checked>
+      </label>
+    </section>
     <button id="btn-sign-out" type="button" class="btn-secondary">Sign out</button>
   </dialog>
 
@@ -455,6 +462,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=account-menu"></script>
+  <script type="module" src="./mobileApp.js?v=welcome-setting"></script>
 </body>
 </html>

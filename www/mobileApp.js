@@ -268,9 +268,19 @@ function setAuthError(msg) {
   }
 }
 
+const WELCOME_PREFERENCE_KEY = 'curing-chamber.play-welcome';
+
+function isWelcomeEnabled() {
+  try {
+    return localStorage.getItem(WELCOME_PREFERENCE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 function playWelcome() {
   const intro = document.getElementById('welcome-intro');
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
+  if (!isWelcomeEnabled() || matchMedia('(prefers-reduced-motion: reduce)').matches) return Promise.resolve();
 
   return new Promise((resolve) => {
     const finish = () => {
@@ -2341,6 +2351,17 @@ function bindUIEvents() {
   document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
 
   const accountMenu = document.getElementById('account-menu');
+  const welcomeToggle = document.getElementById('account-play-welcome');
+  welcomeToggle.checked = isWelcomeEnabled();
+  welcomeToggle.addEventListener('change', () => {
+    try {
+      localStorage.setItem(WELCOME_PREFERENCE_KEY, welcomeToggle.checked ? 'on' : 'off');
+    } catch {
+      welcomeToggle.checked = isWelcomeEnabled();
+      accountMenu.close();
+      showToast('Could not save your appearance setting.');
+    }
+  });
   bindDialogBackdrop(accountMenu);
   document.getElementById('btn-account').addEventListener('click', () => {
     document.getElementById('account-email').textContent = state.session?.user?.email || '';
