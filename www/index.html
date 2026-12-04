@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=chamber-controls" />
+  <link rel="stylesheet" href="./mobile.css?v=sensor-history" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -50,7 +50,11 @@
       <div class="top-bar-center">
         <div id="active-chamber-title" class="chamber-heading">EQ Fridge</div>
         <div id="active-chamber-env" class="chamber-sub">2–4°C • EQ / Brine</div>
-        <div id="active-chamber-live" class="chamber-sub" hidden></div>
+        <div id="active-chamber-live" class="chamber-live mono" hidden>
+          <button type="button" id="active-chamber-temperature" aria-haspopup="dialog"></button>
+          <button type="button" id="active-chamber-humidity" aria-haspopup="dialog"></button>
+          <span id="active-chamber-reading-time"></span>
+        </div>
       </div>
       <div class="top-bar-right">
         <button id="btn-account" type="button" class="icon-btn-muted account-trigger" aria-label="Account and settings" aria-haspopup="dialog">
@@ -544,6 +548,21 @@
     <p id="chamber-settings-status" class="sheet-meta" role="status"></p>
   </dialog>
 
+  <dialog id="sensor-history" class="app-dialog" aria-labelledby="sensor-history-title">
+    <div class="modal-head">
+      <h2 id="sensor-history-title" class="modal-title">Sensor history</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close sensor history">✕</button></form>
+    </div>
+    <div class="sensor-history-ranges" aria-label="History period" role="group">
+      <button type="button" class="btn-secondary" data-history-days="1">Today</button>
+      <button type="button" class="btn-secondary" data-history-days="7">7 days</button>
+      <button type="button" class="btn-secondary" data-history-days="30">30 days</button>
+    </div>
+    <canvas id="sensor-history-chart" width="640" height="320" aria-label="Sensor readings over time" role="img" hidden></canvas>
+    <p id="sensor-history-status" class="sheet-meta" role="status"></p>
+    <button id="sensor-history-export" type="button" class="btn-secondary" disabled>Export CSV</button>
+  </dialog>
+
   <dialog id="app-calendar" class="app-dialog" aria-labelledby="calendar-month">
     <div class="calendar-heading">
       <button id="calendar-previous" type="button" class="btn-secondary" aria-label="Previous month">‹</button>
@@ -581,6 +600,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=bridge-setup"></script>
+  <script type="module" src="./mobileApp.js?v=sensor-history"></script>
 </body>
 </html>

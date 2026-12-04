@@ -1,5 +1,6 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
+import { bindSensorHistory } from './sensorHistory.js';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
@@ -16,6 +17,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const link = field('chamber-settings-link');
   const disconnect = field('chamber-settings-disconnect');
   const visible = field('active-chamber-live');
+  const history = bindSensorHistory();
   let userId = null;
   let sources = [];
   let choices = [];
@@ -34,21 +36,24 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
         }
       : previousLinks.find(item => item.zone === getZone())?.readings;
     visible.hidden = !readings;
-    visible.textContent = '';
     if (!readings) return;
     const now = Date.now();
     const bridgeAge = now - Date.parse(bridge?.published_at);
     const metrics = [['temperature', ' °C'], ['humidity', '% RH']];
-    const values = metrics.map(([key, unit]) => {
+    for (const [key, unit] of metrics) {
       const sample = readings[key];
-      if (!Number.isFinite(sample?.value)) return '—';
-      const age = now - Date.parse(sample.measuredAt);
+      const age = now - Date.parse(sample?.measuredAt);
       const freshness = bridge ? bridgeAge : age;
-      return `${sample.value}${unit}${!Number.isFinite(freshness) || freshness >= 300000 ? ' (stale)' : ''}`;
-    });
+      const button = field(`active-chamber-${key}`);
+      button.textContent = Number.isFinite(sample?.value) ? `${sample.value}${unit}` : '—';
+      button.disabled = !choice;
+      const stale = !Number.isFinite(freshness) || freshness >= 300000;
+      button.classList.toggle('is-stale', stale);
+      button.setAttribute('aria-label', `${key} history, ${button.textContent}${stale ? ', stale reading' : ''}`);
+    }
     const latest = Math.max(...metrics.map(([key]) => Date.parse(readings[key]?.measuredAt) || 0));
     const timeLabel = latest ? new Date(latest).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
-    visible.textContent = `${values.join(' · ')}${timeLabel ? ` · ${timeLabel}` : ''}`;
+    field('active-chamber-reading-time').textContent = timeLabel;
   }
 
   function setOptions(select, options, placeholder, desired) {
@@ -113,6 +118,9 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   }
 
   zone.addEventListener('change', loadZone);
+  for (const key of ['temperature', 'humidity']) {
+    field(`active-chamber-${key}`).addEventListener('click', () => history.open(getZone(), key));
+  }
   source.addEventListener('change', () => renderSensors({ source_id: source.value, temperature_id: '', humidity_id: '' }));
   field('chamber-settings-ranges').addEventListener('submit', async event => {
     event.preventDefault();
@@ -231,6 +239,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       render();
       if (!id) {
         dialog.close();
+        history.close();
         return;
       }
       refresh();

@@ -41,7 +41,7 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=numbered-cuts';
-import { bindChamberSettings } from './core/chamberSettings.js?v=devices';
+import { bindChamberSettings } from './core/chamberSettings.js?v=sensor-history';
 import { bindCalendar } from './core/calendar.js';
 
 let chamberSettings;

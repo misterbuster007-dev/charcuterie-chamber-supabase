@@ -90,6 +90,35 @@
 #calendar-time-row[hidden], #calendar-clear[hidden] { display: none; }
 #chamber-settings-pairing-code[hidden] { display: none; }
 
+.chamber-live {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.chamber-live[hidden] { display: none; }
+
+.chamber-live button {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--amber);
+  font: inherit;
+  font-weight: 700;
+  padding: 3px 5px;
+  cursor: pointer;
+}
+
+.chamber-live #active-chamber-humidity { color: var(--sky); }
+.chamber-live button.is-stale { opacity: .65; }
+.sensor-history-ranges { display: flex; gap: 6px; }
+.sensor-history-ranges [aria-pressed="true"] { border-color: var(--sky); color: var(--sky); }
+#sensor-history-chart { width: 100%; height: auto; }
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;

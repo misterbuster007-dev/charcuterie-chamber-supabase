@@ -1,0 +1,131 @@
+import { supabase } from './supabaseClient.js';
+
+const fiveMinutes = 300000;
+const labels = {
+  temperature: { title: 'Temperature', unit: ' °C', css: '--amber' },
+  humidity: { title: 'Humidity', unit: '% RH', css: '--sky' },
+};
+
+export function bindSensorHistory() {
+  const field = id => document.getElementById(id);
+  const dialog = field('sensor-history');
+  const chart = field('sensor-history-chart');
+  const status = field('sensor-history-status');
+  const exportButton = field('sensor-history-export');
+  let zone;
+  let kind;
+  let days = 1;
+  let rows = [];
+  let request = 0;
+
+  function draw(from, to) {
+    const ctx = chart.getContext('2d');
+    const colors = getComputedStyle(document.documentElement);
+    const { width, height } = chart;
+    const padding = { left: 66, right: 12, top: 26, bottom: 40 };
+    const x = time => padding.left + (time - from) / Math.max(fiveMinutes, to - from) * (width - padding.left - padding.right);
+    const values = rows.map(row => row[1]);
+    const low = Math.floor(Math.min(...values));
+    const high = Math.max(low + 1, Math.ceil(Math.max(...values)));
+    const y = value => height - padding.bottom - (value - low) / (high - low) * (height - padding.bottom - padding.top);
+    ctx.clearRect(0, 0, width, height);
+    ctx.font = '23px system-ui';
+    ctx.fillStyle = colors.getPropertyValue('--muted');
+    ctx.strokeStyle = colors.getPropertyValue('--border');
+    ctx.lineWidth = 1;
+    for (const tick of [low, high]) {
+      ctx.fillText(String(tick), 5, y(tick) + 7);
+      ctx.beginPath();
+      ctx.moveTo(padding.left, y(tick));
+      ctx.lineTo(width - padding.right, y(tick));
+      ctx.stroke();
+    }
+    const format = new Intl.DateTimeFormat(undefined, days === 1
+      ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
+    const end = format.format(to);
+    ctx.fillText(format.format(from), padding.left, height - 8);
+    ctx.fillText(end, width - ctx.measureText(end).width - padding.right, height - 8);
+    ctx.strokeStyle = colors.getPropertyValue(labels[kind].css);
+    ctx.fillStyle = ctx.strokeStyle;
+    ctx.lineWidth = 3;
+    let previous;
+    for (const [bucket, value] of rows) {
+      const time = Math.max(from, Date.parse(bucket));
+      if (previous && time - previous.time <= fiveMinutes * 1.5) {
+        ctx.beginPath();
+        ctx.moveTo(x(previous.time), y(previous.value));
+        ctx.lineTo(x(time), y(value));
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(x(time), y(value), 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      previous = { time, value };
+    }
+  }
+
+  async function load() {
+    const current = ++request;
+    rows = [];
+    exportButton.disabled = true;
+    chart.hidden = true;
+    status.textContent = 'Loading history…';
+    const now = new Date();
+    const since = new Date(now);
+    if (days === 1) since.setHours(0, 0, 0, 0);
+    else since.setDate(since.getDate() - days);
+    const { data, error } = await supabase.rpc('read_chamber_sensor_history', {
+      chamber_zone: zone, sensor_kind: kind, from_time: since.toISOString(),
+    });
+    if (current !== request || !dialog.open) return;
+    if (error) {
+      status.textContent = 'Could not load sensor history.';
+      return;
+    }
+    rows = Array.isArray(data) ? data.filter(row => Number.isFinite(row[1])) : [];
+    if (!rows.length) {
+      status.textContent = 'No readings recorded in this range yet.';
+      return;
+    }
+    const values = rows.map(row => row[1]);
+    status.textContent = `${rows.length} readings · ${Math.min(...values)}–${Math.max(...values)}${labels[kind].unit}`;
+    chart.hidden = false;
+    exportButton.disabled = false;
+    draw(since.getTime(), now.getTime());
+  }
+
+  const controls = [...dialog.querySelectorAll('[data-history-days]')];
+  for (const button of controls) {
+    button.addEventListener('click', () => {
+      days = Number(button.dataset.historyDays);
+      for (const option of controls) option.setAttribute('aria-pressed', String(option === button));
+      load();
+    });
+  }
+  exportButton.addEventListener('click', () => {
+    if (!rows.length) return;
+    const csv = [`interval_start_utc,measured_at_utc,${kind}`, ...rows.map(([bucket, value, measured]) =>
+      `${new Date(bucket).toISOString()},${new Date(measured).toISOString()},${value}`
+    )].join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${zone}-${kind}-history.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  dialog.addEventListener('close', () => { request += 1; });
+  dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+  return {
+    open(chamber, metric) {
+      zone = chamber;
+      kind = metric;
+      days = 1;
+      for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.historyDays === '1'));
+      field('sensor-history-title').textContent = `${labels[kind].title} history`;
+      dialog.showModal();
+      load();
+    },
+    close() { dialog.close(); },
+  };
+}
