@@ -90,7 +90,7 @@ public class ChamberSpeechPlugin extends Plugin {
             if (listening != null) finishListening(listening, "", null);
             listening = call;
             if (getPermissionState("microphone") == PermissionState.GRANTED) {
-                startListening(call);
+                startListening(call, true);
             } else {
                 requestPermissionForAlias("microphone", call, "microphonePermission");
             }
@@ -101,19 +101,20 @@ public class ChamberSpeechPlugin extends Plugin {
     private void microphonePermission(PluginCall call) {
         main.post(() -> {
             if (listening != call) return;
-            if (getPermissionState("microphone") == PermissionState.GRANTED) startListening(call);
+            if (getPermissionState("microphone") == PermissionState.GRANTED) startListening(call, true);
             else finishListening(call, null, "Allow microphone access in Android settings.");
         });
     }
 
-    private void startListening(PluginCall call) {
+    private void startListening(PluginCall call, boolean preferOffline) {
         if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
             finishListening(call, null, "Android speech recognition is unavailable. Try keyboard dictation.");
             return;
         }
         try {
-            recognizer = SpeechRecognizer.createSpeechRecognizer(getContext());
-            recognizer.setRecognitionListener(new RecognitionListener() {
+            SpeechRecognizer active = SpeechRecognizer.createSpeechRecognizer(getContext());
+            recognizer = active;
+            active.setRecognitionListener(new RecognitionListener() {
                 @Override public void onReadyForSpeech(Bundle params) {}
                 @Override public void onBeginningOfSpeech() {}
                 @Override public void onRmsChanged(float rmsdB) {}
@@ -122,12 +123,24 @@ public class ChamberSpeechPlugin extends Plugin {
                 @Override public void onPartialResults(Bundle partialResults) {}
                 @Override public void onEvent(int eventType, Bundle params) {}
                 @Override public void onResults(Bundle results) {
+                    if (recognizer != active) return;
                     ArrayList<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     finishListening(call, matches == null || matches.isEmpty() ? "" : matches.get(0), null);
                 }
                 @Override public void onError(int error) {
+                    if (recognizer != active) return;
                     if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                         finishListening(call, "", null);
+                    } else if (error == SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED || error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) {
+                        if (preferOffline) {
+                            recognizer = null;
+                            active.destroy();
+                            main.post(() -> {
+                                if (listening == call) startListening(call, false);
+                            });
+                        } else {
+                            finishListening(call, null, "Android couldn't load US English speech recognition. Check your device's speech language settings.");
+                        }
                     } else {
                         finishListening(call, null, "Android speech recognition could not complete (" + error + ").");
                     }
@@ -136,10 +149,12 @@ public class ChamberSpeechPlugin extends Plugin {
             Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+                .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, preferOffline)
                 .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            recognizer.startListening(intent);
-            main.postDelayed(() -> finishListening(call, "", null), 20000);
+            active.startListening(intent);
+            main.postDelayed(() -> {
+                if (recognizer == active) finishListening(call, "", null);
+            }, 20000);
         } catch (RuntimeException error) {
             finishListening(call, null, "Could not start Android speech recognition.");
         }
