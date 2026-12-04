@@ -32,7 +32,7 @@
     <main>
       <div class="card-box">
         <h1>Voice assistant preview</h1>
-        <p>Tap the microphone to try a sample request. The commands and cuts are simulated. No audio is recorded and no cuts are saved.</p>
+        <p>Use your browser’s microphone to try a command with sample cuts. This preview doesn’t call OpenAI or save any cuts.</p>
         <a href="./">Open Curing Chamber</a>
       </div>
     </main>
@@ -45,10 +45,13 @@
       </form>
     </div>
     <p id="voice-preview-status" class="sheet-meta" role="status"></p>
+    <button id="voice-preview-listen" type="button" class="btn-emerald">Start microphone</button>
     <div id="voice-preview-options"></div>
   </dialog>
   <script type="module">
     import { beginVoiceAction, clarifyVoiceCut } from './core/voiceActions.js';
+    import { parseVoiceCommand } from './core/voiceCommands.js';
+    import { createBrowserSpeech } from './core/browserSpeech.js';
 
     const exampleCuts = [
       { id: 'friday', name: 'Pancetta', start_weight_g: 850, start_date: '2026-11-27', zone: 'curing', status: 'active' },
@@ -58,6 +61,9 @@
     const dialog = document.getElementById('voice-preview-dialog');
     const status = document.getElementById('voice-preview-status');
     const options = document.getElementById('voice-preview-options');
+    const listen = document.getElementById('voice-preview-listen');
+    let activeSpeech = null;
+    let pendingRequest = null;
 
     function showOptions(message, choices) {
       status.textContent = message;
@@ -73,6 +79,7 @@
     }
 
     function chooseRequest() {
+      pendingRequest = null;
       showOptions('Try a sample request', [
         ['“Log 720 g for Pancetta.”', () => showPending(beginVoiceAction({
           type: 'log_weight', cutName: 'Pancetta', weightG: 720,
@@ -84,6 +91,7 @@
     }
 
     function showPending(pending) {
+      pendingRequest = pending;
       const { action, candidates } = pending;
       const request = action.type === 'log_weight'
         ? `Log ${action.weightG} g`
@@ -114,6 +122,53 @@
     document.getElementById('open-voice-preview').addEventListener('click', () => {
       chooseRequest();
       dialog.showModal();
+    });
+
+    listen.addEventListener('click', () => {
+      if (activeSpeech) {
+        activeSpeech.stop();
+        return;
+      }
+      const speech = createBrowserSpeech({
+        onText(text) {
+          if (activeSpeech !== speech || !dialog.open) return;
+          const awaitingCut = pendingRequest?.stage === 'identify-cut';
+          const intent = parseVoiceCommand(text, awaitingCut);
+          if (intent?.type === 'identify_cut' && awaitingCut) {
+            showPending(clarifyVoiceCut(pendingRequest, intent));
+          } else if (intent?.type === 'log_weight' || intent?.type === 'move_cut') {
+            showPending(beginVoiceAction(intent, exampleCuts));
+          } else {
+            status.textContent = `Heard “${text}”. Try “Log 720 grams for Pancetta”.`;
+          }
+        },
+        onError(message) {
+          if (activeSpeech === speech) status.textContent = message;
+        },
+        onEnd() {
+          if (activeSpeech !== speech) return;
+          activeSpeech = null;
+          listen.textContent = 'Start microphone';
+        },
+      });
+      if (!speech) {
+        status.textContent = 'Browser speech recognition is unavailable. Try Chrome or choose a sample request below.';
+        return;
+      }
+      try {
+        speech.start();
+        activeSpeech = speech;
+        listen.textContent = 'Stop listening';
+        status.textContent = 'Listening…';
+      } catch {
+        status.textContent = 'Could not start the microphone. Try a sample request below.';
+      }
+    });
+
+    dialog.addEventListener('close', () => {
+      activeSpeech?.abort();
+      activeSpeech = null;
+      listen.textContent = 'Start microphone';
     });
   </script>
 </body>

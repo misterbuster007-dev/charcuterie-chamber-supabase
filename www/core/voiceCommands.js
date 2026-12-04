@@ -1,0 +1,64 @@
+const weightPattern = String.raw`(\d+(?:[.,]\d+)?)\s*(kilograms?|kgs?|grams?|g)?`;
+const startingPattern = String.raw`(?:that\s+)?started\s+(?:at|as|with)\s+${weightPattern}`;
+const logPattern = new RegExp(
+  String.raw`^(?:log|record)\s+${weightPattern}\s+(?:for|on)\s+(.+)$`, 'i',
+);
+const originalThenNew = new RegExp(
+  String.raw`^(.+?)\s+${startingPattern}\s*[,.;]?\s*(?:is\s+)?now\s+${weightPattern}$`, 'i',
+);
+const originalAtEnd = new RegExp(String.raw`^(.+?)\s+${startingPattern}$`, 'i');
+const clarificationPattern = new RegExp(
+  String.raw`^(?:the one (?:that )?)?${startingPattern}$`, 'i',
+);
+const movePattern = /^(?:move\s+)?(.+?)\s+to\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
+
+function grams(number, unit = '') {
+  const parsed = Number(number.replace(',', '.')) * (/^k/i.test(unit) ? 1000 : 1);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+}
+
+function cutReference(text) {
+  const match = text.match(originalAtEnd);
+  return match
+    ? { cutName: match[1].trim(), startingWeightG: grams(match[2], match[3]) }
+    : { cutName: text.trim() };
+}
+
+export function parseVoiceCommand(text, awaitingCut = false) {
+  const command = String(text || '').replace(/[’‘]/g, "'").trim()
+    .replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
+  if (!command) return null;
+
+  if (awaitingCut) {
+    const clarification = command.match(clarificationPattern);
+    if (clarification) {
+      return { type: 'identify_cut', startingWeightG: grams(clarification[1], clarification[2]) };
+    }
+  }
+
+  const log = command.match(logPattern);
+  if (log) {
+    return { type: 'log_weight', weightG: grams(log[1], log[2]), ...cutReference(log[3]) };
+  }
+
+  const weighIn = command.match(originalThenNew);
+  if (weighIn) {
+    return {
+      type: 'log_weight',
+      cutName: weighIn[1].trim(),
+      startingWeightG: grams(weighIn[2], weighIn[3]),
+      weightG: grams(weighIn[4], weighIn[5]),
+    };
+  }
+
+  const move = command.match(movePattern);
+  if (move) {
+    const zone = move[2].toLowerCase().replace(/^eq /, '');
+    return { type: 'move_cut', zone, ...cutReference(move[1]) };
+  }
+
+  if (/^(?:what(?:'s| is) (?:due|ready)(?: next)?|what (?:is )?due next)(?: (?:in|from) (?:the )?(?:eq )?fridge)?$/i.test(command)) {
+    return { type: 'next_due' };
+  }
+  return null;
+}
