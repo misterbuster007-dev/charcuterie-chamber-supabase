@@ -202,6 +202,16 @@ body {
   overflow-wrap: anywhere;
 }
 
+#voice-status {
+  margin: 0;
+  white-space: pre-line;
+}
+
+#voice-options {
+  max-height: 34dvh;
+  overflow-y: auto;
+}
+
 .account-appearance {
   padding: 12px 0;
   border-top: 1px solid var(--border);

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=progress-colors" />
+  <link rel="stylesheet" href="./mobile.css?v=voice-test" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -39,7 +39,14 @@
   <div id="app-shell" class="app-shell hidden">
     <!-- Top Compact Header -->
     <header class="top-bar">
-      <div class="top-bar-left"></div>
+      <div class="top-bar-left">
+        <button id="btn-voice" type="button" class="icon-btn-muted account-trigger" aria-label="Voice assistant" aria-haspopup="dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="12" rx="3"/>
+            <path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3M9 22h6"/>
+          </svg>
+        </button>
+      </div>
       <div class="top-bar-center">
         <div id="active-chamber-title" class="chamber-heading">EQ Fridge</div>
         <div id="active-chamber-env" class="chamber-sub">2–4°C • EQ / Brine</div>
@@ -429,6 +436,27 @@
     </div>
   </div>
 
+  <dialog id="voice-assistant" class="app-dialog" aria-labelledby="voice-title">
+    <div class="modal-head">
+      <h2 id="voice-title" class="modal-title">Voice assistant</h2>
+      <form method="dialog">
+        <button type="submit" class="icon-btn-muted" aria-label="Close voice assistant" autofocus>✕</button>
+      </form>
+    </div>
+    <form id="voice-command-form" class="stack-gap">
+      <label class="field-label">
+        <span>Command</span>
+        <textarea id="voice-command" class="input-field" rows="2" maxlength="500" placeholder="Log 720 g for Pancetta"></textarea>
+      </label>
+      <div class="two-col">
+        <button id="btn-voice-record" type="button" class="btn-secondary">Record</button>
+        <button id="btn-voice-send" type="submit" class="btn-primary">Send</button>
+      </div>
+    </form>
+    <p id="voice-status" class="sheet-meta" role="status"></p>
+    <div id="voice-options" class="stack-gap"></div>
+  </dialog>
+
   <dialog id="account-menu" class="app-dialog" aria-labelledby="account-menu-title">
     <div class="modal-head">
       <h2 id="account-menu-title" class="modal-title">Account</h2>
@@ -462,6 +490,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=progress-colors"></script>
+  <script type="module" src="./mobileApp.js?v=voice-test"></script>
 </body>
 </html>

@@ -40,6 +40,7 @@ import {
   getCutArtwork,
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
+import { bindVoiceAssistant } from './core/voiceAssistant.js';
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
@@ -584,8 +585,10 @@ function renderSummaryStrip() {
           const days = date ? Math.round((date - today) / 86400000) : null;
           const timing = days > 0 ? `+${days}d` : days < 0 ? `−${Math.abs(days)}d` : 'Today';
           const estimate = m.estDaysLeft === 0 ? 'Ready' : date ? `${formatShortSlashedDate(date).slice(0, 5)} ${timing}` : 'Pending';
-          const tone = summaryTimingTone(m.estDaysLeft === 0 ? 0 : days);
           const lossTone = getCutStageTone(cut, m);
+          const tone = m.estDaysLeft === 0 && lossTone === 'rose'
+            ? 'overdue'
+            : summaryTimingTone(m.estDaysLeft === 0 ? 0 : days);
           const hint = estimate === 'Pending' ? ' title="More weight history is needed to estimate the finish date"' : '';
           return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono summary-loss" data-tone="${lossTone}">${m.lossPct.toFixed(1)}%</td><td class="mono summary-timing" data-tone="${tone}"${hint}>${estimate}</td></tr>`;
         }).join('')}</tbody>
@@ -2331,6 +2334,22 @@ function bindCutPickers() {
 function bindUIEvents() {
   ensureBottomNavFourthTab();
   removeCompletedAccordionFromSheet();
+  const voice = bindVoiceAssistant({
+    getCuts: () => state.cuts,
+    logWeight: async (cut, action) => {
+      await addWeightLog(cut.id, {
+        weightG: action.weightG,
+        loggedDate: action.date || todayIsoDate(),
+      });
+      await refreshWorkspace();
+    },
+    moveCut: (cut, zone) => {
+      state.selectedCutId = cut.id;
+      if (zone === 'fridge') openPullModalForCut(cut, 'eq_mid_cure', { equalizationOnly: true });
+      else openPrepHangModalForCut(cut, zone);
+    },
+  });
+  bindDialogBackdrop(voice);
   const summary = document.getElementById('chamber-summary-strip');
   summary.addEventListener('click', (event) => {
     const button = event.target.closest('[data-summary-sort]');
@@ -2684,6 +2703,7 @@ async function syncAuthScreen(session) {
 
   if (!session) {
     document.getElementById('account-menu').close();
+    document.getElementById('voice-assistant').close();
     authScreen.classList.remove('hidden');
     appShell.classList.add('hidden');
     return;
