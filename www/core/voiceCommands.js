@@ -14,6 +14,8 @@ const clarificationPattern = new RegExp(
   String.raw`^(?:the one (?:that )?)?${startingPattern}$`, 'i',
 );
 const movePattern = /^(?:move\s+)?(.+?)\s+to\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
+const dictatedMovePattern = /^move\s+(.+?)\s+(?:2|two|too)\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
+const unnamedMovePattern = /^move\s+(?:to|2|two|too)\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
 
 function grams(number, unit = '') {
   const parsed = Number(number.replace(',', '.')) * (/^k/i.test(unit) ? 1000 : 1);
@@ -54,7 +56,11 @@ export function parseVoiceCommand(text, awaitingCut = false) {
     };
   }
 
-  const move = command.match(movePattern);
+  const unnamedMove = command.match(unnamedMovePattern);
+  if (unnamedMove) {
+    return { type: 'move_cut', zone: unnamedMove[1].toLowerCase().replace(/^eq /, '') };
+  }
+  const move = command.match(movePattern) || command.match(dictatedMovePattern);
   if (move) {
     const zone = move[2].toLowerCase().replace(/^eq /, '');
     return { type: 'move_cut', zone, ...cutReference(move[1]) };
