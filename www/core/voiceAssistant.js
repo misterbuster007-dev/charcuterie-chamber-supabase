@@ -23,6 +23,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   let recorder = null;
   let browserSpeech = null;
   const nativeApp = window.Capacitor?.isNativePlatform?.() === true;
+  const nativeSpeech = nativeApp ? window.Capacitor?.Plugins?.ChamberSpeech : null;
   const browserConversation = !nativeApp && Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
   let conversation = false;
   let spokenReply = null;
@@ -54,23 +55,29 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   }
 
   function speak(text) {
-    if (!window.speechSynthesis) return;
-    window.speechSynthesis.cancel();
-    const reply = new SpeechSynthesisUtterance(text);
-    spokenReply = reply;
+    if (!nativeSpeech && !window.speechSynthesis) return;
+    spokenReply = { text };
     replyStarted = false;
-    reply.onend = reply.onerror = () => {
-      if (spokenReply !== reply) return;
-      spokenReply = null;
-      listenAgain();
-    };
+    window.speechSynthesis?.cancel();
     playReply();
   }
 
   function playReply() {
     if (!spokenReply || replyStarted || browserSpeech || recorder) return;
+    const reply = spokenReply;
     replyStarted = true;
-    window.speechSynthesis.speak(spokenReply);
+    const finish = () => {
+      if (spokenReply !== reply) return;
+      spokenReply = null;
+      listenAgain();
+    };
+    if (nativeSpeech) {
+      nativeSpeech.speak({ text: reply.text }).then(finish, finish);
+    } else {
+      const utterance = new SpeechSynthesisUtterance(reply.text);
+      utterance.onend = utterance.onerror = finish;
+      window.speechSynthesis.speak(utterance);
+    }
   }
 
   function listenAgain() {
@@ -83,6 +90,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     browserSpeech = null;
     speech?.abort();
     spokenReply = null;
+    nativeSpeech?.stop().catch(() => {});
     window.speechSynthesis?.cancel();
     const capture = recorder;
     recorder = null;
