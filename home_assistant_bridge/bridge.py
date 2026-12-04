@@ -6,6 +6,7 @@ import math
 import os
 import secrets
 import sqlite3
+import threading
 import time
 import urllib.request
 import uuid
@@ -56,9 +57,13 @@ def inventory(db):
           AND json_extract(a.shared_attrs, '$.device_class') IN ('temperature', 'humidity')
         ORDER BY m.entity_id LIMIT 64
     """)
+    return normalize_sensors(rows)
+
+
+def normalize_sensors(rows):
     sensors = []
     for entity, state, timestamp, metadata in rows:
-        attributes = json.loads(metadata)
+        attributes = json.loads(metadata) if isinstance(metadata, str) else metadata
         kind = attributes["device_class"]
         unit = attributes.get("unit_of_measurement")
         if (kind == "temperature" and unit not in ("°C", "°F")) or (kind == "humidity" and unit != "%"):
@@ -81,7 +86,30 @@ def inventory(db):
     return sensors
 
 
-def publish(settings):
+def local_inventory():
+    with closing(sqlite3.connect("file:/config/home-assistant_v2.db?mode=ro", uri=True)) as db:
+        return inventory(db)
+
+
+def supervisor_inventory():
+    request = urllib.request.Request(
+        "http://supervisor/core/api/states",
+        headers={"Authorization": "Bearer " + os.environ["SUPERVISOR_TOKEN"]},
+    )
+    with urllib.request.urlopen(request, timeout=10) as response:
+        states = json.load(response)
+    rows = []
+    for state in states:
+        entity = state.get("entity_id", "")
+        attributes = state.get("attributes") or {}
+        if entity.startswith("sensor.") and attributes.get("device_class") in ("temperature", "humidity"):
+            updated = state.get("last_updated")
+            timestamp = datetime.fromisoformat(updated).timestamp() if updated else None
+            rows.append((entity, state["state"], timestamp, attributes))
+    return normalize_sensors(sorted(rows, key=lambda row: row[0])[:64])
+
+
+def publish(settings, get_inventory=local_inventory):
     previous = None
     last_publish = 0
     while True:
@@ -89,8 +117,7 @@ def publish(settings):
             writer_file = WRITER if WRITER.is_file() else LEGACY_WRITER
             if writer_file.is_file():
                 writer = writer_file.read_text().strip()
-                with closing(sqlite3.connect("file:/config/home-assistant_v2.db?mode=ro", uri=True)) as db:
-                    sample = inventory(db)
+                sample = get_inventory()
                 now = time.monotonic()
                 if (writer, sample) != previous or now - last_publish >= 60:
                     if call(settings, "publish_home_assistant_sensors", {"token": writer, "sample": sample}):
@@ -101,20 +128,25 @@ def publish(settings):
         time.sleep(10)
 
 
-def setup_page(settings):
+def setup_page(settings, get_inventory=local_inventory, ingress=False):
     allowed_hosts = {"127.0.0.1:8124", "localhost:8124"}
     allowed_origins = {None, "null", *(f"http://{host}" for host in allowed_hosts)}
     csrf = secrets.token_urlsafe(32)
+    pair_lock = threading.Lock()
 
     class SetupHandler(BaseHTTPRequestHandler):
+        def trusted_request(self):
+            if ingress:
+                return self.client_address[0] == "172.30.32.2"
+            return self.headers.get("Host") in allowed_hosts
+
         def show(self, message="", error=False):
-            if self.headers.get("Host") not in allowed_hosts or self.path != "/":
+            if not self.trusted_request() or self.path != "/":
                 self.send_error(404)
                 return
             try:
-                with closing(sqlite3.connect("file:/config/home-assistant_v2.db?mode=ro", uri=True)) as db:
-                    sensors = inventory(db)
-            except sqlite3.Error:
+                sensors = get_inventory()
+            except (OSError, sqlite3.Error, ValueError):
                 sensors = []
             counts = {kind: sum(sensor["kind"] == kind for sensor in sensors) for kind in ("temperature", "humidity")}
             connected = WRITER.is_file() or LEGACY_WRITER.is_file()
@@ -161,7 +193,8 @@ def setup_page(settings):
             self.send_header("Content-Length", str(len(page)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("Referrer-Policy", "no-referrer")
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            parent = "'self'" if ingress else "'none'"
+            self.send_header("Content-Security-Policy", f"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors {parent}; base-uri 'none'")
             self.end_headers()
             self.wfile.write(page)
 
@@ -169,9 +202,8 @@ def setup_page(settings):
             self.show()
 
         def do_POST(self):
-            host = self.headers.get("Host")
-            if (self.path != "/" or host not in allowed_hosts or
-                self.headers.get("Origin") not in allowed_origins or
+            if (self.path != "/" or not self.trusted_request() or
+                (not ingress and self.headers.get("Origin") not in allowed_origins) or
                 self.headers.get_content_type() != "application/x-www-form-urlencoded"):
                 self.send_error(403)
                 return
@@ -184,10 +216,11 @@ def setup_page(settings):
                 if not secrets.compare_digest(data.get("csrf", [""])[0], csrf):
                     self.show("The setup page was restarted. Enter your code again on this page.", error=True)
                     return
-                if WRITER.is_file() or LEGACY_WRITER.is_file():
-                    self.show("This Home Assistant is already paired.")
-                    return
-                pair(settings, data.get("code", [""])[0])
+                with pair_lock:
+                    if WRITER.is_file() or LEGACY_WRITER.is_file():
+                        self.show("This Home Assistant is already paired.")
+                        return
+                    pair(settings, data.get("code", [""])[0])
             except ValueError:
                 self.show("Check the pairing code. It may have expired or already been used.", error=True)
                 return
@@ -196,7 +229,8 @@ def setup_page(settings):
                 return
             self.show("Paired successfully. Sensor discovery may take a few seconds.")
 
-    ThreadingHTTPServer(("127.0.0.1", 8124), SetupHandler).serve_forever()
+    address = ("0.0.0.0", 8099) if ingress else ("127.0.0.1", 8124)
+    ThreadingHTTPServer(address, SetupHandler).serve_forever()
 
 
 if __name__ == "__main__":
@@ -204,8 +238,10 @@ if __name__ == "__main__":
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--pair", action="store_true")
     mode.add_argument("--setup", action="store_true")
+    mode.add_argument("--addon", action="store_true")
     args = parser.parse_args()
-    settings = json.loads(SETTINGS.read_text())
+    settings_path = Path(__file__).with_name("project.json") if args.addon else SETTINGS
+    settings = json.loads(settings_path.read_text())
     if args.pair:
         try:
             pair(settings, getpass.getpass("Home Assistant pairing code: "))
@@ -214,5 +250,8 @@ if __name__ == "__main__":
         print("Paired. The sensors should appear in Curing Chamber shortly.")
     elif args.setup:
         setup_page(settings)
+    elif args.addon:
+        threading.Thread(target=publish, args=(settings, supervisor_inventory), daemon=True).start()
+        setup_page(settings, supervisor_inventory, ingress=True)
     else:
         publish(settings)
