@@ -8,7 +8,8 @@ import {
   normalizeCutSilhouette,
   normalizeFridgeStatus,
   getLatestCutWeight,
-} from './curingMath.js?v=fermentation-timer';
+  isInitialWeightLog,
+} from './curingMath.js?v=weight-history';
 
 function fermentationStartTimestamp(date, time) {
   if (!time && date === todayIsoDate()) return nowIsoTimestamp();
@@ -340,10 +341,21 @@ export async function updateWeightLog(logId, { weightG, loggedDate, note }) {
 
 export async function deleteWeightLog(logId, cutId) {
   const userId = await requireUserId();
+  const { data: log, error: logError } = await supabase
+    .from('weight_logs')
+    .select('note')
+    .eq('id', logId)
+    .eq('cut_id', cutId)
+    .eq('user_id', userId)
+    .single();
+  if (logError) throw logError;
+  if (isInitialWeightLog(log)) throw new Error('Change the starting weight in Edit Cut.');
+
   const { error } = await supabase
     .from('weight_logs')
     .delete()
     .eq('id', logId)
+    .eq('cut_id', cutId)
     .eq('user_id', userId);
   if (error) throw error;
 
@@ -393,7 +405,7 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
         user_id: userId,
         logged_date: dateStr,
         weight_g: w,
-        note: notes ? String(notes).trim() : `Hung after ${cut.cure_method || 'EQ cure'}`,
+        note: 'Initial hang weight',
       })
       .select()
       .single();

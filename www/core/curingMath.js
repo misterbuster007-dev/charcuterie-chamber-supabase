@@ -133,6 +133,13 @@ export function normalizeCutSilhouette(rawType, name = '') {
   return 'coppa';
 }
 
+export function isInitialWeightLog(log) {
+  const note = log?.note;
+  return note === 'Initial weight logged'
+    || note === 'Initial hang weight'
+    || /^Hung after (eq_vacuum|dry_cure|wet_brine|EQ cure)$/.test(note || '');
+}
+
 export function getLatestCutWeight(cut, logs = []) {
   if (Array.isArray(logs) && logs.length > 0) {
     const sorted = [...logs].sort((a, b) => {

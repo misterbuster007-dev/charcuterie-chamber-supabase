@@ -1233,13 +1233,18 @@ body.is-dragging-cut .edge-guide {
 }
 
 #sheet-history-list {
-  max-height: 12rem;
+  --history-row-height: 40px;
+  max-height: calc(3 * var(--history-row-height) + 12px);
   overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 #sheet-history-list .history-row {
-  flex-shrink: 0;
+  flex: 0 0 var(--history-row-height);
+  padding-block: 4px;
+}
+
+.history-start-label {
+  color: var(--muted);
 }
 
 .history-row {

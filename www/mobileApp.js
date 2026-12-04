@@ -15,7 +15,7 @@ import {
   pullCutToFridge,
   completeCut,
   restoreCutToActive,
-} from './core/api.js?v=fermentation-timer';
+} from './core/api.js?v=weight-history';
 import {
   pad2,
   formatShortSlashedDate,
@@ -27,11 +27,12 @@ import {
   normalizeFridgeStatus,
   normalizeCutSilhouette,
   getLatestCutWeight,
+  isInitialWeightLog,
   computeCutMetrics,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
   getFermentationStart,
-} from './core/curingMath.js?v=fermentation-timer';
+} from './core/curingMath.js?v=weight-history';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -900,7 +901,9 @@ function renderInspectorSheet() {
           (l) => `
           <div class="history-row">
             <span>${l.logged_date || ''} • <strong>${l.weight_g}g</strong></span>
-            <button type="button" class="mini-btn" data-del-log-id="${l.id}" data-cut-id="${cut.id}">Del</button>
+            ${isInitialWeightLog(l)
+              ? '<span class="history-start-label">Initial</span>'
+              : `<button type="button" class="mini-btn" data-del-log-id="${l.id}" data-cut-id="${cut.id}">Del</button>`}
           </div>`
         )
         .join('')
@@ -916,8 +919,12 @@ function renderInspectorSheet() {
         confirmLabel: 'Delete',
       });
       if (!confirmed) return;
-      await deleteWeightLog(logId, targetCutId);
-      await refreshWorkspace();
+      try {
+        await deleteWeightLog(logId, targetCutId);
+        await refreshWorkspace();
+      } catch (error) {
+        showToast(error.message || 'Could not delete the weight log.');
+      }
     });
   });
 }
