@@ -3,6 +3,9 @@ const startingPattern = String.raw`(?:that\s+)?(?:started\s+(?:at|as|with)|(?:wi
 const logPattern = new RegExp(
   String.raw`^(?:log|lock|logger|record)\s+${weightPattern}\s+(?:(?:for|four|4|on)\s+)?(.+)$`, 'i',
 );
+const namedLogPattern = new RegExp(
+  String.raw`^(?:log|lock|logger|record)\s+(.+?)\s+(?:to|at|as)\s+${weightPattern}$`, 'i',
+);
 const cutThenWeight = new RegExp(
   String.raw`^(?:(?:log|lock|logger|record)\s+)?([\p{L}][\p{L}\p{N} '\-]*?)\s+${weightPattern}$`, 'iu',
 );
@@ -67,6 +70,10 @@ export function parseVoiceCommand(text, awaitingCut = false, awaitingWeight = fa
   const log = command.match(logPattern);
   if (log && !/^(?:kilograms?|kgs?|grams?|g|for|four|4|on)$/i.test(log[3])) {
     return { type: 'log_weight', weightG: grams(log[1], log[2]), ...cutReference(log[3]) };
+  }
+  const namedLog = command.match(namedLogPattern);
+  if (namedLog) {
+    return { type: 'log_weight', ...cutReference(namedLog[1]), weightG: grams(namedLog[2], namedLog[3]) };
   }
 
   const weighIn = command.match(originalThenNew);

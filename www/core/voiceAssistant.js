@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient.js';
 import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=curing-vocabulary';
 import { computeFridgeScheduleInfo } from './curingMath.js';
-import { parseVoiceCommand } from './voiceCommands.js?v=natural-weight';
+import { parseVoiceCommand } from './voiceCommands.js?v=weight-word-order';
 import { createBrowserSpeech } from './browserSpeech.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing', fermentation: 'Fermentation' };
@@ -172,6 +172,9 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   }
 
   function applyIntent(intent) {
+    if (intent.type === 'log_weight' && !(intent.weightG > 0) && intent.cutName) {
+      intent = { ...intent, type: 'request_weight' };
+    }
     if (intent.type === 'request_weight') {
       pending = null;
       confirmPending = null;
@@ -179,7 +182,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
       options.replaceChildren();
       status.textContent = intent.referenceWeightG != null
         ? `What is the new weight for ${intent.cutName}? I’ll match ${intent.referenceWeightG} grams against the starting and latest weights.`
-        : `What is the new weight for ${intent.cutName}, starting weight ${intent.startingWeightG} grams?`;
+        : `What is the new weight for ${intent.cutName}${intent.startingWeightG != null ? `, starting weight ${intent.startingWeightG} grams` : ''}?`;
       speak(status.textContent);
       return;
     }
