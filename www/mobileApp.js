@@ -41,6 +41,9 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=numbered-cuts';
+import { bindChamberSettings } from './core/chamberSettings.js';
+
+let chamberSettings;
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
@@ -407,6 +410,7 @@ function renderTopAndNav() {
   const meta = getChamberMeta(state.activeTab);
   document.getElementById('active-chamber-title').textContent = meta.title;
   document.getElementById('active-chamber-env').textContent = meta.env;
+  chamberSettings?.render();
 
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((btn) => {
     const tab = btn.getAttribute('data-nav-tab');
@@ -2374,6 +2378,19 @@ function bindUIEvents() {
   document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
 
   const accountMenu = document.getElementById('account-menu');
+  chamberSettings = bindChamberSettings({
+    getChambers: () => state.chambers,
+    getZone: () => state.activeTab,
+    onRangesSaved(updated) {
+      state.chambers = state.chambers.map(chamber => chamber.id === updated.id ? updated : chamber);
+      renderTopAndNav();
+    },
+  });
+  bindDialogBackdrop(chamberSettings.dialog);
+  document.getElementById('btn-chamber-settings').addEventListener('click', () => {
+    accountMenu.close();
+    chamberSettings.open();
+  });
   const welcomeToggle = document.getElementById('account-play-welcome');
   welcomeToggle.checked = isWelcomeEnabled();
   welcomeToggle.addEventListener('change', () => {
@@ -2699,6 +2716,7 @@ function bindUIEvents() {
 async function syncAuthScreen(session) {
   const sameUser = session && state.session?.user?.id === session.user?.id;
   state.session = session;
+  chamberSettings?.setUser(session?.user?.id || null);
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
 

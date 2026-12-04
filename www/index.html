@@ -50,6 +50,7 @@
       <div class="top-bar-center">
         <div id="active-chamber-title" class="chamber-heading">EQ Fridge</div>
         <div id="active-chamber-env" class="chamber-sub">2–4°C • EQ / Brine</div>
+        <div id="active-chamber-live" class="chamber-sub" hidden></div>
       </div>
       <div class="top-bar-right">
         <button id="btn-account" type="button" class="icon-btn-muted account-trigger" aria-label="Account and settings" aria-haspopup="dialog">
@@ -486,7 +487,40 @@
         <input id="account-play-welcome" type="checkbox" role="switch" checked>
       </label>
     </section>
+    <button id="btn-chamber-settings" type="button" class="btn-secondary">Chamber settings</button>
     <button id="btn-sign-out" type="button" class="btn-secondary">Sign out</button>
+  </dialog>
+
+  <dialog id="chamber-settings" class="app-dialog" aria-labelledby="chamber-settings-title">
+    <div class="modal-head">
+      <h2 id="chamber-settings-title" class="modal-title">Chamber settings</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close chamber settings">✕</button></form>
+    </div>
+    <label class="field-label">Chamber
+      <select id="chamber-settings-zone" class="input-field">
+        <option value="curing">Curing Chamber</option>
+        <option value="fermentation">Fermentation Chamber</option>
+        <option value="fridge">EQ Fridge</option>
+      </select>
+    </label>
+    <form id="chamber-settings-ranges" class="stack-gap">
+      <label class="field-label">Temperature range
+        <input id="chamber-settings-temperature" class="input-field" placeholder="10–15 °C" maxlength="40">
+      </label>
+      <label class="field-label">Humidity range
+        <input id="chamber-settings-humidity" class="input-field" placeholder="70–80% RH" maxlength="40">
+      </label>
+      <button id="chamber-settings-save" class="btn-secondary">Save ranges</button>
+    </form>
+    <form id="chamber-settings-pairing" class="stack-gap">
+      <p id="chamber-settings-connection" class="sheet-meta"></p>
+      <label class="field-label">Home Assistant feed
+        <input id="chamber-settings-code" class="input-field" type="text" placeholder="Private preview link or connection code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256" required>
+      </label>
+      <button id="chamber-settings-link" class="btn-primary">Connect feed</button>
+    </form>
+    <button id="chamber-settings-disconnect" type="button" class="btn-secondary" hidden>Disconnect feed</button>
+    <p id="chamber-settings-status" class="sheet-meta" role="status"></p>
   </dialog>
 
   <dialog id="cut-picker" class="app-dialog" aria-labelledby="cut-picker-title">
@@ -504,6 +538,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=done-weight-loss"></script>
+  <script type="module" src="./mobileApp.js?v=chamber-settings"></script>
 </body>
 </html>
