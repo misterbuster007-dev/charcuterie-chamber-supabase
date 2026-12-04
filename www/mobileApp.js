@@ -478,8 +478,13 @@ function renderSummaryStrip() {
           <thead><tr><th scope="col">Cut</th><th scope="col">Target date</th><th scope="col">Timing</th></tr></thead>
           <tbody>${schedule.map(({ cut, daysRemaining, countdownLabel }) => {
             const date = formatShortSlashedDate(parseIsoDateOnly(cut.ready_date));
-            const timing = daysRemaining === null ? '—' : countdownLabel;
-            return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono">${date || 'No date'}</td><td class="mono">${timing}</td></tr>`;
+            let timing = '—';
+            let tone = '';
+            if (daysRemaining !== null) {
+              timing = daysRemaining === 0 ? 'Ready' : countdownLabel;
+              tone = daysRemaining < 0 ? 'overdue' : ['ready', 'tomorrow', 'two-days', 'three-days'][daysRemaining] || '';
+            }
+            return `<tr><td>${escapeCardName(cut.name)}</td><td class="mono">${date || 'No date'}</td><td class="mono summary-timing" data-tone="${tone}">${timing}</td></tr>`;
           }).join('')}</tbody>
         </table>
       </div>

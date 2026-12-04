@@ -267,6 +267,12 @@ body {
   width: 78px;
 }
 
+.summary-timing[data-tone="overdue"] { color: var(--rose); }
+.summary-timing[data-tone="ready"] { color: var(--emerald); font-weight: 700; }
+.summary-timing[data-tone="tomorrow"] { color: #fb923c; }
+.summary-timing[data-tone="two-days"] { color: #facc15; }
+.summary-timing[data-tone="three-days"] { color: var(--sky); }
+
 .summary-row {
   display: flex;
   justify-content: space-between;
