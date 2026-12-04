@@ -1,9 +1,10 @@
 import { supabase } from './supabaseClient.js';
-import { CUT_ARTWORK_OPTIONS } from './cutArtwork.js';
+import { CUT_ARTWORK_OPTIONS, CUT_PRESET_GROUPS, getCutArtwork } from './cutArtwork.js';
 import { computeEquilibriumCureGrams } from './curingMath.js';
+import { RECIPE_CATALOG } from './recipeCatalog.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing Chamber', fermentation: 'Fermentation Chamber' };
-const calculatorTitles = { eq: 'EQ cure calculator', scale: 'Recipe scaler', target: 'Target weight calculator' };
+const calculatorTitles = { eq: 'EQ cure calculator', target: 'Target weight calculator' };
 const formatNumber = new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 });
 
 export function scaleRecipe(recipe, meatWeight) {
@@ -34,6 +35,9 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
   const field = id => document.getElementById(id);
   const tools = field('tools-menu');
   const recipesDialog = field('recipes-dialog');
+  const detail = field('recipe-detail');
+  const detailWeight = field('recipe-detail-weight');
+  const applyButton = field('recipe-detail-apply');
   const editor = field('recipe-editor');
   const calculator = field('recipe-calculator');
   const snapshot = field('recipe-snapshot-dialog');
@@ -41,15 +45,113 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
   const recipeList = field('recipe-list');
   const editorStatus = field('recipe-editor-status');
   const ingredientRows = field('recipe-ingredient-rows');
-  const scaleChoice = field('calculator-recipe');
   const calculatorStatus = field('calculator-status');
   const draftPreview = field('new-recipe-preview');
   let recipes = [];
   let selected = null;
   let editing = null;
-  let draftContext = false;
-  let scalingRequest = 0;
+  let eqIngredients = [];
   let deleting = false;
+  let preset = '';
+  let viewingRecipe = null;
+
+  function showRegion(region) {
+    const eu = region === 'eu';
+    field('recipe-us').setAttribute('aria-pressed', String(!eu));
+    field('recipe-eu').setAttribute('aria-pressed', String(eu));
+    field('recipe-region-note').textContent = eu
+      ? 'EU limits vary by product and may be expressed as nitrite ion. Recipe quantities stay as published.'
+      : 'US limits vary by product and curing method. Recipe quantities stay as published.';
+    field('recipe-region-link').href = eu
+      ? 'https://eur-lex.europa.eu/eli/reg/2023/2108/oj'
+      : 'https://www.ecfr.gov/current/title-9/section-424.21';
+  }
+
+  function renderDetail() {
+    if (!viewingRecipe) return;
+    const weight = detailWeight.valueAsNumber;
+    const valid = detailWeight.validity.valid && weight > 0;
+    showIngredients(field('recipe-detail-ingredients'), valid ? scaleRecipe(viewingRecipe, weight) : []);
+    applyButton.disabled = !valid;
+  }
+
+  function openDetail(recipe) {
+    viewingRecipe = recipe;
+    field('recipe-detail-title').textContent = recipe.name;
+    field('recipe-detail-method').textContent = recipe.method || '';
+    const fat = field('recipe-detail-fat');
+    fat.hidden = !recipe.backFatPct;
+    fat.textContent = recipe.backFatPct ? `Added back fat · ${recipe.backFatPct}% of batch weight` : '';
+    const source = field('recipe-detail-source');
+    source.hidden = !recipe.source;
+    if (recipe.source) source.href = recipe.source;
+    field('recipe-region').hidden = !recipe.source;
+    detailWeight.value = getDraft().weight || '';
+    renderDetail();
+    detail.showModal();
+  }
+
+  function browse(cut = '') {
+    if (!recipesDialog.open) recipesDialog.showModal();
+    field('recipe-new').hidden = true;
+    field('recipes-title').textContent = cut || 'Choose a cut';
+    recipeList.replaceChildren();
+    if (cut) {
+      const entries = RECIPE_CATALOG.filter(recipe => recipe.presets.includes(cut));
+      if (!entries.length) recipeList.textContent = 'No published recipe in the app for this cut yet.';
+      for (const recipe of entries) {
+        if (recipe.ingredients) {
+          recipeList.append(button(recipe.name, () => openDetail(recipe)));
+        } else {
+          const link = document.createElement('a');
+          link.href = recipe.source;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.className = 'btn-secondary';
+          link.textContent = `${recipe.name} · Original recipe`;
+          recipeList.append(link);
+        }
+      }
+      return;
+    }
+    for (const [label, cuts] of CUT_PRESET_GROUPS) {
+      const heading = document.createElement('h3');
+      heading.textContent = label;
+      const grid = document.createElement('div');
+      grid.className = 'recipe-preset-grid';
+      for (const [name, category] of cuts) {
+        const entry = button(name, () => browse(name));
+        const image = document.createElement('img');
+        image.src = `./cuts/${getCutArtwork(category, name).artwork}.svg`;
+        image.alt = '';
+        image.loading = 'lazy';
+        entry.prepend(image);
+        grid.append(entry);
+      }
+      recipeList.append(heading, grid);
+    }
+  }
+
+  detailWeight.addEventListener('input', renderDetail);
+  calculator.querySelector('[data-calculator="eq"]').addEventListener('input', () => {
+    eqIngredients = [];
+    field('calculator-copy').hidden = true;
+    field('calculator-output').replaceChildren();
+    calculatorStatus.textContent = '';
+  });
+  field('recipe-detail-back').addEventListener('click', () => detail.close());
+  field('recipe-us').addEventListener('click', () => showRegion('us'));
+  field('recipe-eu').addEventListener('click', () => showRegion('eu'));
+  showRegion('us');
+  applyButton.addEventListener('click', () => {
+    if (applyButton.disabled || !viewingRecipe) return;
+    const recipe = viewingRecipe;
+    detail.close();
+    recipesDialog.close();
+    applyRecipe(recipe, detailWeight.valueAsNumber);
+    selected = recipe;
+    renderDraft();
+  });
 
   for (const option of CUT_ARTWORK_OPTIONS) {
     field('recipe-artwork').add(new Option(option.label, option.value));
@@ -90,12 +192,8 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
       detail.textContent = `${zones[recipe.starting_zone]} · ${recipe.ingredients.length} ingredients`;
       const actions = document.createElement('div');
       actions.className = 'recipe-actions';
-      actions.append(button('Use recipe', () => {
-        recipesDialog.close();
-        applyRecipe(recipe);
-        selected = recipe;
-        renderDraft();
-      }, 'btn-primary'), button('Edit', () => openEditor(recipe)));
+      actions.append(button('Open recipe', () => openDetail(recipe), 'btn-primary'),
+        button('Edit', () => openEditor(recipe)));
       card.append(title, detail, actions);
       recipeList.append(card);
     }
@@ -103,13 +201,15 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
 
   async function openRecipes() {
     if (tools.open) tools.close();
+    field('recipes-title').textContent = 'My recipes';
+    field('recipe-new').hidden = false;
     recipeList.textContent = 'Loading recipes…';
     if (!recipesDialog.open) recipesDialog.showModal();
     try {
       await loadRecipes();
-      if (recipesDialog.open && getUserId()) renderRecipes();
+      if (recipesDialog.open && !field('recipe-new').hidden && getUserId()) renderRecipes();
     } catch (error) {
-      recipeList.textContent = error.message || 'Could not load recipes.';
+      if (!field('recipe-new').hidden) recipeList.textContent = error.message || 'Could not load recipes.';
     }
   }
 
@@ -220,7 +320,9 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     field('calculator-title').textContent = calculatorTitles[type];
     calculatorStatus.textContent = '';
     field('calculator-output').replaceChildren();
-    const draft = draftContext ? getDraft() : null;
+    const draft = getDraft();
+    eqIngredients = [];
+    field('calculator-copy').hidden = true;
     for (const form of calculator.querySelectorAll('form[data-calculator]')) {
       form.hidden = form.dataset.calculator !== type;
       if (!form.hidden && draft?.weight > 0) form.elements.namedItem('weight').value = draft.weight;
@@ -230,17 +332,15 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
       }
     }
     calculator.showModal();
-    if (type !== 'scale') return;
-    const request = ++scalingRequest;
-    scaleChoice.replaceChildren(new Option('Loading recipes…', ''));
-    loadRecipes().then(available => {
-      if (!calculator.open || request !== scalingRequest) return;
-      scaleChoice.replaceChildren(new Option('Choose a recipe', ''));
-      for (const recipe of available) scaleChoice.add(new Option(recipe.name, recipe.id));
-      if (selected) scaleChoice.value = selected.id;
-      syncPicker('calculator-recipe');
-    }).catch(error => { calculatorStatus.textContent = error.message || 'Could not load recipes.'; });
   }
+
+  field('calculator-copy').addEventListener('click', () => {
+    if (!eqIngredients.length) return;
+    const notes = field('new-cut-notes');
+    const lines = eqIngredients.map(item => `${formatNumber.format(item.amount)} ${item.unit} ${item.name}`);
+    notes.value = [notes.value.trim(), ['EQ calculation', ...lines].join('\n')].filter(Boolean).join('\n\n');
+    calculator.close();
+  });
 
   for (const trigger of tools.querySelectorAll('[data-open-calculator]')) {
     trigger.addEventListener('click', () => openCalculator(trigger.dataset.openCalculator));
@@ -254,25 +354,24 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
       const output = field('calculator-output');
       calculatorStatus.textContent = '';
       output.replaceChildren();
+      field('calculator-copy').hidden = true;
+      eqIngredients = [];
       try {
         if (form.dataset.calculator === 'eq') {
           const mix = computeEquilibriumCureGrams({
             meatGrams: weight, waterGrams: value('water'), saltPct: value('salt'), curePct: value('cure'), sugarPct: value('sugar'),
           });
-          showIngredients(output, [
+          eqIngredients = [
             { name: 'meat and water', amount: mix.totalMassG, unit: 'g' },
             { name: 'salt', amount: mix.saltG, unit: 'g' },
             { name: 'curing salt mix', amount: mix.cureG, unit: 'g' },
             { name: 'sugar', amount: mix.sugarG, unit: 'g' },
-          ]);
-        } else if (form.dataset.calculator === 'target') {
+          ];
+          showIngredients(output, eqIngredients);
+          field('calculator-copy').hidden = false;
+        } else {
           const [low, high] = targetWeightRange(weight, value('min'), value('max'));
           calculatorStatus.textContent = `Target weight: ${formatNumber.format(low)}–${formatNumber.format(high)} g`;
-        } else {
-          const recipe = recipes.find(item => item.id === data.get('recipe'));
-          if (!recipe) throw new Error('Choose a saved recipe.');
-          showIngredients(output, scaleRecipe(recipe, weight));
-          if (!recipe.ingredients.length) calculatorStatus.textContent = 'This recipe has no ingredient quantities.';
         }
       } catch (error) {
         calculatorStatus.textContent = error.message;
@@ -293,22 +392,25 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
   }
 
   field('new-recipe-clear').addEventListener('click', () => { selected = null; renderDraft(); });
-  field('new-cut-recipe').addEventListener('click', openRecipes);
-  field('tools-recipes').addEventListener('click', openRecipes);
+  field('new-cut-recipe').addEventListener('click', () => browse(preset));
+  field('recipe-cuts').addEventListener('click', () => browse());
+  field('recipe-personal').addEventListener('click', openRecipes);
   for (const id of ['new-cut-zone', 'new-green-weight', 'new-start-weight']) {
     field(id).addEventListener(id === 'new-cut-zone' ? 'change' : 'input', renderDraft);
   }
 
   return {
-    dialogs: [tools, recipesDialog, editor, calculator, snapshot],
-    openTools(fromDraft = false) { draftContext = fromDraft; tools.showModal(); },
-    reset() { selected = null; renderDraft(); },
+    dialogs: [tools, recipesDialog, detail, editor, calculator, snapshot],
+    openTools() { tools.showModal(); },
+    setPreset(value) { preset = value; },
+    reset() { preset = ''; selected = null; renderDraft(); },
     makeSnapshot() {
       if (!selected) return null;
       const draft = getDraft();
       return {
         version: 1, recipeId: selected.id, name: selected.name, method: selected.method,
-        baseWeightG: Number(selected.base_weight_g), ...draft, ingredients: scaleRecipe(selected, draft.weight),
+        source: selected.source, baseWeightG: Number(selected.base_weight_g), ...draft,
+        ingredients: scaleRecipe(selected, draft.weight),
       };
     },
     showSnapshot(cut) {
@@ -323,7 +425,8 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     signOut() {
       recipes = [];
       selected = null;
-      for (const dialog of [tools, recipesDialog, editor, calculator, snapshot]) dialog.close();
+      viewingRecipe = null;
+      for (const dialog of [detail, tools, recipesDialog, editor, calculator, snapshot]) dialog.close();
     },
   };
 }

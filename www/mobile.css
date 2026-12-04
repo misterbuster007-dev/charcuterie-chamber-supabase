@@ -351,6 +351,37 @@ body {
 
 .recipe-list-item { display: grid; gap: 6px; padding: 10px 12px; }
 .recipe-list-item > p, .recipe-method { margin: 0; }
+.recipe-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 8px;
+}
+.recipe-preset-grid button {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  text-wrap: balance;
+}
+.recipe-preset-grid img {
+  width: 42px;
+  height: 50px;
+  object-fit: contain;
+}
+#recipe-detail {
+  box-sizing: border-box;
+  max-height: 100dvh;
+  width: min(100%, 520px);
+  overflow: auto;
+}
+#recipe-detail [aria-pressed="true"] { border-color: var(--ink); }
+#recipe-region {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+@media (max-width: 520px) {
+  #recipe-detail { height: 100dvh; max-width: 100%; margin: 0; border-radius: 0; }
+}
 .recipe-method { white-space: pre-wrap; overflow-wrap: anywhere; }
 .recipe-ingredient-row, .calculator-percents {
   display: grid;

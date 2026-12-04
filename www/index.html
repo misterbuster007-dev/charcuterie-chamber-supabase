@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=bold-progress-rings" />
+  <link rel="stylesheet" href="./mobile.css?v=preset-recipes" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -514,7 +514,6 @@
       </label>
     </section>
     <button id="btn-chamber-settings" type="button" class="btn-secondary">Chamber settings</button>
-    <button id="btn-tools" type="button" class="btn-secondary">Tools</button>
     <button id="btn-notifications" type="button" class="btn-secondary">Notifications</button>
     <button id="btn-workspace-export" type="button" class="btn-secondary">Export workspace to Excel</button>
     <p id="workspace-export-status" class="sheet-meta" role="status"></p>
@@ -523,23 +522,49 @@
 
   <dialog id="tools-menu" class="app-dialog" aria-labelledby="tools-title">
     <div class="modal-head">
-      <h2 id="tools-title" class="modal-title">Tools</h2>
+      <h2 id="tools-title" class="modal-title">Calculators</h2>
       <form method="dialog"><button class="icon-btn-muted" aria-label="Close tools">✕</button></form>
     </div>
-    <button id="tools-recipes" type="button" class="btn-secondary">Recipes</button>
     <button type="button" class="btn-secondary" data-open-calculator="eq">EQ cure calculator</button>
-    <button type="button" class="btn-secondary" data-open-calculator="scale">Recipe scaler</button>
     <button type="button" class="btn-secondary" data-open-calculator="target">Target weight calculator</button>
   </dialog>
 
   <dialog id="recipes-dialog" class="app-dialog" aria-labelledby="recipes-title">
     <div class="modal-head">
-      <h2 id="recipes-title" class="modal-title">My recipes</h2>
+      <h2 id="recipes-title" class="modal-title">Start from recipe</h2>
       <form method="dialog"><button class="icon-btn-muted" aria-label="Close recipes">✕</button></form>
     </div>
-    <button id="recipe-new" type="button" class="btn-primary">New recipe</button>
+    <div class="recipe-actions">
+      <button id="recipe-cuts" type="button" class="btn-secondary">Browse cuts</button>
+      <button id="recipe-personal" type="button" class="btn-secondary">My recipes</button>
+      <button id="recipe-new" type="button" class="btn-primary" hidden>New recipe</button>
+    </div>
     <div id="recipe-list" class="stack-gap" aria-live="polite"></div>
     <a class="sheet-meta" href="https://nchfp.uga.edu/how/cure-smoke/" target="_blank" rel="noopener noreferrer">Curing and smoking guide · National Center for Home Food Preservation</a>
+  </dialog>
+
+  <dialog id="recipe-detail" class="app-dialog recipe-detail" aria-labelledby="recipe-detail-title">
+    <div class="modal-head">
+      <button id="recipe-detail-back" type="button" class="btn-secondary">Back</button>
+      <h2 id="recipe-detail-title" class="modal-title"></h2>
+    </div>
+    <label class="field-label">Meat weight (g)
+      <input id="recipe-detail-weight" class="input-field" type="number" inputmode="decimal" min="0.01" step="any" placeholder="e.g., 1000">
+    </label>
+    <p id="recipe-detail-fat" class="sheet-meta" hidden></p>
+    <ul id="recipe-detail-ingredients" class="recipe-ingredients" aria-live="polite"></ul>
+    <p id="recipe-detail-method" class="sheet-meta"></p>
+    <a id="recipe-detail-source" target="_blank" rel="noopener noreferrer">Original recipe and method</a>
+    <fieldset id="recipe-region">
+      <legend>Curing rules reference</legend>
+      <div class="recipe-actions">
+        <button id="recipe-us" type="button" class="btn-secondary">US</button>
+        <button id="recipe-eu" type="button" class="btn-secondary">EU</button>
+      </div>
+      <p id="recipe-region-note" class="sheet-meta"></p>
+      <a id="recipe-region-link" target="_blank" rel="noopener noreferrer">Read the rules</a>
+    </fieldset>
+    <button id="recipe-detail-apply" type="button" class="btn-primary">Use in Add Cut</button>
   </dialog>
 
   <dialog id="recipe-editor" class="app-dialog" aria-labelledby="recipe-editor-title">
@@ -628,11 +653,6 @@
       </div>
       <button class="btn-primary">Calculate</button>
     </form>
-    <form data-calculator="scale" class="stack-gap" hidden>
-      <label class="field-label">Recipe<select id="calculator-recipe" name="recipe" class="input-field"></select></label>
-      <label class="field-label">Meat weight (g)<input name="weight" type="number" min="0.1" step="any" class="input-field" required></label>
-      <button class="btn-primary">Scale ingredients</button>
-    </form>
     <form data-calculator="target" class="stack-gap" hidden>
       <label class="field-label">Starting weight (g)<input name="weight" type="number" min="0.1" step="any" class="input-field" required></label>
       <div class="two-col">
@@ -643,6 +663,7 @@
     </form>
     <p id="calculator-status" class="sheet-meta" role="status"></p>
     <ul id="calculator-output" class="ingredient-list"></ul>
+    <button id="calculator-copy" type="button" class="btn-secondary" hidden>Copy to Notes</button>
   </dialog>
 
   <dialog id="recipe-snapshot-dialog" class="app-dialog" aria-labelledby="recipe-snapshot-title">
@@ -781,6 +802,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=bold-progress-rings"></script>
+  <script type="module" src="./mobileApp.js?v=preset-recipes"></script>
 </body>
 </html>
