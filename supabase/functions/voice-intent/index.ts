@@ -58,7 +58,10 @@ async function readVoiceBody(request: Request) {
   } finally {
     reader.releaseLock();
   }
-  return new Response(new Blob(chunks, { type: request.headers.get('Content-Type') || '' }));
+  const contentType = request.headers.get('Content-Type');
+  return new Response(new Blob(chunks), {
+    headers: contentType ? { 'Content-Type': contentType } : undefined,
+  });
 }
 
 Deno.serve(async (request) => {
@@ -92,9 +95,9 @@ Deno.serve(async (request) => {
     if (request.headers.get('Content-Type')?.startsWith('multipart/form-data')) {
       const form = await body.formData();
       const audio = form.get('audio');
-      if (!(audio instanceof File) || !audio.size || audio.size > 900_000) {
-        return reply({ error: 'Send a short recording under 900 KB.' }, 400);
-      }
+      if (!audio || typeof audio === 'string') return reply({ error: 'The recording did not reach the server.' }, 400);
+      if (!audio.size) return reply({ error: 'The recording was empty.' }, 400);
+      if (audio.size > 900_000) return reply({ error: 'The recording exceeds 900 KB.' }, 413);
       recording = audio;
       transcriptionOnly = form.get('transcriptionOnly') === 'true';
     } else {

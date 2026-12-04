@@ -5,7 +5,8 @@ import { parseVoiceCommand } from './voiceCommands.js?v=android-voice';
 import { createBrowserSpeech } from './browserSpeech.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing', fermentation: 'Fermentation' };
-const maxRecordingMs = 15000;
+const maxRecordingMs = 12000;
+const endOfSpeechMs = 1400;
 
 export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   const dialog = document.getElementById('voice-assistant');
@@ -25,7 +26,6 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   let conversation = false;
   let spokenReply = null;
   let replyStarted = false;
-  let recordingTimer = null;
   let busy = false;
   let generation = 0;
 
@@ -66,13 +66,13 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   }
 
   function playReply() {
-    if (!spokenReply || replyStarted || browserSpeech) return;
+    if (!spokenReply || replyStarted || browserSpeech || recorder) return;
     replyStarted = true;
     window.speechSynthesis.speak(spokenReply);
   }
 
   function listenAgain() {
-    if (conversation && dialog.open && !busy && !spokenReply && !browserSpeech) startMicrophone();
+    if (conversation && dialog.open && !busy && !spokenReply && !browserSpeech && !recorder) startMicrophone();
   }
 
   function endConversation() {
@@ -82,7 +82,11 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     speech?.abort();
     spokenReply = null;
     window.speechSynthesis?.cancel();
-    recordButton.textContent = browserConversation ? 'Start listening' : 'Record';
+    const capture = recorder;
+    recorder = null;
+    if (capture?.state === 'recording') capture.stop();
+    dialog.removeAttribute('data-listening');
+    recordButton.textContent = 'Start listening';
   }
 
   function renderPending() {
@@ -238,7 +242,8 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     } catch (error) {
       if (currentGeneration === generation) {
         status.textContent = error.message || 'Voice request failed.';
-        if (conversation) speak(status.textContent);
+        if (conversation && !browserConversation) endConversation();
+        speak(status.textContent);
       }
     } finally {
       if (currentGeneration === generation) {
@@ -251,9 +256,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (!command.value.trim()) return;
-    const speech = browserSpeech;
-    browserSpeech = null;
-    speech?.abort();
+    endConversation();
     send({ text: command.value.trim() });
   });
 
@@ -276,6 +279,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
       onEnd() {
         if (browserSpeech !== speech) return;
         browserSpeech = null;
+        dialog.removeAttribute('data-listening');
         playReply();
         listenAgain();
       },
@@ -285,6 +289,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
         speech.start();
         browserSpeech = speech;
         recordButton.textContent = 'Stop listening';
+        dialog.dataset.listening = 'true';
         if (!status.textContent || status.textContent === 'Listening stopped.') status.textContent = 'Listening…';
       } catch {
         endConversation();
@@ -292,36 +297,62 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
       }
       return;
     }
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== 'function') {
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder !== 'function' || !window.AudioContext) {
+      endConversation();
       status.textContent = 'This browser cannot record audio. You can type a command.';
       return;
     }
     const currentGeneration = generation;
     let stream;
+    let audioContext;
     setBusy(true);
+    recordButton.textContent = 'Stop listening';
     try {
+      audioContext = new AudioContext();
+      audioContext.resume().catch(() => {});
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (currentGeneration !== generation) {
         stream.getTracks().forEach(track => track.stop());
+        audioContext.close().catch(() => {});
         return;
       }
-      const capture = new MediaRecorder(stream);
+      const analyser = audioContext.createAnalyser();
+      audioContext.createMediaStreamSource(stream).connect(analyser);
+      const samples = new Float32Array(analyser.fftSize);
+      const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus']
+        .find(type => MediaRecorder.isTypeSupported(type));
+      const capture = new MediaRecorder(stream, { ...(mimeType && { mimeType }), audioBitsPerSecond: 32000 });
       const chunks = [];
-      let timeout;
+      let monitor;
+      let voicedFrames = 0;
+      let lastVoice = 0;
+      let bytes = 0;
+      const started = performance.now();
       capture.addEventListener('dataavailable', event => {
-        if (event.data.size) chunks.push(event.data);
+        if (event.data.size) {
+          chunks.push(event.data);
+          bytes += event.data.size;
+          if (bytes >= 800000 && capture.state === 'recording') capture.stop();
+        }
       });
       capture.addEventListener('stop', () => {
         stream.getTracks().forEach(track => track.stop());
-        clearTimeout(timeout);
+        clearInterval(monitor);
+        audioContext.close().catch(() => {});
         if (currentGeneration !== generation) return;
         recorder = null;
-        recordButton.textContent = 'Record';
+        dialog.removeAttribute('data-listening');
         setBusy(false);
+        if (voicedFrames < 2) {
+          endConversation();
+          status.textContent = 'No speech detected. Tap Start listening to try again.';
+          return;
+        }
         const type = capture.mimeType || chunks[0]?.type || 'audio/webm';
         const blob = new Blob(chunks, { type });
-        if (!blob.size) {
-          status.textContent = 'No audio was recorded. Try again or type a command.';
+        if (!blob.size || blob.size > 900000) {
+          endConversation();
+          status.textContent = blob.size ? 'The recording was too large. Try a shorter command.' : 'The microphone did not capture audio.';
           return;
         }
         const extension = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
@@ -330,17 +361,30 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
         body.append('transcriptionOnly', 'true');
         send(body);
       });
-      capture.start();
+      capture.start(250);
       recorder = capture;
-      recordButton.textContent = 'Stop recording';
-      status.textContent = 'Listening…';
-      timeout = setTimeout(() => {
-        if (capture.state === 'recording') capture.stop();
-      }, maxRecordingMs);
-      recordingTimer = timeout;
+      dialog.dataset.listening = 'true';
+      monitor = setInterval(() => {
+        analyser.getFloatTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) energy += sample * sample;
+        const now = performance.now();
+        if (Math.sqrt(energy / samples.length) >= 0.015) {
+          voicedFrames += 1;
+          lastVoice = now;
+        }
+        if (capture.state === 'recording' &&
+            (now - started >= maxRecordingMs || (voicedFrames >= 2 && now - lastVoice >= endOfSpeechMs))) {
+          capture.stop();
+        }
+      }, 100);
     } catch {
       stream?.getTracks().forEach(track => track.stop());
-      if (currentGeneration === generation) status.textContent = 'Could not access the microphone. You can type a command.';
+      audioContext?.close().catch(() => {});
+      if (currentGeneration === generation) {
+        endConversation();
+        status.textContent = 'Could not access the microphone. Check the app’s microphone permission.';
+      }
     } finally {
       if (currentGeneration === generation) setBusy(false);
     }
@@ -352,10 +396,8 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
       endConversation();
       setBusy(false);
       status.textContent = 'Listening stopped.';
-    } else if (browserConversation) {
-      conversation = true;
-      startMicrophone();
     } else {
+      conversation = true;
       startMicrophone();
     }
   });
@@ -371,9 +413,6 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   dialog.addEventListener('close', () => {
     generation += 1;
     endConversation();
-    clearTimeout(recordingTimer);
-    if (recorder?.state === 'recording') recorder.stop();
-    recorder = null;
     pending = null;
     pendingWeight = null;
     confirmPending = null;

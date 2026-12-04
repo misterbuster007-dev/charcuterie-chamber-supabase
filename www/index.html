@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=android-voice" />
+  <link rel="stylesheet" href="./mobile.css?v=voice-recording" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -443,18 +443,20 @@
         <button type="submit" class="icon-btn-muted" aria-label="Close voice assistant" autofocus>✕</button>
       </form>
     </div>
-    <form id="voice-command-form" class="stack-gap">
-      <label class="field-label">
-        <span>Command</span>
-        <textarea id="voice-command" class="input-field" rows="2" maxlength="500" placeholder="Log 720 g for Pancetta"></textarea>
-      </label>
-      <div class="two-col">
-        <button id="btn-voice-record" type="button" class="btn-secondary">Record</button>
-        <button id="btn-voice-send" type="submit" class="btn-primary">Send</button>
-      </div>
-    </form>
+    <button id="btn-voice-record" type="button" class="btn-primary">Start listening</button>
+    <p id="voice-listening" class="mono" role="status">Listening… pause when you’re done.</p>
     <p id="voice-status" class="sheet-meta" role="status"></p>
     <div id="voice-options" class="stack-gap"></div>
+    <details>
+      <summary>Type or correct a command</summary>
+      <form id="voice-command-form">
+        <label class="field-label">
+          <span>Command</span>
+          <textarea id="voice-command" class="input-field" rows="2" maxlength="500" placeholder="Log 720 g for Pancetta"></textarea>
+        </label>
+        <button id="btn-voice-send" type="submit" class="btn-secondary">Send text</button>
+      </form>
+    </details>
     <details>
       <summary>Practice commands</summary>
       <ul>
@@ -501,6 +503,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=android-voice"></script>
+  <script type="module" src="./mobileApp.js?v=voice-recording"></script>
 </body>
 </html>
