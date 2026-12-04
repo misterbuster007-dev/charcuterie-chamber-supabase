@@ -136,7 +136,13 @@
     function submitCommand(text) {
       const awaitingCut = pendingRequest?.stage === 'identify-cut';
       const intent = parseVoiceCommand(text, awaitingCut);
-      if (intent?.type === 'identify_cut' && awaitingCut) {
+      if (intent?.type === 'next_due') {
+        pendingRequest = null;
+        const due = exampleCuts.filter(cut => cut.zone === 'fridge');
+        showOptions(`Sample EQ Fridge schedule: ${due.map(cut => cut.name).join(', ')} is due tomorrow.`, [
+          ['Try another request', chooseRequest],
+        ]);
+      } else if (intent?.type === 'identify_cut' && awaitingCut) {
         showPending(clarifyVoiceCut(pendingRequest, intent));
       } else if (intent?.type === 'log_weight' || intent?.type === 'move_cut') {
         showPending(beginVoiceAction(intent, exampleCuts));
