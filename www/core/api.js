@@ -4,10 +4,19 @@ import {
   todayIsoDate,
   formatOffsetIsoDate,
   nowIsoTimestamp,
+  parseDateFlexible,
   normalizeCutSilhouette,
   normalizeFridgeStatus,
   getLatestCutWeight,
-} from './curingMath.js';
+} from './curingMath.js?v=fermentation-timer';
+
+function fermentationStartTimestamp(date, time) {
+  if (!time && date === todayIsoDate()) return nowIsoTimestamp();
+  const localTime = time || new Date().toTimeString().slice(0, 5);
+  const start = parseDateFlexible(`${date}T${localTime}`);
+  if (!start) throw new Error('Enter a valid fermentation start date and time.');
+  return start.toISOString();
+}
 
 export async function getSession() {
   const { data, error } = await supabase.auth.getSession();
@@ -128,7 +137,7 @@ export async function createCut(input, chambers = []) {
     : normalizeCutSilhouette(input.cutType, input.name);
   const startDate = input.startDate || todayIsoDate();
   const isFerment = zone === 'fermentation';
-  const fermIso = isFerment ? nowIsoTimestamp() : null;
+  const fermIso = isFerment ? fermentationStartTimestamp(startDate, input.fermentationStartTime) : null;
 
   const hasGreenInput = input.greenWeightG !== undefined && input.greenWeightG !== null && String(input.greenWeightG).trim() !== '';
   const rawGreen = hasGreenInput ? Number(input.greenWeightG) : 0;
@@ -341,7 +350,7 @@ export async function deleteWeightLog(logId, cutId) {
   return recalculateCutCurrentWeightFromLogs(cutId);
 }
 
-export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, fermentationTargetHours = 48, notes = '' }, chambers = []) {
+export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, fermentationTargetHours = 48, fermentationStartTime, notes = '' }, chambers = []) {
   const userId = await requireUserId();
   const destZone = zone === 'fermentation' ? 'fermentation' : 'curing';
   const isFerment = destZone === 'fermentation';
@@ -352,7 +361,7 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
     throw new Error('Hang weight must be greater than 0g.');
   }
   const dateStr = hangDate || todayIsoDate();
-  const fermIso = isFerment ? nowIsoTimestamp() : null;
+  const fermIso = isFerment ? fermentationStartTimestamp(dateStr, fermentationStartTime) : null;
 
   const hasHistory = Array.isArray(cut.logs) && cut.logs.length > 0 && Number(cut.start_weight_g) > 0;
   const patch = {

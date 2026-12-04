@@ -229,10 +229,16 @@
               <input id="new-target-max" type="number" step="0.5" min="1" max="80" value="35" class="input-field mono" />
             </label>
           </div>
-          <label id="new-ferment-target-wrap">
-            <span>Fermentation Target (hours)</span>
-            <input id="new-ferment-hours" type="number" step="1" min="1" max="240" value="48" class="input-field mono" />
-          </label>
+          <div id="new-ferment-target-wrap" class="two-col hidden">
+            <label class="field-label">
+              <span>Fermentation Start Time</span>
+              <input id="new-ferment-start-time" type="time" class="input-field mono" />
+            </label>
+            <label class="field-label">
+              <span>Fermentation Duration (h)</span>
+              <input id="new-ferment-hours" type="number" step="1" min="1" max="240" value="48" class="input-field mono" />
+            </label>
+          </div>
         </div>
 
         <label class="field-label">
@@ -283,10 +289,16 @@
             </div>
           </label>
         </div>
-        <label id="prep-ferment-target-wrap" class="field-label hidden">
-          <span>Fermentation Target (hours)</span>
-          <input id="prep-hang-hours" type="number" step="1" min="1" max="240" value="48" class="input-field mono" />
-        </label>
+        <div id="prep-ferment-target-wrap" class="two-col hidden">
+          <label class="field-label">
+            <span>Fermentation Start Time</span>
+            <input id="prep-hang-start-time" type="time" class="input-field mono" />
+          </label>
+          <label class="field-label">
+            <span>Fermentation Duration (h)</span>
+            <input id="prep-hang-hours" type="number" step="1" min="1" max="240" value="48" class="input-field mono" />
+          </label>
+        </div>
         <label class="field-label">
           <span>Notes</span>
           <input id="prep-hang-notes" type="text" class="input-field" />
@@ -426,6 +438,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=pork-leg"></script>
+  <script type="module" src="./mobileApp.js?v=fermentation-timer"></script>
 </body>
 </html>

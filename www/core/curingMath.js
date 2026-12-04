@@ -15,12 +15,17 @@ export function todayIsoDate() {
 
 export function nowIsoTimestamp(offsetHours = 0) {
   const now = new Date(Date.now() + Number(offsetHours || 0) * 3600000);
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}T${pad2(now.getHours())}:${pad2(now.getMinutes())}:${pad2(now.getSeconds())}`;
+  return now.toISOString();
 }
 
 export function parseDateFlexible(raw) {
   if (!raw) return null;
   const str = String(raw).trim();
+  if (/^\d{4}-\d{2}-\d{2}[T\s].*(?:Z|[+-]\d{2}(?::?\d{2})?)$/i.test(str)) {
+    const iso = str.replace(' ', 'T').replace(/([+-]\d{2})$/, '$1:00');
+    const parsed = new Date(iso);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
   const isoFull = str.match(/^(\d{4})-(\d{2})-(\d{2})[T\s](\d{2}):(\d{2})(?::(\d{2}))?/);
   if (isoFull) {
     return new Date(
@@ -38,6 +43,15 @@ export function parseDateFlexible(raw) {
   }
   const parsed = new Date(str);
   return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function getFermentationStart(cut) {
+  return parseDateFlexible(
+    cut?.fermentation_started_at ||
+    cut?.fermentationStartedAt ||
+    cut?.last_fermentation_started_at ||
+    cut?.lastFermentationStartedAt,
+  );
 }
 
 export function parseIsoDateOnly(dateStr) {
@@ -253,14 +267,7 @@ export function computeFridgeScheduleInfo(cut, refIsoDate = todayIsoDate()) {
 export function computeFermentationInfo(cut, nowMs = Date.now()) {
   if ((cut?.zone || "") !== "fermentation") return null;
   const targetHours = Math.max(1, Number(cut?.fermentation_target_hours ?? cut?.fermentationTargetHours ?? 48) || 48);
-  const startRaw =
-    cut?.fermentation_started_at ??
-    cut?.fermentationStartedAt ??
-    cut?.last_fermentation_started_at ??
-    cut?.lastFermentationStartedAt ??
-    cut?.start_date ??
-    cut?.startDate;
-  const startObj = parseDateFlexible(startRaw);
+  const startObj = getFermentationStart(cut);
   if (!startObj) {
     return {
       elapsedHours: 0,

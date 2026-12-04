@@ -15,7 +15,7 @@ import {
   pullCutToFridge,
   completeCut,
   restoreCutToActive,
-} from './core/api.js?v=chamber-summary';
+} from './core/api.js?v=fermentation-timer';
 import {
   pad2,
   formatShortSlashedDate,
@@ -30,7 +30,8 @@ import {
   computeCutMetrics,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
-} from './core/curingMath.js?v=summary-sort';
+  getFermentationStart,
+} from './core/curingMath.js?v=fermentation-timer';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -854,8 +855,8 @@ function renderInspectorSheet() {
     document.getElementById('sheet-cut-meta').textContent = `Fermentation • ${currentHours}h target`;
     document.getElementById('sheet-metrics-box').innerHTML = `
       <div class="summary-row"><span>Target Duration</span><strong class="mono">${currentHours}h</strong></div>
-      <div class="summary-row"><span>Start</span><span class="mono">${formatShortDate(cut.start_date) || '—'}</span></div>
-      <div class="summary-row"><span>Expected End</span><strong class="mono" style="color:var(--rose)">${ferment ? ferment.statusLabel : `${currentHours}h from start`}</strong></div>
+      <div class="summary-row"><span>Timer Start</span><span class="mono">${ferment.startedText}</span></div>
+      <div class="summary-row"><span>Target End</span><strong class="mono">${ferment.endDateText}</strong></div>
       ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
     `;
 
@@ -865,87 +866,7 @@ function renderInspectorSheet() {
     moveBtn.textContent = 'Move to Curing';
     pullBtn.textContent = 'Pull / Complete';
 
-    let fermentEditor = document.getElementById('sheet-ferment-hours-box');
-if (!fermentEditor) {
-  fermentEditor = document.createElement('div');
-  fermentEditor.id = 'sheet-ferment-hours-box';
-  fermentEditor.className = 'card-box stack-gap compact-gap';
-  document.getElementById('sheet-metrics-box').insertAdjacentElement('afterend', fermentEditor);
-}
-fermentEditor.classList.remove('hidden');
-
-const startRawForEnd =
-  cut.fermentation_started_at ||
-  cut.fermentationStartedAt ||
-  cut.last_fermentation_started_at ||
-  cut.lastFermentationStartedAt ||
-  cut.start_date ||
-  cut.startDate ||
-  '';
-const parsedStartForEnd = parseDateFlexible(startRawForEnd);
-const toLocalInputValue = (d) => {
-  if (!(d instanceof Date) || isNaN(d.getTime())) return '';
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-};
-const initialEndStr = parsedStartForEnd
-  ? toLocalInputValue(new Date(parsedStartForEnd.getTime() + currentHours * 3600000))
-  : '';
-
-  fermentEditor.innerHTML = `
-    <div class="two-col">
-      <label class="field-label">
-        <span>Total Hours</span>
-        <input type="number" id="sheet-ferment-hours-input" class="input-field mono" min="1" max="1000" step="1" value="${currentHours}" />
-      </label>
-      <label class="field-label">
-        <span>Target End</span>
-        <input type="datetime-local" id="sheet-ferment-end-input" class="input-field mono" value="${initialEndStr}" />
-      </label>
-    </div>
-    <button type="button" class="btn-primary w-full" id="btn-save-ferment-hours">Update</button>
-  `;
-
-const hoursInputEl = document.getElementById('sheet-ferment-hours-input');
-const endInputEl = document.getElementById('sheet-ferment-end-input');
-
-hoursInputEl?.addEventListener('input', () => {
-  if (!parsedStartForEnd || !endInputEl) return;
-  const h = Number(hoursInputEl.value);
-  if (Number.isFinite(h) && h > 0) {
-    endInputEl.value = toLocalInputValue(new Date(parsedStartForEnd.getTime() + h * 3600000));
-  }
-});
-
-endInputEl?.addEventListener('change', () => {
-  if (!parsedStartForEnd || !hoursInputEl || !endInputEl.value) return;
-  const chosenEnd = parseDateFlexible(endInputEl.value);
-  if (!chosenEnd || isNaN(chosenEnd.getTime())) return;
-  const diffHours = Math.max(1, Math.round((chosenEnd.getTime() - parsedStartForEnd.getTime()) / 3600000));
-  hoursInputEl.value = String(diffHours);
-});
-
-document.getElementById('btn-save-ferment-hours')?.addEventListener('click', async () => {
-  let nextHours = parseInt(hoursInputEl?.value, 10);
-  if ((isNaN(nextHours) || nextHours <= 0) && parsedStartForEnd && endInputEl?.value) {
-    const chosenEnd = parseDateFlexible(endInputEl.value);
-    if (chosenEnd && !isNaN(chosenEnd.getTime())) {
-      nextHours = Math.max(1, Math.round((chosenEnd.getTime() - parsedStartForEnd.getTime()) / 3600000));
-    }
-  }
-  if (isNaN(nextHours) || nextHours <= 0) {
-    alert('Enter a valid number of hours or a target end date/time.');
-    return;
-  }
-  try {
-    const updated = await updateCut(cut.id, { fermentation_target_hours: nextHours });
-    state.cuts = state.cuts.map((item) => (item.id === cut.id ? { ...item, ...updated, fermentation_target_hours: nextHours } : item));
-    renderAll();
-    await refreshWorkspace();
-  } catch (err) {
-    console.error('Failed to update fermentation hours:', err);
-    alert(err.message || 'Failed to update fermentation hours.');
-  }
-});
+    renderFermentationEditor(cut, currentHours);
   } else {
     const fermentEditor = document.getElementById('sheet-ferment-hours-box');
     if (fermentEditor) fermentEditor.classList.add('hidden');
@@ -999,6 +920,105 @@ document.getElementById('btn-save-ferment-hours')?.addEventListener('click', asy
       await refreshWorkspace();
     });
   });
+}
+
+function renderFermentationEditor(cut, currentHours) {
+  let editor = document.getElementById('sheet-ferment-hours-box');
+  if (!editor) {
+    editor = document.createElement('div');
+    editor.id = 'sheet-ferment-hours-box';
+    editor.className = 'card-box stack-gap compact-gap';
+    document.getElementById('sheet-metrics-box').insertAdjacentElement('afterend', editor);
+  }
+  editor.classList.remove('hidden');
+
+  const savedStart = getFermentationStart(cut);
+  const localValue = date => date
+    ? `${formatOffsetIsoDate(0, date)}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`
+    : '';
+  editor.innerHTML = `
+    <label class="field-label">
+      <span>Fermentation Start</span>
+      <input type="datetime-local" id="sheet-ferment-start-input" class="input-field mono" value="${localValue(savedStart)}">
+    </label>
+    <button type="button" class="btn-secondary" id="btn-ferment-start-now">Start timer now</button>
+    <div class="two-col">
+      <label class="field-label">
+        <span>Duration (hours)</span>
+        <input type="number" id="sheet-ferment-hours-input" class="input-field mono" min="1" max="1000" step="1" value="${currentHours}">
+      </label>
+      <label class="field-label">
+        <span>Target End</span>
+        <input type="datetime-local" id="sheet-ferment-end-input" class="input-field mono">
+      </label>
+    </div>
+    <div class="error-banner hidden" role="status" id="sheet-ferment-error"></div>
+    <button type="button" class="btn-primary w-full" id="btn-save-ferment-hours">Update Timer</button>
+  `;
+
+  const startInput = editor.querySelector('#sheet-ferment-start-input');
+  const hoursInput = editor.querySelector('#sheet-ferment-hours-input');
+  const endInput = editor.querySelector('#sheet-ferment-end-input');
+  const errorBox = editor.querySelector('#sheet-ferment-error');
+  const saveButton = editor.querySelector('#btn-save-ferment-hours');
+  const showError = (message = '') => {
+    errorBox.textContent = message;
+    errorBox.classList.toggle('hidden', !message);
+  };
+  const updateEnd = () => {
+    const start = parseDateFlexible(startInput.value);
+    const hours = hoursInput.valueAsNumber;
+    endInput.value = start && Number.isInteger(hours) && hours >= 1 && hours <= 1000
+      ? localValue(new Date(start.getTime() + hours * 3600000))
+      : '';
+    showError();
+  };
+  startInput.addEventListener('change', updateEnd);
+  hoursInput.addEventListener('input', updateEnd);
+  editor.querySelector('#btn-ferment-start-now').addEventListener('click', () => {
+    startInput.value = localValue(new Date());
+    updateEnd();
+  });
+  const updateDuration = () => {
+    const start = parseDateFlexible(startInput.value);
+    const end = parseDateFlexible(endInput.value);
+    const hours = start && end ? (end - start) / 3600000 : NaN;
+    if (!Number.isInteger(hours) || hours < 1 || hours > 1000) {
+      showError('Choose an end time 1–1,000 whole hours after the start.');
+      return false;
+    }
+    hoursInput.value = String(hours);
+    showError();
+    return true;
+  };
+  endInput.addEventListener('change', updateDuration);
+  saveButton.addEventListener('click', async () => {
+    if (!startInput.value) {
+      showError('Set the fermentation start date and time.');
+      return;
+    }
+    if (!endInput.value || !updateDuration()) {
+      if (!endInput.value) showError('Enter a duration between 1 and 1,000 whole hours.');
+      return;
+    }
+    const start = startInput.value === localValue(savedStart)
+      ? savedStart : parseDateFlexible(startInput.value);
+    const timestamp = start.toISOString();
+    saveButton.disabled = true;
+    try {
+      const updated = await updateCut(cut.id, {
+        fermentation_started_at: timestamp,
+        last_fermentation_started_at: timestamp,
+        fermentation_target_hours: hoursInput.valueAsNumber,
+      });
+      state.cuts = state.cuts.map(item => item.id === cut.id ? { ...item, ...updated } : item);
+      renderAll();
+    } catch (error) {
+      showError(error.message || 'Could not save the fermentation timer.');
+      saveButton.disabled = false;
+    }
+  });
+  updateEnd();
 }
 
 function updateLossPreview(cut) {
@@ -1126,6 +1146,7 @@ function openAddCutModal() {
   if (maxEl) maxEl.value = '35';
   const fermHoursEl = document.getElementById('new-ferment-hours');
   if (fermHoursEl) fermHoursEl.value = '48';
+  document.getElementById('new-ferment-start-time').value = new Date().toTimeString().slice(0, 5);
   toggleAddZoneFields();
 
   if (!modal) return;
@@ -2078,6 +2099,7 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
   syncChoicePicker('prep-hang-zone');
   document.getElementById('prep-hang-weight').value = latestW > 0 ? String(latestW) : '';
   document.getElementById('prep-hang-date').value = todayIsoDate();
+  document.getElementById('prep-hang-start-time').value = new Date().toTimeString().slice(0, 5);
   document.getElementById('prep-hang-min').value = String(cut.target_min_pct || 30);
   document.getElementById('prep-hang-max').value = String(cut.target_max_pct || 35);
   document.getElementById('prep-hang-hours').value = String(cut.fermentation_target_hours || 48);
@@ -2413,6 +2435,7 @@ function bindUIEvents() {
           targetMinPct: document.getElementById('new-target-min').value,
           targetMaxPct: document.getElementById('new-target-max').value,
           fermentationTargetHours: document.getElementById('new-ferment-hours').value,
+          fermentationStartTime: document.getElementById('new-ferment-start-time').value,
           notes: document.getElementById('new-cut-notes').value.trim(),
         },
         state.chambers
@@ -2446,6 +2469,7 @@ function bindUIEvents() {
           targetMinPct: document.getElementById('prep-hang-min').value,
           targetMaxPct: document.getElementById('prep-hang-max').value,
           fermentationTargetHours: document.getElementById('prep-hang-hours').value,
+          fermentationStartTime: document.getElementById('prep-hang-start-time').value,
           notes: document.getElementById('prep-hang-notes').value.trim(),
         },
         state.chambers
