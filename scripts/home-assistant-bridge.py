@@ -103,6 +103,7 @@ def publish(settings):
 
 def setup_page(settings):
     allowed_hosts = {"127.0.0.1:8124", "localhost:8124"}
+    allowed_origins = {None, "null", *(f"http://{host}" for host in allowed_hosts)}
     csrf = secrets.token_urlsafe(32)
 
     class SetupHandler(BaseHTTPRequestHandler):
@@ -170,7 +171,7 @@ def setup_page(settings):
         def do_POST(self):
             host = self.headers.get("Host")
             if (self.path != "/" or host not in allowed_hosts or
-                self.headers.get("Origin") != f"http://{host}" or
+                self.headers.get("Origin") not in allowed_origins or
                 self.headers.get_content_type() != "application/x-www-form-urlencoded"):
                 self.send_error(403)
                 return
@@ -181,7 +182,7 @@ def setup_page(settings):
                     return
                 data = parse_qs(self.rfile.read(length).decode(), max_num_fields=2)
                 if not secrets.compare_digest(data.get("csrf", [""])[0], csrf):
-                    self.send_error(403)
+                    self.show("The setup page was restarted. Enter your code again on this page.", error=True)
                     return
                 if WRITER.is_file() or LEGACY_WRITER.is_file():
                     self.show("This Home Assistant is already paired.")
