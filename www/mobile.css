@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg-canvas: #0b0e14;
   --bg-surface: #121722;
   --bg-card: #171e2c;
@@ -14,6 +15,81 @@
   --add-button-size: 48px;
   --add-notch-radius: calc(var(--add-button-size) / 2 + 5px);
 }
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #e9edf0;
+  --bg-surface: #f9fbfc;
+  --bg-card: #ffffff;
+  --bg-input: #f4f7f8;
+  --border: #becbd2;
+  --ink: #18272e;
+  --muted: #465e68;
+  --amber: #8a4b09;
+  --sky: #086c9a;
+  --emerald: #087754;
+  --rose: #a52c46;
+  --violet: #6841a2;
+}
+
+:root[data-theme="light"] .fridge-cabinet-shell {
+  background: linear-gradient(180deg, #dce5e9, #c8d6dd);
+  box-shadow: inset 0 0 0 3px #ffffff90, 0 8px 18px #364c5429;
+}
+
+:root[data-theme="light"] .cut-card {
+  background: var(--bg-card);
+  border-color: var(--border);
+}
+
+:root[data-theme="light"] :is(.btn-sky, .pill-badge.sky) { color: var(--sky); }
+:root[data-theme="light"] :is(.btn-emerald, .pill-badge.emerald) { color: var(--emerald); }
+:root[data-theme="light"] :is(.btn-danger, .pill-badge.rose, .error-banner) { color: var(--rose); }
+:root[data-theme="light"] .pill-badge.amber { color: var(--amber); }
+:root[data-theme="light"] .pill-badge.violet { color: var(--violet); }
+
+.calendar-field {
+  position: relative;
+  display: block;
+}
+
+.calendar-field input {
+  pointer-events: none;
+}
+
+.calendar-field-trigger {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.calendar-field-trigger:focus-visible {
+  outline: 2px solid var(--sky);
+}
+
+.calendar-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  text-align: center;
+}
+
+.calendar-weekdays { color: var(--muted); font-size: 12px; }
+.calendar-day { min-height: 40px; padding: 4px; }
+.calendar-day[aria-pressed="true"] { border-color: var(--sky); color: var(--sky); }
+#calendar-time-row[hidden], #calendar-clear[hidden] { display: none; }
+#chamber-settings-pairing-code[hidden] { display: none; }
+.pairing-command { overflow-wrap: anywhere; }
 
 * {
   box-sizing: border-box;
@@ -1933,7 +2009,7 @@ body.is-dragging-cut .drag-trash-zone {
   box-shadow: 0 4px 12px #0006;
 }
 
-html, body, #app, .app-shell, .cabinet-viewport, .cut-card, .modal-card, .bottom-nav {
+html, body, #app, .app-shell, .cabinet-viewport, .cut-card, .modal-card, .app-dialog, .bottom-nav {
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;

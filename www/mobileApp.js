@@ -41,7 +41,8 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=numbered-cuts';
-import { bindChamberSettings } from './core/chamberSettings.js';
+import { bindChamberSettings } from './core/chamberSettings.js?v=devices';
+import { bindCalendar } from './core/calendar.js';
 
 let chamberSettings;
 
@@ -2337,6 +2338,7 @@ function bindCutPickers() {
 }
 
 function bindUIEvents() {
+  bindCalendar();
   ensureBottomNavFourthTab();
   removeCompletedAccordionFromSheet();
   const voice = bindVoiceAssistant({
@@ -2378,6 +2380,21 @@ function bindUIEvents() {
   document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
 
   const accountMenu = document.getElementById('account-menu');
+  const theme = document.getElementById('account-theme');
+  try {
+    theme.value = localStorage.getItem('curing-chamber.theme') === 'light' ? 'light' : 'dark';
+  } catch {
+    theme.value = 'dark';
+  }
+  document.documentElement.dataset.theme = theme.value;
+  theme.addEventListener('change', () => {
+    document.documentElement.dataset.theme = theme.value;
+    try {
+      localStorage.setItem('curing-chamber.theme', theme.value);
+    } catch {
+      showToast('Theme changed for this session.');
+    }
+  });
   chamberSettings = bindChamberSettings({
     getChambers: () => state.chambers,
     getZone: () => state.activeTab,

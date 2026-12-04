@@ -1,8 +1,6 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
 
-const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
   const dialog = field('chamber-settings');
@@ -10,47 +8,100 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const temperature = field('chamber-settings-temperature');
   const humidity = field('chamber-settings-humidity');
   const code = field('chamber-settings-code');
+  const pairingCode = field('chamber-settings-pairing-code');
+  const source = field('chamber-settings-source');
+  const temperatureSensor = field('chamber-settings-temperature-sensor');
+  const humiditySensor = field('chamber-settings-humidity-sensor');
   const status = field('chamber-settings-status');
   const link = field('chamber-settings-link');
   const disconnect = field('chamber-settings-disconnect');
   const visible = field('active-chamber-live');
   let userId = null;
-  let links = [];
+  let sources = [];
+  let choices = [];
+  let previousLinks = [];
   let poll;
   let generation = 0;
 
   function render() {
-    const readings = links.find(item => item.zone === getZone())?.readings;
+    const choice = choices.find(item => item.zone === getZone());
+    const bridge = sources.find(item => item.id === choice?.source_id);
+    const sensors = bridge?.sensors;
+    const readings = choice
+      ? {
+          temperature: sensors?.find(item => item.id === choice.temperature_id),
+          humidity: sensors?.find(item => item.id === choice.humidity_id),
+        }
+      : previousLinks.find(item => item.zone === getZone())?.readings;
     visible.hidden = !readings;
     visible.textContent = '';
     if (!readings) return;
     const now = Date.now();
+    const bridgeAge = now - Date.parse(bridge?.published_at);
     const metrics = [['temperature', ' °C'], ['humidity', '% RH']];
     const values = metrics.map(([key, unit]) => {
       const sample = readings[key];
       if (!Number.isFinite(sample?.value)) return '—';
       const age = now - Date.parse(sample.measuredAt);
-      return `${sample.value}${unit}${!Number.isFinite(age) || age >= 300000 ? ' (stale)' : ''}`;
+      const freshness = bridge ? bridgeAge : age;
+      return `${sample.value}${unit}${!Number.isFinite(freshness) || freshness >= 300000 ? ' (stale)' : ''}`;
     });
     const latest = Math.max(...metrics.map(([key]) => Date.parse(readings[key]?.measuredAt) || 0));
     const timeLabel = latest ? new Date(latest).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
     visible.textContent = `${values.join(' · ')}${timeLabel ? ` · ${timeLabel}` : ''}`;
   }
 
-  function renderLink() {
-    const connected = links.some(item => item.zone === zone.value);
+  function setOptions(select, options, placeholder, desired) {
+    const value = desired ?? select.value;
+    select.replaceChildren(new Option(placeholder, ''));
+    for (const [id, name] of options) select.add(new Option(name, id));
+    if (options.some(([id]) => id === value)) select.value = value;
+    else if (options.length === 1) select.value = options[0][0];
+    select.disabled = !options.length;
+  }
+
+  function renderSensors(choice) {
+    setOptions(source, sources.map((item, index) => [item.id, `Home Assistant ${index + 1}`]),
+      'Choose a Home Assistant connection', choice?.source_id);
+    const sensors = sources.find(item => item.id === source.value)?.sensors || [];
+    const options = kind => sensors.filter(item => item.kind === kind).map(item => [item.id, `${item.name} · ${item.id}`]);
+    setOptions(temperatureSensor, options('temperature'), 'Choose a temperature sensor', choice?.temperature_id);
+    setOptions(humiditySensor, options('humidity'), 'Choose a humidity sensor', choice?.humidity_id);
+    link.disabled = !sources.length;
+  }
+
+  function renderLink(resetSelection = false) {
+    const choice = choices.find(item => item.zone === zone.value);
+    const connected = Boolean(choice || previousLinks.some(item => item.zone === zone.value));
     disconnect.hidden = !connected;
-    field('chamber-settings-connection').textContent = connected ? 'Home Assistant feed connected' : 'No sensor feed connected';
+    field('chamber-settings-connection').textContent = connected
+      ? 'Sensors connected to this chamber'
+      : sources.length ? 'Choose the sensors for this chamber.' : 'Connect Home Assistant to list its sensors.';
+    renderSensors(resetSelection ? choice || { source_id: '', temperature_id: '', humidity_id: '' } : undefined);
   }
 
   async function refresh() {
     if (!userId) return;
     const requestGeneration = generation;
-    const { data, error } = await supabase.rpc('list_chamber_sensors');
+    const results = await Promise.all([
+      supabase.rpc('list_home_assistant_sources'),
+      supabase.rpc('list_chamber_sensor_choices'),
+      supabase.rpc('list_chamber_sensors'),
+    ]);
     if (requestGeneration !== generation) return;
-    if (!error) links = data || [];
+    const sourceCount = sources.length;
+    if (!results[0].error) sources = results[0].data || [];
+    if (!results[1].error) choices = results[1].data || [];
+    if (!results[2].error) previousLinks = results[2].data || [];
     render();
-    renderLink();
+    if (dialog.open) {
+      renderLink(!sourceCount);
+      if (sources.length > sourceCount && !pairingCode.hidden) {
+        pairingCode.hidden = true;
+        code.value = '';
+        status.textContent = 'Home Assistant connected. Choose your sensors below.';
+      }
+    }
   }
 
   function loadZone() {
@@ -58,10 +109,11 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     temperature.value = chamber?.temp_range || '';
     humidity.value = chamber?.humidity_range || '';
     status.textContent = '';
-    renderLink();
+    renderLink(true);
   }
 
   zone.addEventListener('change', loadZone);
+  source.addEventListener('change', () => renderSensors({ source_id: source.value, temperature_id: '', humidity_id: '' }));
   field('chamber-settings-ranges').addEventListener('submit', async event => {
     event.preventDefault();
     const chamber = getChambers().find(item => item.zone_key === zone.value);
@@ -69,50 +121,80 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     const button = field('chamber-settings-save');
     const requestGeneration = generation;
     button.disabled = true;
+    button.textContent = 'Saving…';
     try {
       const updated = await updateChamberRanges(chamber.id, { tempRange: temperature.value, humidityRange: humidity.value });
       if (requestGeneration !== generation) return;
       onRangesSaved(updated);
-      status.textContent = 'Chamber ranges saved.';
+      dialog.close();
     } catch (error) {
       if (requestGeneration === generation) status.textContent = error.message || 'Could not save chamber ranges.';
     } finally {
       button.disabled = false;
+      button.textContent = 'Save ranges';
+    }
+  });
+
+  field('chamber-settings-pair').addEventListener('click', async () => {
+    const requestGeneration = generation;
+    const { data, error } = await supabase.rpc('create_home_assistant_pairing');
+    if (requestGeneration !== generation || !dialog.open) return;
+    if (error || !data) {
+      status.textContent = error?.message || 'Could not start Home Assistant pairing.';
+      return;
+    }
+    code.value = data;
+    pairingCode.hidden = false;
+    status.textContent = 'Pairing code ready for 10 minutes.';
+  });
+
+  field('chamber-settings-copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(code.value);
+      status.textContent = 'Pairing code copied.';
+    } catch {
+      code.select();
+      status.textContent = 'Select Copy to copy the code.';
     }
   });
 
   field('chamber-settings-pairing').addEventListener('submit', async event => {
     event.preventDefault();
-    const token = code.value.trim().split('#').at(-1);
-    if (!uuidPattern.test(token)) {
-      status.textContent = 'Paste the private Home Assistant preview link or its connection code.';
+    if (!source.value || !temperatureSensor.value || !humiditySensor.value) {
+      status.textContent = 'Choose a connection and both sensors.';
       return;
     }
     const requestGeneration = generation;
     link.disabled = true;
+    link.textContent = 'Saving…';
     try {
-      const { data, error } = await supabase.rpc('link_chamber_sensor', { token, chamber_zone: zone.value });
+      const { data, error } = await supabase.rpc('save_chamber_sensor_choice', {
+        chamber_zone: zone.value,
+        bridge_id: source.value,
+        temp_entity: temperatureSensor.value,
+        humidity_entity: humiditySensor.value,
+      });
       if (requestGeneration !== generation) return;
       if (error || !data) {
-        status.textContent = error?.code === '23505'
-          ? 'This chamber already has a connected feed.'
-          : 'Could not link that feed. Check the code and make sure it has not expired.';
+        status.textContent = 'Could not save those sensors. Check that the connection is still available.';
         return;
       }
-      code.value = '';
       await refresh();
-      if (requestGeneration === generation) status.textContent = 'Sensor feed connected.';
+      if (requestGeneration === generation) dialog.close();
     } finally {
-      link.disabled = false;
+      link.disabled = !sources.length;
+      link.textContent = 'Save sensors';
     }
   });
 
   disconnect.addEventListener('click', async () => {
-    if (!window.confirm('Disconnect this Home Assistant feed from the app? A new connection code is needed to link it again.')) return;
+    if (!window.confirm('Remove the sensors from this chamber?')) return;
     const requestGeneration = generation;
     disconnect.disabled = true;
     try {
-      const { error } = await supabase.rpc('disconnect_chamber_sensor', { chamber_zone: zone.value });
+      const method = choices.some(item => item.zone === zone.value)
+        ? 'clear_chamber_sensor_choice' : 'disconnect_chamber_sensor';
+      const { error } = await supabase.rpc(method, { chamber_zone: zone.value });
       if (requestGeneration !== generation) return;
       if (error) status.textContent = 'Could not disconnect the feed.';
       else {
@@ -124,7 +206,10 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     }
   });
 
-  dialog.addEventListener('close', () => { code.value = ''; });
+  dialog.addEventListener('close', () => {
+    code.value = '';
+    pairingCode.hidden = true;
+  });
   return {
     dialog,
     open() {
@@ -139,7 +224,9 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       if (id === userId) return;
       generation += 1;
       userId = id;
-      links = [];
+      sources = [];
+      choices = [];
+      previousLinks = [];
       clearInterval(poll);
       render();
       if (!id) {
