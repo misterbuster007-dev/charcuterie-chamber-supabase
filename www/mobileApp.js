@@ -86,8 +86,13 @@ function computeVisualDimensions(cut) {
   };
 }
 
+function cutArtworkUrl(artwork) {
+  const version = artwork === 'pork_leg' || artwork === 'pork_leg_bone_in' ? '?v=pork-leg' : '';
+  return `./cuts/${artwork}.svg${version}`;
+}
+
 function renderCutArtwork(artwork, width, height, className = '') {
-  return `<img class="cut-artwork ${className}" src="./cuts/${artwork}.svg" width="${width}" height="${height}" alt="" draggable="false">`;
+  return `<img class="cut-artwork ${className}" src="${cutArtworkUrl(artwork)}" width="${width}" height="${height}" alt="" draggable="false">`;
 }
 
 function formatShortDate(isoStr) {
@@ -2190,7 +2195,7 @@ function bindCutPickers() {
           button.className = 'cut-picker-option';
           if (option.artwork) {
             const image = document.createElement('img');
-            image.src = `./cuts/${option.artwork}.svg`;
+            image.src = cutArtworkUrl(option.artwork);
             image.alt = '';
             button.append(image);
           }
