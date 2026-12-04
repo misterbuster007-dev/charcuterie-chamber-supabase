@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient.js';
-import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=spoken-cut-names';
+import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=weight-reference';
 import { computeFridgeScheduleInfo } from './curingMath.js';
-import { parseVoiceCommand } from './voiceCommands.js?v=android-voice';
+import { parseVoiceCommand } from './voiceCommands.js?v=weight-reference';
 import { createBrowserSpeech } from './browserSpeech.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing', fermentation: 'Fermentation' };
@@ -15,6 +15,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   const recordButton = document.getElementById('btn-voice-record');
   const sendButton = document.getElementById('btn-voice-send');
   const status = document.getElementById('voice-status');
+  const source = document.getElementById('voice-source');
   const options = document.getElementById('voice-options');
   let pending = null;
   let pendingWeight = null;
@@ -47,7 +48,8 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
 
   function describeCut(cut) {
     const starting = Number(cut.start_weight_g);
-    return [cut.name, starting > 0 ? `${starting} g start` : '', zones[cut.zone], cut.start_date]
+    const current = Number(cut.current_weight_g);
+    return [cut.name, starting > 0 ? `${starting} g start` : '', current > 0 ? `${current} g now` : '', zones[cut.zone], cut.start_date]
       .filter(Boolean).join(' · ');
   }
 
@@ -175,7 +177,9 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
       confirmPending = null;
       pendingWeight = intent;
       options.replaceChildren();
-      status.textContent = `What is the new weight for ${intent.cutName}, starting weight ${intent.startingWeightG} grams?`;
+      status.textContent = intent.referenceWeightG != null
+        ? `What is the new weight for ${intent.cutName}? I’ll match ${intent.referenceWeightG} grams against the starting and latest weights.`
+        : `What is the new weight for ${intent.cutName}, starting weight ${intent.startingWeightG} grams?`;
       speak(status.textContent);
       return;
     }
@@ -201,15 +205,19 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     }
   }
 
-  async function send(body) {
+  async function send(body, inputSource = '') {
     if (busy || !dialog.open) return;
     setBusy(true);
     const currentGeneration = generation;
     try {
       let text = body.text;
+      source.textContent = inputSource;
       if (!text) {
         status.textContent = 'Transcribing your recording…';
-        text = (await requestVoice(body)).transcript;
+        const result = await requestVoice(body);
+        if (currentGeneration !== generation) return;
+        text = result.transcript;
+        source.textContent = `${result.provider || 'Server'} transcription`;
       }
       if (currentGeneration !== generation) return;
       command.value = text || '';
@@ -234,9 +242,16 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
         return;
       }
       let intent = parseVoiceCommand(text, pending?.stage === 'identify-cut', Boolean(pendingWeight));
+      if (!intent && pending?.stage === 'identify-cut') {
+        const byName = { type: 'identify_cut', cutName: text };
+        if (!clarifyVoiceCut(pending, byName).noMatch) intent = byName;
+      }
       if (!intent) {
         status.textContent = 'Understanding your command…';
-        intent = (await requestVoice({ text })).intent;
+        const result = await requestVoice({ text });
+        if (currentGeneration !== generation) return;
+        intent = result.intent;
+        source.textContent = [source.textContent, `${result.provider || 'Server'} interpretation`].filter(Boolean).join(' · ');
       }
       if (currentGeneration === generation) applyIntent(intent);
     } catch (error) {
@@ -269,7 +284,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     const speechGeneration = generation;
     const speech = browserConversation ? createBrowserSpeech({
       onText(text) {
-        if (browserSpeech === speech && speechGeneration === generation && dialog.open) send({ text });
+        if (browserSpeech === speech && speechGeneration === generation && dialog.open) send({ text }, 'Browser transcription');
       },
       onError(message) {
         if (browserSpeech !== speech || speechGeneration !== generation) return;
@@ -404,6 +419,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
 
   document.getElementById('btn-voice').addEventListener('click', () => {
     status.textContent = '';
+    source.textContent = '';
     dialog.showModal();
     if (browserConversation) {
       conversation = true;

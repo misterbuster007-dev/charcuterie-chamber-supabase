@@ -13,11 +13,16 @@ function normalizeName(value) {
     .replace(/\b\d+(?: +\d+)+\b/g, digits => digits.replaceAll(' ', ''));
 }
 
-function narrowCandidates(candidates, { cutName, startingWeightG, cutId } = {}) {
+function narrowCandidates(candidates, { cutName, startingWeightG, currentWeightG, referenceWeightG, cutId } = {}) {
   const name = normalizeName(cutName);
   return candidates.filter(cut => {
     if (cutId && cut.id !== cutId) return false;
-    if (startingWeightG != null && Number(cut.start_weight_g) !== startingWeightG) return false;
+    const starting = Number(cut.start_weight_g);
+    const current = Number(cut.current_weight_g);
+    const matches = (weight, target) => Number.isFinite(weight) && Math.abs(weight - target) < 0.5;
+    if (startingWeightG != null && !matches(starting, startingWeightG)) return false;
+    if (currentWeightG != null && !matches(current, currentWeightG)) return false;
+    if (referenceWeightG != null && !matches(starting, referenceWeightG) && !matches(current, referenceWeightG)) return false;
     return !name || ` ${normalizeName(cut.name)} `.includes(` ${name} `);
   });
 }

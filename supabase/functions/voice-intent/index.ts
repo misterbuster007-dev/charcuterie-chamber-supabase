@@ -167,10 +167,10 @@ Deno.serve(async (request) => {
         .map((part: { text?: string }) => part.text || '').join('');
       if (!output) return reply({ error: 'Try a shorter, clearer command.' }, 422);
       const parsed = JSON.parse(output);
-      if (!recording) return reply({ transcript, intent: parsed });
+      if (!recording) return reply({ transcript, intent: parsed, provider: 'Gemini' });
       transcript = typeof parsed.transcript === 'string' ? parsed.transcript.trim() : '';
       if (!transcript || transcript.length > 500) return reply({ error: 'Try a shorter, clearer command.' }, 422);
-      return reply(transcriptionOnly ? { transcript } : { transcript, intent: parsed.intent });
+      return reply(transcriptionOnly ? { transcript, provider: 'Gemini' } : { transcript, intent: parsed.intent, provider: 'Gemini' });
     }
 
     if (recording) {
@@ -187,7 +187,7 @@ Deno.serve(async (request) => {
       const result = await response.json();
       transcript = typeof result.text === 'string' ? result.text.trim() : '';
       if (!transcript || transcript.length > 500) return reply({ error: 'Try a shorter, clearer command.' }, 422);
-      if (transcriptionOnly) return reply({ transcript });
+      if (transcriptionOnly) return reply({ transcript, provider: 'OpenAI' });
     }
 
     const response = await fetch('https://api.openai.com/v1/responses', {
@@ -208,7 +208,7 @@ Deno.serve(async (request) => {
     const output = result.output?.flatMap(item => item.content || [])
       .find(part => part.type === 'output_text');
     if (!output?.text) return reply({ error: 'Could not interpret the command.' }, 422);
-    return reply({ transcript, intent: JSON.parse(output.text) });
+    return reply({ transcript, intent: JSON.parse(output.text), provider: 'OpenAI' });
   } catch {
     return reply({ error: 'Voice service unavailable. Please try again.' }, 502);
   }

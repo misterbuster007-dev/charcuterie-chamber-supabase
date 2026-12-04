@@ -14,6 +14,10 @@ const startingWeightFirst = new RegExp(
 );
 const missingNewWeight = new RegExp(String.raw`^(.+?)\s+${startingPattern}\s+(?:is(?:\s+now)?|now)$`, 'i');
 const newWeightReply = new RegExp(String.raw`^(?:now\s+|is\s+)?${weightPattern}$`, 'i');
+const weightReferenceFirst = new RegExp(String.raw`^${weightPattern}\s+([\p{L}][\p{L}\p{N} '\-]*)$`, 'iu');
+const currentWeightReference = new RegExp(
+  String.raw`^(?:(?:the one (?:that )?)|(.+?)\s+)?(?:currently\s+weighs|current(?:\s+weight)?(?:\s+is)?|weighs|now\s+weighs)\s+${weightPattern}$`, 'iu',
+);
 const originalAtEnd = new RegExp(String.raw`^(.+?)\s+${startingPattern}$`, 'i');
 const clarificationPattern = new RegExp(
   String.raw`^(?:the one (?:that )?)?${startingPattern}$`, 'i',
@@ -49,6 +53,12 @@ export function parseVoiceCommand(text, awaitingCut = false, awaitingWeight = fa
     if (clarification) {
       return { type: 'identify_cut', startingWeightG: grams(clarification[1], clarification[2]) };
     }
+    const current = command.match(currentWeightReference);
+    if (current) {
+      return { type: 'identify_cut', cutName: current[1], currentWeightG: grams(current[2], current[3]) };
+    }
+    const bareWeight = command.match(newWeightReply);
+    if (bareWeight) return { type: 'identify_cut', referenceWeightG: grams(bareWeight[1], bareWeight[2]) };
   }
 
   const log = command.match(logPattern);
@@ -91,6 +101,15 @@ export function parseVoiceCommand(text, awaitingCut = false, awaitingWeight = fa
   if (move) {
     const zone = move[2].toLowerCase().replace(/^eq /, '');
     return { type: 'move_cut', zone, ...cutReference(move[1]) };
+  }
+
+  const weightReference = command.match(weightReferenceFirst);
+  if (weightReference && !/^(?:kilograms?|kgs?|grams?|g)$/i.test(weightReference[3])) {
+    return {
+      type: awaitingCut ? 'identify_cut' : 'request_weight',
+      cutName: weightReference[3],
+      referenceWeightG: grams(weightReference[1], weightReference[2]),
+    };
   }
 
   const cutFirst = command.match(cutThenWeight);
