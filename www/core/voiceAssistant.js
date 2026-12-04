@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient.js';
-import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=curing-vocabulary';
+import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=numbered-cuts';
 import { computeFridgeScheduleInfo } from './curingMath.js';
-import { parseVoiceCommand } from './voiceCommands.js?v=weight-word-order';
+import { parseVoiceCommand } from './voiceCommands.js?v=numbered-cuts';
 import { createBrowserSpeech } from './browserSpeech.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing', fermentation: 'Fermentation' };
@@ -256,8 +256,8 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
         return;
       }
       let intent = parseVoiceCommand(text, pending?.stage === 'identify-cut', Boolean(pendingWeight));
-      if (!intent && pending?.stage === 'identify-cut') {
-        const byName = { type: 'identify_cut', cutName: text };
+      if (pending?.stage === 'identify-cut' && (!intent || (intent.type === 'log_weight' && !/\b(?:log|record|weighs|now|is)\b/i.test(text)))) {
+        const byName = { type: 'identify_cut', cutName: text.replace(/^the one (?:called|named)\s+/i, '') };
         if (!clarifyVoiceCut(pending, byName).noMatch) intent = byName;
       }
       if (!intent) {

@@ -16,8 +16,9 @@ const startingWeightFirst = new RegExp(
   String.raw`^${weightPattern}\s+(.+?)\s*[,.;]?\s+(?:is\s+now|now\s+is|now|is)\s+${weightPattern}$`, 'i',
 );
 const namedWeightUpdate = new RegExp(
-  String.raw`^([\p{L}][\p{L}\p{N} '\-]*?)\s+(?:is\s+now|now\s+weighs|currently\s+weighs|weighs\s+now)\s+${weightPattern}$`, 'iu',
+  String.raw`^(?:(?:log|lock|logger|record)\s+)?([\p{L}][\p{L}\p{N} '\-]*?)\s+(?:is\s+now|now\s+weighs|currently\s+weighs|weighs\s+now)\s+${weightPattern}$`, 'iu',
 );
+const namedWeightMissing = /^(?:(?:log|lock|logger|record)\s+)?([\p{L}][\p{L}\p{N} '\-]*?)\s+(?:is now|now weighs|currently weighs|weighs now)$/iu;
 const missingNewWeight = new RegExp(String.raw`^(.+?)\s+${startingPattern}\s+(?:is(?:\s+now)?|now)$`, 'i');
 const newWeightReply = new RegExp(String.raw`^(?:now\s+|is\s+)?${weightPattern}$`, 'i');
 const weightReferenceFirst = new RegExp(String.raw`^${weightPattern}\s+([\p{L}][\p{L}\p{N} '\-]*)$`, 'iu');
@@ -105,6 +106,10 @@ export function parseVoiceCommand(text, awaitingCut = false, awaitingWeight = fa
       cutName: incompleteWeighIn[1].trim(),
       startingWeightG: grams(incompleteWeighIn[2], incompleteWeighIn[3]),
     };
+  }
+  const missingNamed = command.match(namedWeightMissing);
+  if (missingNamed && !/^(?:create|add|new|delete|remove|move|transfer)\b/i.test(missingNamed[1])) {
+    return { type: 'request_weight', cutName: missingNamed[1].trim() };
   }
 
   const unnamedMove = command.match(unnamedMovePattern);

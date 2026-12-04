@@ -2,6 +2,26 @@ const spokenDigits = {
   zero: '0', one: '1', two: '2', three: '3', four: '4',
   five: '5', six: '6', seven: '7', eight: '8', nine: '9',
 };
+const spokenNumbers = {
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+const digitWord = '(?:one|two|three|four|five|six|seven|eight|nine)';
+const numberWord = Object.keys(spokenNumbers).join('|');
+const belowHundred = `(?:(?:${numberWord})(?: ${digitWord})?|${digitWord})`;
+const cardinalWords = new RegExp(
+  `\\b(?:${digitWord} hundred(?:(?: and)? ${belowHundred})?|(?:${numberWord})(?: ${digitWord})?)\\b`, 'g',
+);
+
+function digitsFromWords(phrase) {
+  let total = 0;
+  for (const word of phrase.split(' ')) {
+    if (word === 'hundred') total *= 100;
+    else total += spokenNumbers[word] ?? Number(spokenDigits[word] || 0);
+  }
+  return String(total);
+}
 
 function normalizeName(value) {
   return String(value || '').normalize('NFD')
@@ -13,6 +33,7 @@ function normalizeName(value) {
     .replace(/\b(?:salame|salames|salamis)\b/g, 'salami')
     .replace(/\bmilano salami\b/g, 'salami milano')
     .replace(/\b(?:tenderline|tender line)\b/g, 'tenderloin')
+    .replace(cardinalWords, digitsFromWords)
     .replace(/\b(?:zero|one|two|three|four|five|six|seven|eight|nine)\b/g, word => spokenDigits[word])
     .replace(/\b\d+(?: +\d+)+\b/g, digits => digits.replaceAll(' ', ''));
 }
