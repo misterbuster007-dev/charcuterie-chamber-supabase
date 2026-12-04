@@ -13,6 +13,8 @@
     .voice-preview .card-box { display: grid; gap: 12px; }
     #voice-preview-options { display: grid; gap: 8px; }
     #voice-preview-options button { min-height: 44px; }
+    #voice-preview-form { display: grid; gap: 8px; margin-block: 12px; }
+    #voice-preview-command { min-height: 44px; width: 100%; }
   </style>
 </head>
 <body>
@@ -46,6 +48,11 @@
     </div>
     <p id="voice-preview-status" class="sheet-meta" role="status"></p>
     <button id="voice-preview-listen" type="button" class="btn-emerald">Start microphone</button>
+    <form id="voice-preview-form">
+      <label for="voice-preview-command">Command</label>
+      <input id="voice-preview-command" placeholder="Log 720 grams for Pancetta" required>
+      <button class="btn-secondary">Send command</button>
+    </form>
     <div id="voice-preview-options"></div>
   </dialog>
   <script type="module">
@@ -62,6 +69,7 @@
     const status = document.getElementById('voice-preview-status');
     const options = document.getElementById('voice-preview-options');
     const listen = document.getElementById('voice-preview-listen');
+    const command = document.getElementById('voice-preview-command');
     let activeSpeech = null;
     let pendingRequest = null;
 
@@ -120,8 +128,27 @@
     }
 
     document.getElementById('open-voice-preview').addEventListener('click', () => {
+      command.value = '';
       chooseRequest();
       dialog.showModal();
+    });
+
+    function submitCommand(text) {
+      const awaitingCut = pendingRequest?.stage === 'identify-cut';
+      const intent = parseVoiceCommand(text, awaitingCut);
+      if (intent?.type === 'identify_cut' && awaitingCut) {
+        showPending(clarifyVoiceCut(pendingRequest, intent));
+      } else if (intent?.type === 'log_weight' || intent?.type === 'move_cut') {
+        showPending(beginVoiceAction(intent, exampleCuts));
+      } else {
+        status.textContent = `Got “${text}”. Try “Log 720 grams for Pancetta”.`;
+      }
+    }
+
+    document.getElementById('voice-preview-form').addEventListener('submit', event => {
+      event.preventDefault();
+      activeSpeech?.abort();
+      if (command.value.trim()) submitCommand(command.value.trim());
     });
 
     listen.addEventListener('click', () => {
@@ -132,15 +159,8 @@
       const speech = createBrowserSpeech({
         onText(text) {
           if (activeSpeech !== speech || !dialog.open) return;
-          const awaitingCut = pendingRequest?.stage === 'identify-cut';
-          const intent = parseVoiceCommand(text, awaitingCut);
-          if (intent?.type === 'identify_cut' && awaitingCut) {
-            showPending(clarifyVoiceCut(pendingRequest, intent));
-          } else if (intent?.type === 'log_weight' || intent?.type === 'move_cut') {
-            showPending(beginVoiceAction(intent, exampleCuts));
-          } else {
-            status.textContent = `Heard “${text}”. Try “Log 720 grams for Pancetta”.`;
-          }
+          command.value = text;
+          submitCommand(text);
         },
         onError(message) {
           if (activeSpeech === speech) status.textContent = message;
