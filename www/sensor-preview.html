@@ -15,6 +15,9 @@
     select { color-scheme: dark; background: #101417; color: inherit; }
     p { margin: 0; }
     #readings[data-stale="true"] #freshness { color: #fbbf24; }
+    dialog { width: min(390px, calc(100% - 32px)); box-sizing: border-box; background: #1a2227; color: inherit; border: 1px solid #354148; border-radius: 14px; }
+    dialog::backdrop { background: #000a; }
+    canvas { width: 100%; height: auto; margin-block: 12px; }
   </style>
 </head>
 <body>
@@ -35,11 +38,24 @@
     </form>
     <section id="readings" hidden aria-live="polite">
       <strong id="saved-chamber"></strong>
-      <p id="saved-temperature"></p>
-      <p id="saved-humidity"></p>
+      <button id="saved-temperature" type="button" class="btn-secondary"></button>
+      <button id="saved-humidity" type="button" class="btn-secondary"></button>
       <p id="freshness"></p>
       <button id="simulate" type="button" class="btn-secondary">Simulate connection loss</button>
     </section>
+    <dialog id="history" aria-labelledby="history-title">
+      <h2 id="history-title">Sensor history</h2>
+      <label>Reading
+        <select id="history-kind"><option value="temperature">Temperature</option><option value="humidity">Humidity</option></select>
+      </label>
+      <label>Date range
+        <select id="history-range"><option value="1">Today</option><option value="7">7 days</option><option value="30">30 days</option></select>
+      </label>
+      <canvas id="history-chart" width="640" height="320" aria-label="Sample sensor readings over time" role="img"></canvas>
+      <p id="history-summary"></p>
+      <button id="download-history" type="button" class="btn-emerald">Export CSV</button>
+      <form method="dialog"><button class="btn-secondary">Close</button></form>
+    </dialog>
   </main>
   <script type="module">
     const devices = [
@@ -94,6 +110,81 @@
       saved.stale = !saved.stale;
       localStorage.setItem(storageKey, JSON.stringify(connections));
       showConnection();
+    });
+
+    const history = getField('history');
+    const kind = getField('history-kind');
+    const range = getField('history-range');
+    const chart = getField('history-chart');
+    const context = chart.getContext('2d');
+    const fiveMinutes = 300000;
+    const sampleEnd = Math.floor(Date.now() / fiveMinutes) * fiveMinutes;
+    let rows = [];
+
+    function renderHistory() {
+      const field = kind.value;
+      const device = devices.find(item => item.id === connections[chamber.value][field]);
+      const unit = field === 'temperature' ? '°C' : '%';
+      const current = parseFloat(device[field]);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const start = range.value === '1' ? today.getTime() : sampleEnd - Number(range.value) * 86400000;
+      rows = [];
+      for (let time = Math.max(start, sampleEnd - 2 * 86400000); time <= sampleEnd; time += fiveMinutes) {
+        const index = (sampleEnd - time) / fiveMinutes;
+        const missing = (index >= 9 && index <= 16) || (connections[chamber.value].stale && index < 3);
+        const offset = Math.sin(index / 8) * (field === 'temperature' ? 0.8 : 3);
+        rows.push({ time, value: missing ? null : Number((current + offset).toFixed(1)) });
+      }
+      const values = rows.map(row => row.value).filter(value => value !== null);
+      const min = values.length ? Math.floor(Math.min(...values)) : current - 1;
+      const max = values.length ? Math.max(min + 1, Math.ceil(Math.max(...values))) : current + 1;
+      context.clearRect(0, 0, chart.width, chart.height);
+      context.font = '24px sans-serif';
+      context.fillStyle = '#aec0c8';
+      context.fillText(`${max} ${unit}`, 8, 24);
+      context.fillText(`${min} ${unit}`, 8, 278);
+      context.fillText(new Date(start).toLocaleDateString(), 8, 312);
+      const endLabel = new Date(sampleEnd).toLocaleDateString();
+      context.fillText(endLabel, 632 - context.measureText(endLabel).width, 312);
+      context.beginPath();
+      context.strokeStyle = field === 'temperature' ? '#fbbf24' : '#7dd3fc';
+      context.lineWidth = 3;
+      let connected = false;
+      for (const { time, value } of rows) {
+        if (value === null) {
+          connected = false;
+          continue;
+        }
+        const x = 70 + 562 * (time - start) / Math.max(fiveMinutes, sampleEnd - start);
+        const y = 266 - 242 * (value - min) / (max - min);
+        if (connected) context.lineTo(x, y);
+        else context.moveTo(x, y);
+        connected = true;
+      }
+      context.stroke();
+      getField('history-summary').textContent = `${device.name} · ${values.length} sample readings · five-minute intervals`;
+    }
+
+    for (const field of fields) {
+      getField(`saved-${field}`).addEventListener('click', () => {
+        kind.value = field;
+        renderHistory();
+        history.showModal();
+      });
+    }
+    kind.addEventListener('change', renderHistory);
+    range.addEventListener('change', renderHistory);
+    getField('download-history').addEventListener('click', () => {
+      const csv = ['time_utc,' + kind.value, ...rows.map(({ time, value }) =>
+        `${new Date(time).toISOString()},${value ?? ''}`
+      )].join('\r\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      const download = document.createElement('a');
+      download.href = url;
+      download.download = `sample-${kind.value}.csv`;
+      download.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
     loadChamber();
   </script>
