@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient.js';
 import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=spoken-cut-names';
 import { computeFridgeScheduleInfo } from './curingMath.js';
-import { parseVoiceCommand } from './voiceCommands.js?v=dictated-move';
+import { parseVoiceCommand } from './voiceCommands.js?v=starting-weight';
 import { createBrowserSpeech } from './browserSpeech.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing', fermentation: 'Fermentation' };
@@ -16,6 +16,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   const status = document.getElementById('voice-status');
   const options = document.getElementById('voice-options');
   let pending = null;
+  let pendingWeight = null;
   let confirmPending = null;
   let recorder = null;
   let browserSpeech = null;
@@ -131,6 +132,19 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   }
 
   function applyIntent(intent) {
+    if (intent.type === 'request_weight') {
+      pending = null;
+      confirmPending = null;
+      pendingWeight = intent;
+      options.replaceChildren();
+      status.textContent = `What is the new weight for ${intent.cutName}, starting weight ${intent.startingWeightG} grams?`;
+      speak(status.textContent);
+      return;
+    }
+    if (intent.type === 'supply_weight') {
+      intent = { ...pendingWeight, type: 'log_weight', weightG: intent.weightG };
+    }
+    pendingWeight = null;
     if (intent.type === 'next_due') {
       pending = null;
       options.replaceChildren();
@@ -172,7 +186,13 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
         }
         return;
       }
-      let intent = parseVoiceCommand(text, pending?.stage === 'identify-cut');
+      if (pendingWeight && /^(no|cancel)$/.test(answer)) {
+        pendingWeight = null;
+        status.textContent = 'Command canceled.';
+        speak(status.textContent);
+        return;
+      }
+      let intent = parseVoiceCommand(text, pending?.stage === 'identify-cut', Boolean(pendingWeight));
       if (!intent) {
         status.textContent = 'Understanding your command…';
         intent = (await requestVoice({ text })).intent;
@@ -293,6 +313,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     if (recorder?.state === 'recording') recorder.stop();
     recorder = null;
     pending = null;
+    pendingWeight = null;
     confirmPending = null;
     command.value = '';
     status.textContent = '';

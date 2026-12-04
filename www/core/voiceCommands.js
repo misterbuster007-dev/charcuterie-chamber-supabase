@@ -1,5 +1,5 @@
 const weightPattern = String.raw`(\d+(?:[.,]\d+)?)\s*(kilograms?|kgs?|grams?|g)?`;
-const startingPattern = String.raw`(?:that\s+)?started\s+(?:at|as|with)\s+${weightPattern}`;
+const startingPattern = String.raw`(?:that\s+)?(?:started\s+(?:at|as|with)|(?:with\s+)?starting\s+weight(?:\s+(?:of|was))?)\s+${weightPattern}`;
 const logPattern = new RegExp(
   String.raw`^(?:log|lock|logger|record)\s+${weightPattern}\s+(?:(?:for|four|4|on)\s+)?(.+)$`, 'i',
 );
@@ -7,15 +7,17 @@ const cutThenWeight = new RegExp(
   String.raw`^(?:(?:log|lock|logger|record)\s+)?([\p{L}][\p{L}\p{N} '\-]*?)\s+${weightPattern}$`, 'iu',
 );
 const originalThenNew = new RegExp(
-  String.raw`^(.+?)\s+${startingPattern}\s*[,.;]?\s*(?:is\s+)?now\s+${weightPattern}$`, 'i',
+  String.raw`^(.+?)\s+${startingPattern}\s*[,.;]?\s*(?:is\s+now|now\s+is|now|is)\s+${weightPattern}$`, 'i',
 );
+const missingNewWeight = new RegExp(String.raw`^(.+?)\s+${startingPattern}\s+(?:is(?:\s+now)?|now)$`, 'i');
+const newWeightReply = new RegExp(String.raw`^(?:now\s+|is\s+)?${weightPattern}$`, 'i');
 const originalAtEnd = new RegExp(String.raw`^(.+?)\s+${startingPattern}$`, 'i');
 const clarificationPattern = new RegExp(
   String.raw`^(?:the one (?:that )?)?${startingPattern}$`, 'i',
 );
-const movePattern = /^(?:move\s+)?(.+?)\s+to\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
-const dictatedMovePattern = /^move\s+(.+?)\s+(?:2|two|too)\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
-const unnamedMovePattern = /^move\s+(?:to|2|two|too)\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
+const movePattern = /^(?:(?:move|transfer)\s+)?(.+?)\s+to\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
+const dictatedMovePattern = /^(?:move|transfer)\s+(.+?)\s+(?:2|two|too)\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
+const unnamedMovePattern = /^(?:(?:move|transfer)\s+(?:to|2|two|too)|to)\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
 
 function grams(number, unit = '') {
   const parsed = Number(number.replace(',', '.')) * (/^k/i.test(unit) ? 1000 : 1);
@@ -29,10 +31,15 @@ function cutReference(text) {
     : { cutName: text.trim() };
 }
 
-export function parseVoiceCommand(text, awaitingCut = false) {
+export function parseVoiceCommand(text, awaitingCut = false, awaitingWeight = false) {
   const command = String(text || '').replace(/[’‘]/g, "'").trim()
     .replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
   if (!command) return null;
+
+  if (awaitingWeight) {
+    const reply = command.match(newWeightReply);
+    if (reply) return { type: 'supply_weight', weightG: grams(reply[1], reply[2]) };
+  }
 
   if (awaitingCut) {
     const clarification = command.match(clarificationPattern);
@@ -55,6 +62,14 @@ export function parseVoiceCommand(text, awaitingCut = false) {
       weightG: grams(weighIn[4], weighIn[5]),
     };
   }
+  const incompleteWeighIn = command.match(missingNewWeight);
+  if (incompleteWeighIn) {
+    return {
+      type: 'request_weight',
+      cutName: incompleteWeighIn[1].trim(),
+      startingWeightG: grams(incompleteWeighIn[2], incompleteWeighIn[3]),
+    };
+  }
 
   const unnamedMove = command.match(unnamedMovePattern);
   if (unnamedMove) {
@@ -67,7 +82,7 @@ export function parseVoiceCommand(text, awaitingCut = false) {
   }
 
   const cutFirst = command.match(cutThenWeight);
-  if (cutFirst && !/^(?:create|add|new|delete|remove|move|log|lock|logger|record)\b/i.test(cutFirst[1])) {
+  if (cutFirst && !/^(?:create|add|new|delete|remove|move|transfer|log|lock|logger|record)\b/i.test(cutFirst[1])) {
     return { type: 'log_weight', ...cutReference(cutFirst[1]), weightG: grams(cutFirst[2], cutFirst[3]) };
   }
 
