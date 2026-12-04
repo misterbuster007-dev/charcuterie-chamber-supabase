@@ -15,7 +15,7 @@ import {
   pullCutToFridge,
   completeCut,
   restoreCutToActive,
-} from './core/api.js?v=summary-timing';
+} from './core/api.js?v=recipe-snapshot';
 import {
   pad2,
   formatShortSlashedDate,
@@ -45,9 +45,11 @@ import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notif
 import { bindCalendar } from './core/calendar.js';
 import { bindNotifications } from './core/notifications.js';
 import { exportWorkspace } from './core/workspaceExport.js';
+import { bindRecipeTools } from './core/recipes.js';
 
 let chamberSettings;
 let notifications;
+let recipeTools;
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
 
@@ -822,6 +824,7 @@ function renderInspectorSheet() {
   if (preFermentBox) preFermentBox.classList.add('hidden');
 
   const cut = candidates.find((c) => c.id === state.selectedCutId) || null;
+  document.getElementById('sheet-recipe-snapshot').hidden = !cut?.recipe_snapshot;
   const isCompletedCut = cut?.status === 'completed';
   const hasAnyActionTarget = Boolean(cut);
 
@@ -1160,6 +1163,7 @@ function openAddCutModal() {
   state.addModalSwipe = null;
 
   document.getElementById('add-cut-form')?.reset();
+  recipeTools?.reset();
   setCutPickerLabel('new-cut-preset', 'Custom cut');
   setCutShape('new', '');
   const defaultZone = ['fridge', 'curing', 'fermentation'].includes(state.activeTab) ? state.activeTab : 'fridge';
@@ -2340,6 +2344,10 @@ function bindCutPickers() {
   bindChoicePicker('prep-hang-zone', 'Destination chamber');
   bindChoicePicker('pull-mode', 'Choose an action');
   bindChoicePicker('account-theme', 'Choose theme');
+  bindChoicePicker('recipe-zone', 'Starting chamber');
+  bindChoicePicker('recipe-artwork', 'Choose artwork');
+  bindChoicePicker('recipe-cure-method', 'Curing method');
+  bindChoicePicker('calculator-recipe', 'Choose a saved recipe');
 }
 
 function bindUIEvents() {
@@ -2556,6 +2564,54 @@ function bindUIEvents() {
   });
 
   /* Add Cut Modal */
+  const addField = id => document.getElementById(id);
+  const getDraft = () => {
+    const zone = addField('new-cut-zone').value;
+    return {
+      zone,
+      weight: Number(addField(zone === 'fridge' ? 'new-green-weight' : 'new-start-weight').value),
+      artwork: addField('new-cut-shape').value,
+      cureMethod: addField('new-cure-method').value,
+      targetMinPct: Number(addField('new-target-min').value),
+      targetMaxPct: Number(addField('new-target-max').value),
+      fermentationHours: Number(addField('new-ferment-hours').value),
+      readyDate: zone === 'fridge' ? addField('new-fridge-ready').value : null,
+    };
+  };
+  recipeTools = bindRecipeTools({
+    getUserId: () => state.session?.user?.id,
+    getDraft,
+    syncPicker: syncChoicePicker,
+    applyRecipe(recipe) {
+      if (addField('add-cut-modal').classList.contains('hidden')) openAddCutModal();
+      const { weight } = getDraft();
+      const zone = recipe.starting_zone;
+      addField('new-cut-name').value = recipe.name;
+      setCutPickerLabel('new-cut-preset', 'Custom cut');
+      setCutShape('new', recipe.cut_type);
+      addField('new-cut-zone').value = zone;
+      addField('new-cure-method').value = recipe.cure_method;
+      addField('new-target-min').value = recipe.target_min_pct;
+      addField('new-target-max').value = recipe.target_max_pct;
+      addField('new-ferment-hours').value = recipe.fermentation_hours;
+      const start = parseIsoDateOnly(addField('new-fridge-start').value) || new Date();
+      addField('new-fridge-ready').value = formatOffsetIsoDate(recipe.eq_days, start);
+      if (weight > 0) addField(zone === 'fridge' ? 'new-green-weight' : 'new-start-weight').value = weight;
+      syncChoicePicker('new-cut-zone');
+      syncChoicePicker('new-cure-method');
+      toggleAddZoneFields();
+    },
+  });
+  recipeTools.dialogs.forEach(bindDialogBackdrop);
+  addField('btn-tools').addEventListener('click', () => {
+    accountMenu.close();
+    recipeTools.openTools();
+  });
+  addField('new-cut-tools').addEventListener('click', () => recipeTools.openTools(true));
+  addField('sheet-recipe-snapshot').addEventListener('click', () => {
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    if (cut) recipeTools.showSnapshot(cut);
+  });
   bindCutPickers();
   bindPlusFabGestures();
   bindAddCutDismissGestures();
@@ -2566,6 +2622,9 @@ function bindUIEvents() {
   document.getElementById('add-cut-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const zone = document.getElementById('new-cut-zone').value;
+    const submit = e.currentTarget.querySelector('button[type="submit"]');
+    if (submit.disabled) return;
+    submit.disabled = true;
     try {
       const created = await createCut(
         {
@@ -2584,6 +2643,7 @@ function bindUIEvents() {
           fermentationTargetHours: document.getElementById('new-ferment-hours').value,
           fermentationStartTime: document.getElementById('new-ferment-start-time').value,
           notes: document.getElementById('new-cut-notes').value.trim(),
+          recipeSnapshot: recipeTools.makeSnapshot(),
         },
         state.chambers
       );
@@ -2593,6 +2653,8 @@ function bindUIEvents() {
       await refreshWorkspace();
     } catch (err) {
       showToast(err.message);
+    } finally {
+      submit.disabled = false;
     }
   });
 
@@ -2780,6 +2842,7 @@ async function syncAuthScreen(session) {
   const appShell = document.getElementById('app-shell');
 
   if (!session) {
+    recipeTools?.signOut();
     document.getElementById('workspace-export-status').textContent = '';
     document.getElementById('account-menu').close();
     document.getElementById('voice-assistant').close();

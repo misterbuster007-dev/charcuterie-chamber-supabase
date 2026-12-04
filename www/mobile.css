@@ -342,6 +342,26 @@ body {
 .notification-item span { color: var(--muted); font-weight: 400; }
 #workspace-export-status:empty { display: none; }
 
+.recipe-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.recipe-list-item { display: grid; gap: 6px; padding: 10px 12px; }
+.recipe-list-item > p, .recipe-method { margin: 0; }
+.recipe-method { white-space: pre-wrap; overflow-wrap: anywhere; }
+.recipe-ingredient-row, .calculator-percents {
+  display: grid;
+  gap: 6px;
+}
+.recipe-ingredient-row { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; }
+.calculator-percents { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ingredient-list { margin: 0; padding-inline-start: 22px; }
+.ingredient-list:empty, .recipe-method:empty, #new-recipe-weight-status:empty, #calculator-status:empty { display: none; }
+#recipe-calculator form[hidden], #new-recipe-preview[hidden], #recipe-delete[hidden], #sheet-recipe-snapshot[hidden] { display: none; }
+
 #account-email {
   margin: 0;
   overflow-wrap: anywhere;

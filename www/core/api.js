@@ -177,6 +177,7 @@ export async function createCut(input, chambers = []) {
     target_max_pct: Number(input.targetMaxPct) || 35,
     fermentation_target_hours: isFerment ? (Math.max(1, Number(input.fermentationTargetHours) || 48)) : (Number(input.fermentationTargetHours) || 48),
     notes: String(input.notes || '').trim(),
+    ...(input.recipeSnapshot ? { recipe_snapshot: input.recipeSnapshot } : {}),
     sort_order: Number(input.sortOrder) || 0,
   };
 

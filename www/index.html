@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=workspace-notifications" />
+  <link rel="stylesheet" href="./mobile.css?v=recipe-tools" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -112,6 +112,7 @@
 </div>
 
       <div id="sheet-metrics-box" class="metrics-box"></div>
+      <button id="sheet-recipe-snapshot" type="button" class="btn-secondary" hidden>Recipe used</button>
 
       <!-- Chamber Weight Logger Form (for curing/fermentation cuts) -->
       <form id="sheet-weight-form" class="card-box stack-gap">
@@ -173,6 +174,10 @@
       </div>
 
       <form id="add-cut-form" class="stack-gap">
+        <div class="recipe-actions">
+          <button id="new-cut-recipe" type="button" class="btn-secondary">Start from recipe</button>
+          <button id="new-cut-tools" type="button" class="btn-secondary">Calculators</button>
+        </div>
         <div class="field-label">
           <span>Cut preset</span>
           <button id="new-cut-preset" type="button" class="input-field cut-picker-trigger" aria-haspopup="dialog"><span>Custom cut</span></button>
@@ -264,6 +269,16 @@
           <span>Notes</span>
           <input id="new-cut-notes" type="text" class="input-field" placeholder="Salt %, curing salt %, spices, casing..." />
         </label>
+
+        <section id="new-recipe-preview" class="card-box" hidden>
+          <div class="recipe-actions">
+            <strong id="new-recipe-name"></strong>
+            <button id="new-recipe-clear" type="button" class="btn-secondary">Remove recipe</button>
+          </div>
+          <p id="new-recipe-weight-status" class="sheet-meta"></p>
+          <ul id="new-recipe-ingredients" class="ingredient-list"></ul>
+          <p id="new-recipe-method" class="recipe-method sheet-meta"></p>
+        </section>
 
         <div class="modal-footer">
           <button id="btn-cancel-add-cut" type="button" class="btn-secondary">Cancel</button>
@@ -499,10 +514,145 @@
       </label>
     </section>
     <button id="btn-chamber-settings" type="button" class="btn-secondary">Chamber settings</button>
+    <button id="btn-tools" type="button" class="btn-secondary">Tools</button>
     <button id="btn-notifications" type="button" class="btn-secondary">Notifications</button>
     <button id="btn-workspace-export" type="button" class="btn-secondary">Export workspace to Excel</button>
     <p id="workspace-export-status" class="sheet-meta" role="status"></p>
     <button id="btn-sign-out" type="button" class="btn-secondary">Sign out</button>
+  </dialog>
+
+  <dialog id="tools-menu" class="app-dialog" aria-labelledby="tools-title">
+    <div class="modal-head">
+      <h2 id="tools-title" class="modal-title">Tools</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close tools">✕</button></form>
+    </div>
+    <button id="tools-recipes" type="button" class="btn-secondary">Recipes</button>
+    <button type="button" class="btn-secondary" data-open-calculator="eq">EQ cure calculator</button>
+    <button type="button" class="btn-secondary" data-open-calculator="scale">Recipe scaler</button>
+    <button type="button" class="btn-secondary" data-open-calculator="target">Target weight calculator</button>
+  </dialog>
+
+  <dialog id="recipes-dialog" class="app-dialog" aria-labelledby="recipes-title">
+    <div class="modal-head">
+      <h2 id="recipes-title" class="modal-title">My recipes</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close recipes">✕</button></form>
+    </div>
+    <button id="recipe-new" type="button" class="btn-primary">New recipe</button>
+    <div id="recipe-list" class="stack-gap" aria-live="polite"></div>
+    <a class="sheet-meta" href="https://nchfp.uga.edu/how/cure-smoke/" target="_blank" rel="noopener noreferrer">Curing and smoking guide · National Center for Home Food Preservation</a>
+  </dialog>
+
+  <dialog id="recipe-editor" class="app-dialog" aria-labelledby="recipe-editor-title">
+    <div class="modal-head">
+      <h2 id="recipe-editor-title" class="modal-title">New recipe</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close recipe editor">✕</button></form>
+    </div>
+    <form id="recipe-form" class="stack-gap">
+      <label class="field-label">Recipe name
+        <input name="name" class="input-field" maxlength="120" placeholder="e.g., My Milano Salami" required>
+      </label>
+      <div class="two-col">
+        <label class="field-label">Starting chamber
+          <select id="recipe-zone" name="starting_zone" class="input-field">
+            <option value="fridge">EQ Fridge</option><option value="curing">Curing Chamber</option><option value="fermentation">Fermentation Chamber</option>
+          </select>
+        </label>
+        <label class="field-label">Artwork
+          <select id="recipe-artwork" name="cut_type" class="input-field"><option value="">Automatic</option></select>
+        </label>
+      </div>
+      <div class="two-col">
+        <label class="field-label">Curing method
+          <select id="recipe-cure-method" name="cure_method" class="input-field">
+            <option value="eq_vacuum">EQ Vacuum</option><option value="dry_cure">Dry Salt Cure</option><option value="wet_brine">Wet Brine</option>
+          </select>
+        </label>
+        <label class="field-label">Recipe weight (g)
+          <input name="base_weight_g" type="number" step="any" min="0.1" max="10000000" value="1000" class="input-field" required>
+        </label>
+      </div>
+      <div class="two-col">
+        <label class="field-label">Min. loss (%)
+          <input name="target_min_pct" type="number" step="0.5" min="1" max="80" value="30" class="input-field" required>
+        </label>
+        <label class="field-label">Max. loss (%)
+          <input name="target_max_pct" type="number" step="0.5" min="1" max="80" value="35" class="input-field" required>
+        </label>
+      </div>
+      <div class="two-col">
+        <label class="field-label">EQ duration (days)
+          <input name="eq_days" type="number" min="1" max="365" value="7" class="input-field" required>
+        </label>
+        <label class="field-label">Fermentation duration (h)
+          <input name="fermentation_hours" type="number" min="1" max="240" value="48" class="input-field" required>
+        </label>
+      </div>
+      <label class="field-label">Method and notes
+        <textarea name="method" class="input-field" rows="3" maxlength="4000" placeholder="Record the recipe source and preparation steps"></textarea>
+      </label>
+      <div class="field-label">Ingredients at recipe weight</div>
+      <div id="recipe-ingredient-rows" class="stack-gap"></div>
+      <button id="recipe-add-ingredient" type="button" class="btn-secondary">Add ingredient</button>
+      <p id="recipe-editor-status" class="sheet-meta" role="status"></p>
+      <div class="recipe-actions">
+        <button id="recipe-delete" type="button" class="btn-danger" hidden>Delete recipe</button>
+        <button id="recipe-save" class="btn-primary">Save recipe</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="recipe-ingredient-template">
+    <div class="recipe-ingredient-row">
+      <input name="ingredientName" aria-label="Ingredient name" class="input-field" placeholder="Ingredient" maxlength="120" required>
+      <input name="ingredientAmount" aria-label="Quantity" class="input-field" type="number" step="any" min="0.0001" max="10000000" placeholder="Qty" required>
+      <input name="ingredientUnit" aria-label="Unit" class="input-field" placeholder="Unit" maxlength="20" required>
+      <button type="button" class="icon-btn-muted" aria-label="Remove ingredient">✕</button>
+    </div>
+  </template>
+
+  <dialog id="recipe-calculator" class="app-dialog" aria-labelledby="calculator-title">
+    <div class="modal-head">
+      <h2 id="calculator-title" class="modal-title">Calculator</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close calculator">✕</button></form>
+    </div>
+    <form data-calculator="eq" class="stack-gap" hidden>
+      <div class="two-col">
+        <label class="field-label">Meat (g)<input name="weight" type="number" min="0.1" step="any" class="input-field" required></label>
+        <label class="field-label">Water (g)<input name="water" type="number" min="0" step="any" value="0" class="input-field" required></label>
+      </div>
+      <p class="sheet-meta">Enter percentages from your validated recipe. They apply to the combined meat and water weight. Enter the percentage of the curing salt mix, not pure nitrite.</p>
+      <div class="calculator-percents">
+        <label class="field-label">Salt (%)<input name="salt" type="number" min="0" max="100" step="any" class="input-field" required></label>
+        <label class="field-label">Curing mix (%)<input name="cure" type="number" min="0" max="100" step="any" class="input-field" required></label>
+        <label class="field-label">Sugar (%)<input name="sugar" type="number" min="0" max="100" step="any" class="input-field" required></label>
+      </div>
+      <button class="btn-primary">Calculate</button>
+    </form>
+    <form data-calculator="scale" class="stack-gap" hidden>
+      <label class="field-label">Recipe<select id="calculator-recipe" name="recipe" class="input-field"></select></label>
+      <label class="field-label">Meat weight (g)<input name="weight" type="number" min="0.1" step="any" class="input-field" required></label>
+      <button class="btn-primary">Scale ingredients</button>
+    </form>
+    <form data-calculator="target" class="stack-gap" hidden>
+      <label class="field-label">Starting weight (g)<input name="weight" type="number" min="0.1" step="any" class="input-field" required></label>
+      <div class="two-col">
+        <label class="field-label">Min. loss (%)<input name="min" type="number" min="0" max="99.9" step="any" class="input-field" required></label>
+        <label class="field-label">Max. loss (%)<input name="max" type="number" min="0" max="99.9" step="any" class="input-field" required></label>
+      </div>
+      <button class="btn-primary">Calculate target range</button>
+    </form>
+    <p id="calculator-status" class="sheet-meta" role="status"></p>
+    <ul id="calculator-output" class="ingredient-list"></ul>
+  </dialog>
+
+  <dialog id="recipe-snapshot-dialog" class="app-dialog" aria-labelledby="recipe-snapshot-title">
+    <div class="modal-head">
+      <h2 id="recipe-snapshot-title" class="modal-title">Recipe used</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close recipe">✕</button></form>
+    </div>
+    <p id="recipe-snapshot-weight" class="sheet-meta"></p>
+    <ul id="recipe-snapshot-ingredients" class="ingredient-list"></ul>
+    <p id="recipe-snapshot-method" class="recipe-method"></p>
   </dialog>
 
   <dialog id="notifications" class="app-dialog" aria-labelledby="notifications-title">
@@ -631,6 +781,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=workspace-notifications"></script>
+  <script type="module" src="./mobileApp.js?v=recipe-tools"></script>
 </body>
 </html>
