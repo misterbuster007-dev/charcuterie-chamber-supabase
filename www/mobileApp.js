@@ -268,11 +268,10 @@ function showToast(message, duration = 5000) {
 
 let exitPromptUntil = 0;
 
-function handleAndroidBack() {
+function dismissAndroidBackLayer() {
   const activeDialog = document.activeElement?.closest('dialog[open]');
   const dialog = activeDialog || [...document.querySelectorAll('dialog[open]')].at(-1);
   if (dialog) {
-    exitPromptUntil = 0;
     if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
     return true;
   }
@@ -280,13 +279,20 @@ function handleAndroidBack() {
   const modal = document.querySelector('#confirm-modal:not(.hidden)')
     || [...document.querySelectorAll('.modal-backdrop:not(.hidden), #inspector-sheet:not(.hidden)')].at(-1);
   if (modal) {
-    exitPromptUntil = 0;
     if (modal.classList.contains('is-closing')) return true;
     const closeButton = modal.querySelector('[id^="btn-close-"]');
     closeButton?.click();
     return true;
   }
 
+  return false;
+}
+
+function handleAndroidBack() {
+  if (dismissAndroidBackLayer()) {
+    exitPromptUntil = 0;
+    return true;
+  }
   const now = performance.now();
   if (now < exitPromptUntil) {
     exitPromptUntil = 0;
@@ -300,8 +306,8 @@ function handleAndroidBack() {
 }
 
 if (window.Capacitor?.getPlatform() === 'android') {
+  window.dismissCuringChamberBackLayer = dismissAndroidBackLayer;
   window.handleCuringChamberBack = handleAndroidBack;
-  document.addEventListener('pointerdown', () => { exitPromptUntil = 0; }, { passive: true });
 }
 
 function setAuthError(msg) {
