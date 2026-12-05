@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=aligned-chamber-headers" />
+  <link rel="stylesheet" href="./mobile.css?v=chamber-views" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -861,6 +861,15 @@
       </div>
     </section>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=summary-due-count"></script>
+  <dialog id="chamber-sort" class="app-dialog" aria-labelledby="chamber-sort-title">
+    <div class="modal-head">
+      <h2 id="chamber-sort-title" class="modal-title">Sort cuts</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close sort options">✕</button></form>
+    </div>
+    <div id="chamber-sort-choices" class="stack-gap"></div>
+    <button id="chamber-sort-direction" type="button" class="btn-secondary"></button>
+    <form method="dialog"><button class="btn-primary">Done</button></form>
+  </dialog>
+  <script type="module" src="./mobileApp.js?v=chamber-views"></script>
 </body>
 </html>

@@ -45,6 +45,7 @@ import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notifications';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindQuickTour } from './core/quickTour.js';
+import { bindChamberView } from './core/chamberView.js';
 import { bindNotifications } from './core/notifications.js?v=cut-reminder-icon';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
@@ -52,6 +53,7 @@ import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
 let chamberSettings;
 let notifications;
 let quickTour;
+let chamberView;
 let recipeTools;
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
@@ -623,8 +625,10 @@ function escapeCardName(name) {
 
 function renderCutsGrid() {
   const grid = document.getElementById('cuts-grid');
-  const cuts = cutsForTab(state.activeTab);
+  const { view } = chamberView.get();
+  const cuts = chamberView.sort(cutsForTab(state.activeTab));
   const meta = getChamberMeta(state.activeTab);
+  grid.classList.toggle('cuts-grid--list', view === 'list');
 
   let cabinet = grid.closest('.fridge-cabinet-shell');
   if (!cabinet) {
@@ -632,7 +636,15 @@ function renderCutsGrid() {
     cabinet.className = 'fridge-cabinet-shell';
     const topTrim = document.createElement('div');
     topTrim.className = 'fridge-cabinet-top-trim';
-    topTrim.innerHTML = `<span id="cabinet-zone-label"></span><span class="fridge-cabinet-handle" aria-hidden="true"></span><span class="fridge-cabinet-scale-label mono">1cm / 5cm</span>`;
+    topTrim.innerHTML = `
+      <div class="cabinet-view-controls" role="group" aria-label="Cut view">
+        <button type="button" class="btn-secondary" data-cut-view="visual">Visual</button>
+        <button type="button" class="btn-secondary" data-cut-view="list">List</button>
+      </div>
+      <div class="cabinet-scale" aria-hidden="true"><span class="fridge-cabinet-handle"></span><span class="fridge-cabinet-scale-label mono">1cm / 5cm</span></div>
+      <button type="button" class="btn-secondary" data-cut-sort aria-haspopup="dialog">Sort</button>
+    `;
+    chamberView.bindTrim(topTrim);
     grid.parentNode.insertBefore(cabinet, grid);
     cabinet.appendChild(topTrim);
     cabinet.appendChild(grid);
@@ -648,8 +660,7 @@ function renderCutsGrid() {
     cabinet.classList.add(animClass);
   }
 
-  const zoneLabel = cabinet.querySelector('#cabinet-zone-label');
-  if (zoneLabel) zoneLabel.textContent = meta.title;
+  chamberView.renderTrim(cabinet.querySelector('.fridge-cabinet-top-trim'));
 
   if (!cuts.length) {
     grid.innerHTML = `<div class="empty-state">Nothing in ${meta.title} right now. Swipe left/right to switch chambers.</div>`;
@@ -771,6 +782,7 @@ function clearHoldTimer() {
 /* Tap = Open Log Sheet | Hold = Wiggle (and arm drag) */
 function bindCardPressGestures(card, cutId) {
   card.addEventListener('pointerdown', (e) => {
+    if (chamberView.get().sort !== 'manual') return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     clearHoldTimer();
 
@@ -1755,12 +1767,13 @@ function updateCardHoverOnly(targetCard, clientX, clientY) {
   }
   const rect = targetCard.getBoundingClientRect();
   const midX = rect.left + rect.width / 2;
-  const placeBefore = Math.abs(clientX - midX) > 4
+  const listMode = chamberView.get().view === 'list';
+  const placeBefore = !listMode && Math.abs(clientX - midX) > 4
     ? clientX < midX
     : clientY < rect.top + rect.height / 2;
   const source = state.cuts.find(cut => cut.id === state.drag.cutId);
   const sourceTab = source?.status === 'completed' ? 'completed' : source?.zone;
-  const centered = Math.abs(clientX - midX) <= rect.width * 0.22
+  const centered = !listMode && Math.abs(clientX - midX) <= rect.width * 0.22
     && clientY >= rect.top && clientY <= rect.bottom;
   const side = centered && sourceTab === state.activeTab ? 'swap' : placeBefore ? 'before' : 'after';
 
@@ -1794,6 +1807,7 @@ function findNearestCutCard(clientX, clientY, excludeCutId = null, maxDist = 96)
 }
 
 async function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, draggedCutId = null) {
+  if (chamberView.get().sort !== 'manual') return false;
   const targetCutId = hoverTargetId || state.drag?.hoverTargetId;
   const sourceCutId = draggedCutId || state.drag?.cutId;
   const side = hoverSide || state.drag?.hoverSide || 'after';
@@ -1832,7 +1846,7 @@ async function placeCutAtTargetPosition(cutId, destTab, hoverTargetId = null, ho
   if (!movedCut) return;
 
   let insertIdx = destCuts.length;
-  if (hoverTargetId) {
+  if (hoverTargetId && chamberView.get(destTab).sort === 'manual') {
     const tIdx = destCuts.findIndex((c) => c.id === hoverTargetId);
     if (tIdx !== -1) {
       insertIdx = hoverSide === 'before' ? tIdx : tIdx + 1;
@@ -2368,6 +2382,11 @@ function bindCutPickers() {
 
 function bindUIEvents() {
   bindCalendar();
+  chamberView = bindChamberView({ getZone: () => state.activeTab, onChange: () => {
+    renderCutsGrid();
+    document.getElementById('cuts-grid').scrollTop = 0;
+  } });
+  bindDialogBackdrop(chamberView.dialog);
   quickTour = bindQuickTour();
   ensureBottomNavFourthTab();
   removeCompletedAccordionFromSheet();
