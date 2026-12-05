@@ -16,6 +16,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const status = field('chamber-settings-status');
   const link = field('chamber-settings-link');
   const disconnect = field('chamber-settings-disconnect');
+  const removeConnection = field('chamber-settings-remove-connection');
   const visible = field('active-chamber-live');
   const history = bindSensorHistory();
   let userId = null;
@@ -78,6 +79,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     setOptions(source, sources.map((item, index) => [item.id, `Home Assistant ${index + 1}`]),
       'Choose a Home Assistant connection', choice?.source_id);
     const sensors = sources.find(item => item.id === source.value)?.sensors || [];
+    removeConnection.hidden = !source.value;
     const options = kind => sensors.filter(item => item.kind === kind).map(item => [item.id, `${item.name} · ${item.id}`]);
     setOptions(temperatureSensor, options('temperature'), 'Choose a temperature sensor', choice?.temperature_id);
     setOptions(humiditySensor, options('humidity'), 'Choose a humidity sensor', choice?.humidity_id);
@@ -220,6 +222,31 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       }
     } finally {
       disconnect.disabled = false;
+    }
+  });
+
+  removeConnection.addEventListener('click', async () => {
+    const bridgeId = source.value;
+    if (!bridgeId) return;
+    if (choices.some(choice => choice.source_id === bridgeId)) {
+      status.textContent = 'This connection is still assigned to a chamber. Switch that chamber to another connection or disconnect its feed first.';
+      return;
+    }
+    const name = source.selectedOptions[0].textContent;
+    if (!window.confirm(`Remove ${name}? You’ll need a new pairing code to connect it again.`)) return;
+    const requestGeneration = generation;
+    removeConnection.disabled = true;
+    try {
+      const { data, error } = await supabase.rpc('remove_home_assistant_connection', { bridge_id: bridgeId });
+      if (requestGeneration !== generation) return;
+      if (error || !data) {
+        status.textContent = error?.message || 'Could not remove this connection.';
+        return;
+      }
+      await refresh();
+      if (requestGeneration === generation) status.textContent = `${name} removed.`;
+    } finally {
+      removeConnection.disabled = false;
     }
   });
 
