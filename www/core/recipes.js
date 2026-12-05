@@ -389,12 +389,14 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
   function renderDraft() {
     draftPreview.hidden = !selected;
     if (!selected) return;
-    const { weight } = getDraft();
+    const { weight, isBatch } = getDraft();
     field('new-recipe-name').textContent = selected.name;
     field('new-recipe-method').textContent = selected.method;
     const list = field('new-recipe-ingredients');
     list.replaceChildren();
-    field('new-recipe-weight-status').textContent = weight > 0 ? '' : 'Enter a meat weight to scale the ingredients.';
+    field('new-recipe-weight-status').textContent = weight > 0
+      ? (isBatch ? `Ingredients for ${formatNumber.format(weight)} g across the batch` : '')
+      : 'Enter a meat weight to scale the ingredients.';
     if (weight > 0) showIngredients(list, scaleRecipe(selected, weight));
   }
 
@@ -411,13 +413,16 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     openTools() { tools.showModal(); },
     setPreset(value) { preset = value; },
     reset() { preset = ''; selected = null; renderDraft(); },
-    makeSnapshot() {
+    refreshDraft: renderDraft,
+    makeSnapshot(weight) {
       if (!selected) return null;
       const draft = getDraft();
+      const pieceWeight = weight ?? draft.weight;
+      const { isBatch, ...settings } = draft;
       return {
         version: 1, recipeId: selected.id, name: selected.name, method: selected.method,
-        source: selected.source, baseWeightG: Number(selected.base_weight_g), ...draft,
-        ingredients: scaleRecipe(selected, draft.weight),
+        source: selected.source, baseWeightG: Number(selected.base_weight_g), ...settings, weight: pieceWeight,
+        ingredients: scaleRecipe(selected, pieceWeight),
       };
     },
     showSnapshot(cut) {

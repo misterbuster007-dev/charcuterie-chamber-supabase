@@ -15,7 +15,8 @@ import {
   pullCutToFridge,
   completeCut,
   restoreCutToActive,
-} from './core/api.js?v=recipe-snapshot';
+  createCutBatch,
+} from './core/api.js?v=batch-cuts';
 import {
   pad2,
   formatShortSlashedDate,
@@ -45,7 +46,7 @@ import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notif
 import { bindCalendar } from './core/calendar.js';
 import { bindNotifications } from './core/notifications.js';
 import { exportWorkspace } from './core/workspaceExport.js';
-import { bindRecipeTools } from './core/recipes.js?v=add-cut-scroll';
+import { bindRecipeTools } from './core/recipes.js?v=batch-cuts';
 
 let chamberSettings;
 let notifications;
@@ -1194,6 +1195,7 @@ function openAddCutModal() {
 }
 
 function closeAddCutModal(animated = true) {
+  if (document.getElementById('add-cut-form')?.dataset.saving && animated) return;
   clearTimeout(state.addModalCloseTimer);
   state.addModalCloseTimer = null;
   const modal = document.getElementById('add-cut-modal');
@@ -2585,11 +2587,58 @@ function bindUIEvents() {
 
   /* Add Cut Modal */
   const addField = id => document.getElementById(id);
+  const addForm = addField('add-cut-form');
+  const batchMode = addField('new-cut-batch');
+  const batchCount = addField('new-batch-count');
+  const batchFields = addField('new-batch-fields');
+  const batchWeights = addField('new-batch-weights');
+  const saveStatus = addField('new-cut-save-status');
+  const saveCut = addField('btn-create-cut');
+  let pendingBatch = null;
+  const weightInputs = () => [...batchWeights.querySelectorAll('input')];
+  const batchTotal = () => weightInputs().reduce((sum, input) => sum + (input.valueAsNumber || 0), 0);
+
+  function syncBatchFields() {
+    const enabled = batchMode.checked;
+    batchFields.classList.toggle('hidden', !enabled);
+    batchCount.disabled = !enabled;
+    for (const id of ['new-green-weight', 'new-start-weight']) {
+      addField(id).disabled = enabled;
+      addField(`${id}-label`).classList.toggle('hidden', enabled);
+    }
+    if (enabled && !batchCount.validity.valid) return;
+    const count = enabled ? batchCount.valueAsNumber : 0;
+    while (batchWeights.childElementCount > count) batchWeights.lastElementChild.remove();
+    while (batchWeights.childElementCount < count) {
+      const label = document.createElement('label');
+      label.className = 'field-label';
+      label.textContent = `Piece ${batchWeights.childElementCount + 1} (g)`;
+      const input = document.createElement('input');
+      Object.assign(input, { type: 'number', inputMode: 'decimal', min: '0.1', step: 'any', required: true,
+        className: 'input-field mono', placeholder: 'e.g., 880' });
+      label.append(input);
+      batchWeights.append(label);
+    }
+    saveCut.textContent = count ? `Create ${count} Cuts` : 'Create Cut';
+    recipeTools.refreshDraft();
+  }
+
+  batchMode.addEventListener('change', syncBatchFields);
+  batchCount.addEventListener('input', syncBatchFields);
+  batchWeights.addEventListener('input', () => recipeTools.refreshDraft());
+  addForm.addEventListener('reset', () => queueMicrotask(() => {
+    pendingBatch = null;
+    addForm.inert = false;
+    saveStatus.hidden = true;
+    syncBatchFields();
+  }));
+  batchCount.required = true;
   const getDraft = () => {
     const zone = addField('new-cut-zone').value;
     return {
       zone,
-      weight: Number(addField(zone === 'fridge' ? 'new-green-weight' : 'new-start-weight').value),
+      weight: batchMode.checked ? batchTotal() : Number(addField(zone === 'fridge' ? 'new-green-weight' : 'new-start-weight').value),
+      isBatch: batchMode.checked,
       artwork: addField('new-cut-shape').value,
       cureMethod: addField('new-cure-method').value,
       targetMinPct: Number(addField('new-target-min').value),
@@ -2619,7 +2668,7 @@ function bindUIEvents() {
       if (zone === 'fridge' && recipe.eq_days) {
         addField('new-fridge-ready').value = formatOffsetIsoDate(recipe.eq_days, start);
       }
-      if (weight > 0) addField(zone === 'fridge' ? 'new-green-weight' : 'new-start-weight').value = weight;
+      if (!batchMode.checked && weight > 0) addField(zone === 'fridge' ? 'new-green-weight' : 'new-start-weight').value = weight;
       syncChoicePicker('new-cut-zone');
       syncChoicePicker('new-cure-method');
       toggleAddZoneFields();
@@ -2638,15 +2687,14 @@ function bindUIEvents() {
   document.getElementById('btn-close-add-cut').addEventListener('click', () => closeAddCutModal(true));
   document.getElementById('btn-cancel-add-cut').addEventListener('click', () => closeAddCutModal(true));
 
-  document.getElementById('add-cut-form').addEventListener('submit', async (e) => {
+  addForm.addEventListener('submit', async (e) => {
     e.preventDefault();
     const zone = document.getElementById('new-cut-zone').value;
-    const submit = e.currentTarget.elements.namedItem('btn-create-cut');
-    if (submit.disabled) return;
-    submit.disabled = true;
+    if (saveCut.disabled) return;
+    saveCut.disabled = true;
+    addForm.dataset.saving = 'true';
     try {
-      const created = await createCut(
-        {
+      const input = {
           name: document.getElementById('new-cut-name').value.trim(),
           zone,
           cutType: document.getElementById('new-cut-shape').value,
@@ -2662,18 +2710,51 @@ function bindUIEvents() {
           fermentationTargetHours: document.getElementById('new-ferment-hours').value,
           fermentationStartTime: document.getElementById('new-ferment-start-time').value,
           notes: document.getElementById('new-cut-notes').value.trim(),
-          recipeSnapshot: recipeTools.makeSnapshot(),
-        },
-        state.chambers
-      );
+      };
+      if (batchMode.checked && !pendingBatch) {
+        const weights = weightInputs().map(field => field.valueAsNumber);
+        if (weights.length < 2 || weights.some(weight => !(weight > 0))) {
+          throw new Error('Enter a weight for each piece.');
+        }
+        pendingBatch = {
+          userId: state.session?.user?.id,
+          chambers: state.chambers,
+          pieces: weights.map((weight, index) => ({
+            id: crypto.randomUUID(),
+            logId: crypto.randomUUID(),
+            input: {
+              ...input,
+              name: `${input.name} ${index + 1}`,
+              greenWeightG: weight,
+              startWeightG: weight,
+              recipeSnapshot: recipeTools.makeSnapshot(weight),
+            },
+          })),
+        };
+      }
+      if (pendingBatch) {
+        addForm.inert = true;
+        saveStatus.hidden = false;
+        saveStatus.textContent = `Saving ${pendingBatch.pieces.length} cuts…`;
+      }
+      const created = pendingBatch
+        ? await createCutBatch(pendingBatch.pieces, pendingBatch.chambers, pendingBatch.userId)
+        : await createCut({ ...input, recipeSnapshot: recipeTools.makeSnapshot() }, state.chambers);
+      pendingBatch = null;
       closeAddCutModal(false);
       state.activeTab = zone;
       state.selectedCutId = created.id;
       await refreshWorkspace();
     } catch (err) {
-      showToast(err.message);
+      if (pendingBatch) {
+        saveStatus.textContent = `${err.message} Tap Retry batch to finish saving these same pieces.`;
+        saveCut.textContent = 'Retry batch';
+      } else {
+        showToast(err.message);
+      }
     } finally {
-      submit.disabled = false;
+      delete addForm.dataset.saving;
+      saveCut.disabled = false;
     }
   });
 

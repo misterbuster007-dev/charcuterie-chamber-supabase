@@ -128,8 +128,7 @@ export async function updateChamberRanges(chamberId, { tempRange, humidityRange 
   return data;
 }
 
-export async function createCut(input, chambers = []) {
-  const userId = await requireUserId();
+function newCutRow(input, chambers, userId) {
   const zone = ['fridge', 'curing', 'fermentation'].includes(input.zone) ? input.zone : 'fridge';
   const isFridge = zone === 'fridge';
   const chamber = chambers.find((c) => c.zone_key === zone);
@@ -154,7 +153,7 @@ export async function createCut(input, chambers = []) {
   const startWeightG = isFridge ? 0 : rawStart;
   const currentWeightG = isFridge ? greenWeightG : startWeightG;
 
-  const row = {
+  return {
     user_id: userId,
     chamber_id: chamber?.id || null,
     name: String(input.name || '').trim(),
@@ -180,6 +179,36 @@ export async function createCut(input, chambers = []) {
     ...(input.recipeSnapshot ? { recipe_snapshot: input.recipeSnapshot } : {}),
     sort_order: Number(input.sortOrder) || 0,
   };
+}
+
+function initialWeightRow(cut) {
+  return {
+    cut_id: cut.id,
+    user_id: cut.user_id,
+    logged_date: cut.start_date,
+    weight_g: cut.start_weight_g,
+    note: 'Initial weight logged',
+  };
+}
+
+export async function createCutBatch(pieces, chambers, expectedUserId) {
+  const userId = await requireUserId();
+  if (userId !== expectedUserId) throw new Error('Your sign-in changed. Reopen Add Cut to start again.');
+  const rows = pieces.map(({ id, input }) => ({ ...newCutRow(input, chambers, userId), id }));
+  const { error } = await supabase.from('cuts').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+  if (error) throw error;
+
+  const logs = rows.flatMap((cut, index) => cut.start_weight_g > 0
+    ? [{ ...initialWeightRow(cut), id: pieces[index].logId }] : []);
+  if (logs.length) {
+    const { error: logError } = await supabase.from('weight_logs').upsert(logs, { onConflict: 'id', ignoreDuplicates: true });
+    if (logError) throw logError;
+  }
+  return rows[0];
+}
+
+export async function createCut(input, chambers = []) {
+  const row = newCutRow(input, chambers, await requireUserId());
 
   const { data: createdCut, error } = await supabase
     .from('cuts')
@@ -189,16 +218,10 @@ export async function createCut(input, chambers = []) {
   if (error) throw error;
 
   let createdLogs = [];
-  if (!isFridge && startWeightG > 0) {
+  if (row.start_weight_g > 0) {
     const { data: initLog, error: logErr } = await supabase
       .from('weight_logs')
-      .insert({
-        cut_id: createdCut.id,
-        user_id: userId,
-        logged_date: startDate,
-        weight_g: startWeightG,
-        note: 'Initial weight logged',
-      })
+      .insert(initialWeightRow({ ...row, id: createdCut.id }))
       .select()
       .single();
     if (logErr) throw logErr;
