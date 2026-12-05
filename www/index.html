@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=recipe-sheet" />
+  <link rel="stylesheet" href="./mobile.css?v=add-cut-scroll" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -280,11 +280,11 @@
           <p id="new-recipe-method" class="recipe-method sheet-meta"></p>
         </section>
 
-        <div class="modal-footer">
-          <button id="btn-cancel-add-cut" type="button" class="btn-secondary">Cancel</button>
-          <button type="submit" class="btn-primary">Create Cut</button>
-        </div>
       </form>
+      <div class="modal-footer">
+        <button id="btn-cancel-add-cut" type="button" class="btn-secondary">Cancel</button>
+        <button id="btn-create-cut" type="submit" form="add-cut-form" class="btn-primary">Create Cut</button>
+      </div>
     </div>
   </div>
 
@@ -812,6 +812,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=recipe-sheet"></script>
+  <script type="module" src="./mobileApp.js?v=add-cut-scroll"></script>
 </body>
 </html>

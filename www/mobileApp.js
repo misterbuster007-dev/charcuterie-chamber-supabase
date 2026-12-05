@@ -45,7 +45,7 @@ import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notif
 import { bindCalendar } from './core/calendar.js';
 import { bindNotifications } from './core/notifications.js';
 import { exportWorkspace } from './core/workspaceExport.js';
-import { bindRecipeTools } from './core/recipes.js?v=recipe-sheet';
+import { bindRecipeTools } from './core/recipes.js?v=add-cut-scroll';
 
 let chamberSettings;
 let notifications;
@@ -1158,11 +1158,12 @@ function openAddCutModal() {
   const card = modal?.querySelector('.modal-card');
   if (card) {
     card.style.transform = '';
-    card.scrollTop = 0;
   }
   state.addModalSwipe = null;
 
-  document.getElementById('add-cut-form')?.reset();
+  const form = document.getElementById('add-cut-form');
+  form.reset();
+  form.scrollTop = 0;
   recipeTools?.reset();
   setCutPickerLabel('new-cut-preset', 'Custom cut');
   setCutShape('new', '');
@@ -1278,7 +1279,8 @@ function bindAddCutDismissGestures() {
   const modal = document.getElementById('add-cut-modal');
   const card = modal?.querySelector('.modal-card');
   const collapseButton = document.getElementById('btn-collapse-add-cut');
-  if (!modal || !card) return;
+  const form = document.getElementById('add-cut-form');
+  if (!modal || !card || !form) return;
 
   collapseButton?.addEventListener('click', () => closeAddCutModal(true));
   modal.addEventListener('click', (e) => {
@@ -1308,7 +1310,7 @@ function bindAddCutDismissGestures() {
       const t = e.touches[0];
       const dy = t.clientY - state.addModalSwipe.startY;
       const dx = Math.abs(t.clientX - state.addModalSwipe.startX);
-      if ((state.addModalSwipe.fromButton || card.scrollTop <= 2) && dy > 10 && dy > dx) {
+      if ((state.addModalSwipe.fromButton || form.scrollTop <= 2) && dy > 10 && dy > dx) {
         state.addModalSwipe.draggingDown = true;
         state.addModalSwipe.deltaY = dy;
         const clampedDy = Math.min(280, dy);
@@ -2637,7 +2639,7 @@ function bindUIEvents() {
   document.getElementById('add-cut-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const zone = document.getElementById('new-cut-zone').value;
-    const submit = e.currentTarget.querySelector('button[type="submit"]');
+    const submit = e.currentTarget.elements.namedItem('btn-create-cut');
     if (submit.disabled) return;
     submit.disabled = true;
     try {

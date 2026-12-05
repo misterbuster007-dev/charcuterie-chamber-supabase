@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient.js';
 import { CUT_ARTWORK_OPTIONS, CUT_PRESET_GROUPS, getCutArtwork } from './cutArtwork.js';
 import { computeEquilibriumCureGrams } from './curingMath.js';
-import { RECIPE_CATALOG } from './recipeCatalog.js?v=recipe-sheet';
+import { RECIPE_CATALOG } from './recipeCatalog.js?v=add-cut-scroll';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing Chamber', fermentation: 'Fermentation Chamber' };
 const calculatorTitles = { eq: 'EQ cure calculator', target: 'Target weight calculator' };

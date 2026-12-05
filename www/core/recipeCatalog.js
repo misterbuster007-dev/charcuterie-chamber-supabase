@@ -81,4 +81,42 @@ export const RECIPE_CATALOG = [
     ['Salt', 28], ['Cure #2', 2.5], ['Pork', 700], ['Lean beef', 300], ['Dextrose', 3], ['Pepper', 3],
     ['Cumin', 2], ['Nutmeg', 1], ['T-SPX starter culture', 0.12],
   ], { fermentation_hours: 72, target_min_pct: 30, target_max_pct: 30 }),
+  measured('Genoa Salami', 'Genoa Salami', marian + 'salami-genoa', 1000, [
+    ['Salt', 28], ['Cure #2', 2.5], ['Lean pork', 400], ['Beef chuck', 400], ['Pork back fat', 200],
+    ['Dextrose', 2], ['Sugar', 3], ['White pepper', 3], ['Garlic powder', 1], ['T-SPX starter culture', 0.12],
+  ], { backFatPct: 20 }),
+  measured('Fuet in 32–34 mm casings', 'Fuet', cooler + 'fuet-salami/', 1000, [
+    ['Kosher salt', 25], ['Insta Cure #1', 2.5], ['Lean pork', 800], ['Pork back fat', 200],
+    ['Dextrose', 2], ['Minced garlic', 10], ['White pepper', 5], ['White wine', 50, 'ml'],
+    ['Flavor of Italy starter culture', 0.25, 'tsp'], ['Distilled water for starter', 0.125, 'cup'],
+  ], {
+    backFatPct: 20, fermentation_hours: 24, target_min_pct: 30, target_max_pct: 40,
+    method: 'These ingredients are for the narrow casing specified in the title. See the source for pH checks and the separate optional Mold 600 treatment.',
+  }),
+  measured('Spanish Chorizo in 29–30 mm casings', 'Chorizo', cooler + 'spanish-chorizo/', 1000, [
+    ['Kosher salt', 25], ['Insta Cure #1', 2.5], ['Lean pork', 700], ['Pork back fat', 300],
+    ['Spicy paprika', 7.5], ['Sweet smoked paprika', 17.5], ['Garlic powder', 4], ['Oregano', 2.5],
+    ['Dextrose', 2], ['Nonfat dry milk (optional)', 20],
+    ['Flavor of Italy starter culture', 0.25, 'tsp'], ['Distilled water for starter', 0.25, 'cup'],
+  ], {
+    backFatPct: 30, fermentation_hours: 24, target_min_pct: 40, target_max_pct: 40,
+    method: 'Use the casing size and culture specified in the source and verify fermentation with a pH measurement.',
+  }),
+  measured('Fennel and Rosemary Guanciale', 'Guanciale', cooler + 'how-to-make-guanciale/', 500, [
+    ['Kosher salt', 12.5], ['Insta Cure #2', 1.25], ['Cracked black pepper', 3.75], ['Red pepper flakes', 1.25],
+    ['Light brown sugar', 8.75], ['Fennel seeds', 2.5], ['Fresh rosemary', 1, 'small sprig'],
+  ], {}),
+  measured('Lomo Curado with Cure #2', 'Lonza', cooler + 'spanish-lomo-curado/', 1000, [
+    ['Kosher salt', 27.5], ['Insta Cure #2', 2.5], ['Turbinado sugar', 15], ['Black pepper', 1.5],
+    ['Sweet Spanish paprika', 5], ['Hot Spanish paprika', 5], ['Garlic powder', 3], ['Onion powder', 2],
+  ], { target_min_pct: 35, target_max_pct: 35,
+    method: 'This version uses the source’s optional Cure #2 and reduces the plain salt accordingly. Check the original method for the cure time based on thickness.' }),
+  measured('Saucisson Sec', 'Saucisson Sec', cooler + 'saucisson-sec/', 1000, [
+    ['Kosher salt', 25], ['Insta Cure #2', 2.5], ['Lean pork', 700], ['Pork back fat', 300],
+    ['Dextrose', 2], ['Black pepper', 5], ['Minced garlic', 10], ['White wine', 30, 'ml'],
+    ['Flavor of Italy starter culture', 0.25, 'tsp'], ['Distilled water for starter', 0.125, 'cup'],
+  ], {
+    backFatPct: 30, fermentation_hours: 24, target_min_pct: 35, target_max_pct: 40,
+    method: 'Follow the original recipe for the casing, measured pH endpoint and optional casing mold.',
+  }),
 ];

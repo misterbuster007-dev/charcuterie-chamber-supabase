@@ -1658,6 +1658,12 @@ body.is-dragging-cut .edge-guide {
   right: 12px;
 }
 
+#add-cut-form .cut-picker-trigger--centered {
+  justify-content: flex-start;
+  padding-inline: 12px 26px;
+  text-align: left;
+}
+
 .app-dialog {
   width: min(calc(100% - 24px), 440px);
   max-height: min(80dvh, 38rem);
@@ -2108,6 +2114,20 @@ body.is-dragging-cut .drag-trash-zone {
   padding-top: 42px;
   background: radial-gradient(circle at 50% 8px, transparent var(--add-notch-radius), var(--border) calc(var(--add-notch-radius) + 1px), var(--bg-surface) calc(var(--add-notch-radius) + 2px));
 }
+
+#add-cut-form {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+#add-cut-modal .modal-footer { flex: 0 0 auto; }
+
+.two-col > .field-label,
+.cut-picker-trigger,
+.cut-picker-trigger span { min-width: 0; }
 
 .add-cut-top-badge {
   position: absolute;
