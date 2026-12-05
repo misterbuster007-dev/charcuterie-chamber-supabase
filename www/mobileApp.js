@@ -2619,7 +2619,7 @@ function bindUIEvents() {
       label.append(input);
       batchWeights.append(label);
     }
-    saveCut.textContent = count ? `Create ${count} Cuts` : 'Create Cut';
+    saveCut.textContent = count > 1 ? `Create ${count} Cuts` : 'Create Cut';
     recipeTools.refreshDraft();
   }
 
@@ -2713,7 +2713,7 @@ function bindUIEvents() {
       };
       if (batchMode.checked && !pendingBatch) {
         const weights = weightInputs().map(field => field.valueAsNumber);
-        if (weights.length < 2 || weights.some(weight => !(weight > 0))) {
+        if (!weights.length || weights.some(weight => !(weight > 0))) {
           throw new Error('Enter a weight for each piece.');
         }
         pendingBatch = {
@@ -2724,7 +2724,7 @@ function bindUIEvents() {
             logId: crypto.randomUUID(),
             input: {
               ...input,
-              name: `${input.name} ${index + 1}`,
+              name: weights.length === 1 ? input.name : `${input.name} ${index + 1}`,
               greenWeightG: weight,
               startWeightG: weight,
               recipeSnapshot: recipeTools.makeSnapshot(weight),
