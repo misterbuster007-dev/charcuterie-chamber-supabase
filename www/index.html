@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=leg-salami-rings" />
+  <link rel="stylesheet" href="./mobile.css?v=notification-layout" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -706,21 +706,21 @@
       <h2 id="notifications-title" class="modal-title">Notifications</h2>
       <form method="dialog"><button class="icon-btn-muted" aria-label="Close notifications">✕</button></form>
     </div>
-    <div id="notification-list" class="stack-gap"></div>
     <section id="phone-reminders" hidden>
       <label class="account-setting">
         <span>Phone reminders</span>
         <input id="phone-reminders-toggle" type="checkbox" role="switch" disabled>
       </label>
-      <p class="sheet-meta">EQ due dates at 9 am and fermentation timers.</p>
+      <p class="sheet-meta">EQ at 9 a.m. on the due date. Fermentation when the timer ends.</p>
       <p id="phone-reminders-status" class="sheet-meta" role="status"></p>
     </section>
-    <details>
+    <details open>
       <summary>In-app notification settings</summary>
       <label class="account-setting"><span>Cuts due or at target</span><input type="checkbox" data-alert-kind="cuts"></label>
       <label class="account-setting"><span>Fermentation timer</span><input type="checkbox" data-alert-kind="fermentation"></label>
       <label class="account-setting"><span>Temperature and humidity out of range</span><input type="checkbox" data-alert-kind="sensors"></label>
     </details>
+    <div id="notification-list" class="stack-gap" aria-label="Active notifications"></div>
   </dialog>
 
   <dialog id="chamber-settings" class="app-dialog" aria-labelledby="chamber-settings-title">

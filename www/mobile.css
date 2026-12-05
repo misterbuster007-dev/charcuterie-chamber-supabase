@@ -333,6 +333,16 @@ body {
   font: 700 10px/15px system-ui, sans-serif;
 }
 
+#notifications > :not(#notification-list) { flex-shrink: 0; }
+#phone-reminders p { margin: 4px 0 0; }
+#phone-reminders-status:empty { display: none; }
+#notification-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#notification-list > * { flex-shrink: 0; }
+
 .notification-item {
   display: grid;
   gap: 4px;
