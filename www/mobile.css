@@ -146,15 +146,23 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  flex-wrap: wrap;
+  block-size: 24px;
   gap: 5px;
   font-size: 10px;
+  white-space: nowrap;
   color: var(--muted);
 }
 
-.chamber-live[hidden] { display: none; }
+.chamber-live[hidden] { visibility: hidden; }
+
+#active-chamber-reading-time {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .chamber-live button {
+  flex-shrink: 0;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -316,7 +324,7 @@ body {
 
 .top-bar {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 8px;
   padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
