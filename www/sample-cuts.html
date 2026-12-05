@@ -9,21 +9,38 @@
 <body class="auth-screen">
   <main class="auth-card">
     <h1>Add sample cuts</h1>
-    <p>Add 16 sample cuts each to Fridge, Curing, Fermentation, and Done in your signed-in workspace. Your existing cuts will be kept.</p>
-    <button id="add-samples" type="button" class="mini-btn" disabled>Add 64 sample cuts</button>
+    <p>Add 21 cuts per chamber with varied shapes, weights, dates and progress.</p>
+    <button id="add-samples" type="button" class="btn-primary" disabled>Add 84 varied sample cuts</button>
+    <section id="replace-existing" hidden>
+      <p id="replace-description"></p>
+      <label class="field-label">Type DELETE to permanently remove these earlier cuts and their weight histories.
+        <input id="delete-confirmation" class="input-field" type="text" autocomplete="off" spellcheck="false">
+      </label>
+      <button id="delete-existing" type="button" class="btn-danger">Delete earlier cuts</button>
+    </section>
     <p id="sample-status" role="status">Checking your sign-in…</p>
     <a href="./">Open Curing Chamber</a>
   </main>
   <script type="module">
-    import { getSession, fetchWorkspaceData, createCut, completeCut } from './core/api.js';
+    import { getSession, fetchWorkspaceData, createCut, addWeightLog, completeCut, updateCut } from './core/api.js';
+    import { CUT_ARTWORK_OPTIONS } from './core/cutArtwork.js';
+    import { formatOffsetIsoDate } from './core/curingMath.js';
+    import { supabase } from './core/supabaseClient.js';
 
     const addButton = document.getElementById('add-samples');
     const status = document.getElementById('sample-status');
-    const types = ['Coppa', 'Pancetta', 'Bresaola', 'Lonzino', 'Speck', 'Salami', 'Guanciale', 'Prosciutto'];
-    const tabs = ['fridge', 'curing', 'fermentation', 'completed'];
+    const deleteButton = document.getElementById('delete-existing');
+    const confirmation = document.getElementById('delete-confirmation');
+    const replacePanel = document.getElementById('replace-existing');
+    const sampleMark = 'Visual sample set 84 v1';
+    const tabs = [['fridge', 'EQ'], ['curing', 'Curing'], ['fermentation', 'Fermentation'], ['completed', 'Done']];
+    const losses = [0, 3, 7, 12, 17, 21, 25, 28, 30, 32, 34, 35, 36, 39, 43, 46, 14, 23, 31, 38, 27];
+    let activeUserId;
+    let earlierCutIds = [];
 
     try {
-      if (await getSession()) {
+      activeUserId = (await getSession())?.user.id;
+      if (activeUserId) {
         addButton.disabled = false;
         status.textContent = '';
       } else {
@@ -38,27 +55,87 @@
       status.textContent = 'Loading your workspace…';
       try {
         const { chambers, cuts } = await fetchWorkspaceData();
-        const knownCuts = new Map(cuts.map(cut => [cut.name, cut]));
+        if ((await getSession())?.user.id !== activeUserId) throw new Error('Your sign-in changed. Reload this page.');
+        const knownCuts = new Map(cuts.filter(cut => cut.notes === sampleMark).map(cut => [cut.name, cut]));
+        earlierCutIds = cuts.filter(cut => cut.notes !== sampleMark).map(cut => cut.id);
         let processed = 0;
-        for (const tab of tabs) {
-          for (let index = 0; index < 16; index += 1) {
-            const name = `Sample ${tab} ${index + 1} · ${types[index % types.length]}`;
+        for (const [tab, label] of tabs) {
+          for (let index = 0; index < CUT_ARTWORK_OPTIONS.length; index += 1) {
+            const artwork = CUT_ARTWORK_OPTIONS[index];
+            const name = `Sample ${label} ${index + 1} · ${artwork.label}`;
             const zone = tab === 'completed' ? 'curing' : tab;
-            const weight = 750 + index * 55;
+            const weight = 235 + (index * 193) % 3100;
+            const now = new Date();
+            const fermStart = new Date(now.getTime() - (1 + index * 4) * 3600000);
+            const startDate = zone === 'fermentation'
+              ? formatOffsetIsoDate(0, fermStart)
+              : formatOffsetIsoDate(zone === 'fridge' ? -10 : -25 - index);
+            const finishDay = tab === 'completed' ? -1 - index : 0;
+            const target = 25 + index % 4 * 5;
             const cut = knownCuts.get(name) || await createCut({
-              name, zone, greenWeightG: weight, startWeightG: weight,
+              name, zone, greenWeightG: weight, startWeightG: weight, cutType: artwork.value,
+              startDate, readyDate: formatOffsetIsoDate(index % 10 - 3),
+              cureMethod: ['eq_vacuum', 'dry_cure', 'wet_brine'][index % 3],
+              brineWaterG: index % 3 === 2 ? Math.round(weight / 2) : 0,
+              fermentationStartTime: fermStart.toTimeString().slice(0, 5),
+              fermentationTargetHours: [24, 36, 48, 72][index % 4],
+              targetMinPct: target, targetMaxPct: target + 5, notes: sampleMark, sortOrder: index,
             }, chambers);
-            if (tab === 'completed' && cut.status !== 'completed') {
-              await completeCut(cut);
+            if (zone !== 'fridge' && cut.status !== 'completed') {
+              const loss = tab === 'completed' ? 23 + index % 17 : zone === 'fermentation' ? losses[index] / 2 : losses[index];
+              const entries = loss === 0 ? [] : zone === 'fermentation' || index % 5 === 0
+                ? [[finishDay, loss]]
+                : [[finishDay - 12, loss * 0.39], [finishDay - 6, loss * 0.74], [finishDay, loss]];
+              for (const [offset, percent] of entries) {
+                const note = `${sampleMark} / ${offset}`;
+                if (cut.logs?.some(log => log.note === note)) continue;
+                const result = await addWeightLog(cut.id, {
+                  weightG: Math.round(weight * (1 - percent / 100)),
+                  loggedDate: formatOffsetIsoDate(offset),
+                  note,
+                });
+                (cut.logs ||= []).push(result.logEntry);
+              }
+              if (tab === 'completed') {
+                const completed = await completeCut(cut);
+                if ('completed_at' in completed) {
+                  await updateCut(cut.id, { completed_at: new Date(`${formatOffsetIsoDate(finishDay)}T12:00:00`).toISOString() });
+                }
+              }
             }
             processed += 1;
-            status.textContent = `${processed} of 64 sample cuts ready…`;
+            status.textContent = `${processed} of 84 sample cuts ready…`;
           }
         }
-        status.textContent = 'All 64 sample cuts are ready. Open Curing Chamber to try them.';
+        status.textContent = 'All 84 sample cuts are ready.';
+        document.getElementById('replace-description').textContent =
+          `${earlierCutIds.length} earlier cuts are still in your workspace. Delete them to keep just this test set.`;
+        replacePanel.hidden = earlierCutIds.length === 0;
       } catch (error) {
         status.textContent = `Stopped: ${error.message}. Retry to resume.`;
         addButton.disabled = false;
+      }
+    });
+
+    deleteButton.addEventListener('click', async () => {
+      if (confirmation.value.trim() !== 'DELETE' || !earlierCutIds.length) {
+        status.textContent = 'Type DELETE to confirm.';
+        return;
+      }
+      deleteButton.disabled = true;
+      try {
+        if ((await getSession())?.user.id !== activeUserId) throw new Error('Your sign-in changed. Reload this page.');
+        while (earlierCutIds.length) {
+          const batch = earlierCutIds.slice(0, 50);
+          const { error } = await supabase.from('cuts').delete().eq('user_id', activeUserId).in('id', batch);
+          if (error) throw error;
+          earlierCutIds.splice(0, batch.length);
+        }
+        replacePanel.hidden = true;
+        status.textContent = 'Earlier cuts removed. Your 84 sample cuts are ready.';
+      } catch (error) {
+        status.textContent = `Deletion stopped: ${error.message}. Retry to remove the remaining earlier cuts.`;
+        deleteButton.disabled = false;
       }
     });
   </script>
