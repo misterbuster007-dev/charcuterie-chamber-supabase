@@ -86,11 +86,11 @@ export function bindPhoneReminders({ getWorkspace, openAlert }) {
     openAlert({ zone: cut.zone, cutId: cut.id });
   }
 
-  plugin.addListener('localNotificationActionPerformed', ({ notification }) => {
-    if (notification.extra?.kind !== channelId) return;
+  Promise.resolve().then(() => plugin.addListener('localNotificationActionPerformed', ({ notification }) => {
+    if (notification?.extra?.kind !== channelId) return;
     pendingTap = notification.extra;
     openPendingCut();
-  }).catch(error => { status.textContent = error.message || 'Could not open phone reminders.'; });
+  })).catch(error => { status.textContent = error.message || 'Could not open phone reminders.'; });
 
   toggle.addEventListener('change', async () => {
     const owner = userId;

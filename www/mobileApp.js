@@ -44,7 +44,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=numbered-cuts';
 import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notifications';
 import { bindCalendar } from './core/calendar.js';
-import { bindNotifications } from './core/notifications.js?v=android-reminders';
+import { bindNotifications } from './core/notifications.js?v=android-reminders-fix';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
 
