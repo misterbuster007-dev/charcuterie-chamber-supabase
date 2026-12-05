@@ -119,4 +119,73 @@ export const RECIPE_CATALOG = [
     backFatPct: 30, fermentation_hours: 24, target_min_pct: 35, target_max_pct: 40,
     method: 'Follow the original recipe for the casing, measured pH endpoint and optional casing mold.',
   }),
+  measured('Dill and Citrus Gravlax', 'Gravlax Salmon', 'https://www.greatbritishchefs.com/recipes/gravadlax-salmon-recipe', 900, [
+    ['Flaked salt', 60], ['Light brown sugar', 40], ['Crushed coriander seeds', 1, 'tbsp'],
+    ['Crushed white peppercorns', 1, 'tsp'], ['Dill', 2, 'bunches'],
+    ['Large orange, zest and juice', 1, 'whole'], ['Lemon, zest and juice', 1, 'whole'],
+    ['Dijon mustard', 4, 'tbsp'],
+  ], {
+    cure_method: 'dry_cure', eq_days: 1,
+    method: 'Refrigerated surface cure, with the cure removed before serving. Use salmon suitable for raw consumption with appropriate parasite controls. The original recipe also includes optional serving accompaniments.',
+  }),
+  measured('Fiocco from Boneless Pork Leg', 'Boneless Pork Leg', 'https://tasteofartisan.com/fiocco/', 1000, [
+    ['Kosher or fine sea salt', 27.5], ['Cure #2', 2.5], ['Black pepper', 1],
+  ], {
+    eq_days: 14,
+    method: 'Use the fiocco muscle from the leg. The original recipe covers trimming, casing, staged drying and maturation.',
+  }),
+  measured('Juniper and Rosemary Speck', 'Speck', 'https://tasteofartisan.com/speck/', 1000, [
+    ['Kosher salt', 29.5], ['Cure #2', 2.5], ['Bay leaf', 0.5], ['Cracked juniper', 0.5],
+    ['Cracked black pepper', 2], ['Garlic powder', 2], ['Ground nutmeg', 0.5], ['Ground rosemary', 2],
+  ], {
+    eq_days: 21,
+    method: 'Starts with a refrigerated cure. Follow the source for deboning, drying, cold smoking and maturation.',
+  }),
+  measured('Juniper Duck Prosciutto', 'Duck Prosciutto (Magret)', 'https://www.bonappetit.com/recipe/duck-prosciutto', 907.18474, [
+    ['Kosher salt', 1.5, 'cups'], ['Packed dark brown sugar', 1, 'cup'], ['Cracked juniper berries', 5, 'whole'],
+    ['Bay leaves', 3, 'whole'], ['Cracked black pepper', 1, 'tsp'], ['Smoked paprika', 0.25, 'tsp'],
+  ], {
+    cure_method: 'dry_cure', eq_days: 7,
+    method: 'The source uses two skin-on breasts and a refrigerated excess-salt cure. Remove the surface mixture after curing. Without a validated ready-to-eat process, cook the duck to 165°F (74°C).',
+  }),
+  measured('Maple and Black Pepper Bacon', 'Pork Belly Bacon', 'https://tasteofartisan.com/how-to-cure-bacon/', 1000, [
+    ['Kosher salt', 22.5], ['Cure #1', 2.5], ['Coarse black pepper', 10], ['Maple syrup', 25],
+  ], {
+    method: 'Use skinless pork belly. Follow the source for a curing time suited to belly thickness, then cook the bacon before eating.',
+  }),
+  measured('EQ Corned Beef Brisket', 'Cured Beef Brisket', 'https://timsfoodobsession.com/2019/03/17/equilibrium-cured-and-sous-vide-cooked-corned-beef/', 2850, [
+    ['Salt', 71], ['Cure #1', 7.1], ['Coarsely ground pickling spice', 50],
+  ], {
+    eq_days: 14,
+    method: 'The original recipe lists the pickling spice blend and the cooking method. Cook the brisket after curing.',
+  }),
+  measured('Garlic and Rosemary Lamb Lonzino', 'Lamb Loin Cure', 'https://imperialpdx.com/homemade-lamb-lonzino-with-garlic-rosemary-and-chili/', 1000, [
+    ['Kosher salt', 28], ['Cure #2', 2.5], ['Sugar', 10], ['Garlic', 6, 'cloves'],
+    ['Chopped fresh rosemary', 2, 'tbsp'], ['Red pepper flakes', 1, 'tsp'], ['Ground black pepper', 1, 'tsp'],
+    ['Crushed fennel seeds (optional)', 1, 'tsp'],
+  ], {
+    method: 'Uses the lower end of the source’s loin weight and chile ranges. See the source for optional lemon zest, casing, and the full curing and drying method.',
+  }),
+  measured('Cooked Turkey Breast Ham', 'Turkey Breast Ham', 'https://wurstcircle.com/recipes/turkey-ham/', 1000, [
+    ['Salt for injection brine', 92], ['Cure #1 for injection brine', 8], ['Water for injection brine', 1, 'L'],
+    ['Black pepper', 10], ['Juniper berries', 5], ['Sugar', 3], ['Garlic granules', 2],
+    ['Bay leaves', 2, 'whole'], ['Caraway', 2], ['Coriander', 1.5],
+  ], {
+    cure_method: 'wet_brine', eq_days: 3,
+    method: 'These quantities prepare the brine, of which the source uses only a measured portion for injection. Follow the source’s injection ratio. Cook the turkey to 165°F (74°C) internally.',
+  }),
+  measured('Cooked Paprika Chicken Roll', 'Cured Chicken Roll', 'https://foodrecipeshub.com/recipe/homemade-chicken-ham-recipe/', 1250, [
+    ['Table salt', 20], ['Ham seasoning blend', 5], ['Dried garlic', 3], ['Sweet paprika', 3], ['Ice water', 65, 'ml'],
+  ], {
+    cure_method: 'dry_cure',
+    method: 'This is the author’s plain-salt version. Use boneless skinless chicken, shape it as a roll, and cook to 165°F (74°C) internally before chilling.',
+  }),
+  measured('Salame Felino', 'Salame Felino', marian + 'fermented/italian/salami-felino', 1000, [
+    ['Salt', 28], ['Cure #2', 4], ['Lean pork shoulder', 600], ['Pork belly', 200], ['Pork back fat', 200],
+    ['Ground pepper', 3], ['Whole peppercorns', 2], ['Dextrose', 3], ['Sugar', 2],
+    ['Garlic', 3.5], ['White wine', 5, 'ml'], ['T-SPX starter culture', 0.12],
+  ], {
+    backFatPct: 20, fermentation_hours: 72, target_min_pct: 30, target_max_pct: 35,
+    method: 'Uses the published formulation. Verify the cure strength and product-specific rules before using it. See the source for culture preparation, casing and the drying schedule.',
+  }),
 ];

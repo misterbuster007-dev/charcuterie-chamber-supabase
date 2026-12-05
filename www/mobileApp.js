@@ -46,7 +46,7 @@ import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notif
 import { bindCalendar } from './core/calendar.js';
 import { bindNotifications } from './core/notifications.js';
 import { exportWorkspace } from './core/workspaceExport.js';
-import { bindRecipeTools } from './core/recipes.js?v=batch-cuts';
+import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
 
 let chamberSettings;
 let notifications;
