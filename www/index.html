@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=time-controls" />
+  <link rel="stylesheet" href="./mobile.css?v=time-wheels" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -809,19 +809,18 @@
     </div>
     <div id="calendar-days" class="calendar-grid"></div>
     <form id="calendar-time-row" class="stack-gap" hidden>
-      <div class="calendar-time-controls" role="group" aria-label="Time, 24-hour">
-        <div class="calendar-time-part">
-          <button type="button" class="btn-secondary" data-time-step="1" aria-label="Increase hours">↑</button>
-          <input id="calendar-hour" class="input-field mono" type="text" inputmode="numeric" aria-label="Hours, 0 to 23" maxlength="2" pattern="(?:[01]?[0-9]|2[0-3])" required>
-          <button type="button" class="btn-secondary" data-time-step="-1" aria-label="Decrease hours">↓</button>
-        </div>
+      <div id="calendar-time-wheels" class="calendar-time-controls" role="group" aria-label="Time, 24-hour">
+        <div class="calendar-wheel-frame"><div id="calendar-hour-wheel" class="calendar-wheel" tabindex="0" role="spinbutton" aria-label="Hours"></div></div>
         <span aria-hidden="true">:</span>
-        <div class="calendar-time-part">
-          <button type="button" class="btn-secondary" data-time-step="1" aria-label="Increase minutes">↑</button>
-          <input id="calendar-minute" class="input-field mono" type="text" inputmode="numeric" aria-label="Minutes, 0 to 59" maxlength="2" pattern="[0-5]?[0-9]" required>
-          <button type="button" class="btn-secondary" data-time-step="-1" aria-label="Decrease minutes">↓</button>
-        </div>
+        <div class="calendar-wheel-frame"><div id="calendar-minute-wheel" class="calendar-wheel" tabindex="0" role="spinbutton" aria-label="Minutes"></div></div>
       </div>
+      <div id="calendar-time-typing" class="calendar-time-controls" role="group" aria-label="Time, 24-hour" hidden>
+        <input id="calendar-hour" class="input-field mono" type="text" inputmode="numeric" aria-label="Hours, 0 to 23" maxlength="2" pattern="(?:[01]?[0-9]|2[0-3])" required disabled>
+        <span aria-hidden="true">:</span>
+        <input id="calendar-minute" class="input-field mono" type="text" inputmode="numeric" aria-label="Minutes, 0 to 59" maxlength="2" pattern="[0-5]?[0-9]" required disabled>
+      </div>
+      <p id="calendar-time-error" class="sheet-meta" role="status" hidden></p>
+      <button id="calendar-time-mode" type="button" class="btn-secondary">Type time</button>
       <button id="calendar-set-time" class="btn-primary">Set date and time</button>
     </form>
     <div class="calendar-heading">
@@ -845,6 +844,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=time-controls"></script>
+  <script type="module" src="./mobileApp.js?v=time-wheels"></script>
 </body>
 </html>

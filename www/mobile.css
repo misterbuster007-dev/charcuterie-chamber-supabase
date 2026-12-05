@@ -79,15 +79,48 @@
   align-items: center;
   gap: 8px;
 }
-.calendar-time-part {
-  display: grid;
-  gap: 4px;
-  touch-action: pan-x;
-}
-.calendar-time-part input {
+.calendar-time-controls[hidden] { display: none; }
+.calendar-time-controls input {
   text-align: center;
   min-width: 0;
   font-size: 16px;
+}
+.calendar-wheel-frame {
+  --clock-row: 32px;
+  position: relative;
+  min-width: 0;
+  border-radius: 12px;
+  background: var(--bg-input);
+}
+.calendar-wheel-frame::after {
+  content: '';
+  position: absolute;
+  inset: var(--clock-row) 0;
+  border-block: 1px solid var(--sky);
+  pointer-events: none;
+}
+.calendar-wheel {
+  box-sizing: border-box;
+  block-size: calc(3 * var(--clock-row));
+  padding-block: var(--clock-row);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  scroll-snap-type: y mandatory;
+  touch-action: pan-y;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.calendar-wheel > span {
+  display: block;
+  block-size: var(--clock-row);
+  line-height: var(--clock-row);
+  scroll-snap-align: center;
+  color: var(--muted);
+}
+.calendar-wheel > [data-selected] {
+  color: var(--ink);
+  font-weight: 700;
 }
 .calendar-heading {
   display: flex;

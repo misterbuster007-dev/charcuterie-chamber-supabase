@@ -10,12 +10,83 @@ export function bindCalendar() {
   const grid = document.getElementById('calendar-days');
   const hour = document.getElementById('calendar-hour');
   const minute = document.getElementById('calendar-minute');
+  const wheelPanel = document.getElementById('calendar-time-wheels');
+  const typingPanel = document.getElementById('calendar-time-typing');
+  const timeMode = document.getElementById('calendar-time-mode');
+  const timeError = document.getElementById('calendar-time-error');
   const timeRow = document.getElementById('calendar-time-row');
   const calendarControls = [...dialog.querySelectorAll('.calendar-grid'), title.parentElement];
   const clear = document.getElementById('calendar-clear');
   let target;
   let selected;
   let month;
+  const clearTimeError = () => { timeError.hidden = true; };
+  const twoDigits = value => String(value).padStart(2, '0');
+  const wheels = [bindWheel('hour', 24), bindWheel('minute', 60)];
+
+  function bindWheel(part, size) {
+    const wheel = document.getElementById(`calendar-${part}-wheel`);
+    const items = Array.from({ length: size }, (_, index) => {
+      const item = document.createElement('span');
+      item.textContent = twoDigits(index);
+      item.setAttribute('aria-hidden', 'true');
+      wheel.append(item);
+      return item;
+    });
+    const height = () => items[0].offsetHeight;
+    const value = () => Math.min(size - 1, Math.max(0, Math.round(wheel.scrollTop / (height() || 1))));
+    let active;
+    const highlight = () => {
+      const next = value();
+      if (active === next) return;
+      if (active !== undefined) items[active].removeAttribute('data-selected');
+      items[next].setAttribute('data-selected', '');
+      wheel.setAttribute('aria-valuenow', next);
+      wheel.setAttribute('aria-valuetext', twoDigits(next));
+      active = next;
+      clearTimeError();
+    };
+    const select = (index, behavior = 'instant') => {
+      wheel.scrollTo({ top: index * height(), behavior });
+      highlight();
+    };
+    wheel.setAttribute('aria-valuemin', 0);
+    wheel.setAttribute('aria-valuemax', size - 1);
+    wheel.addEventListener('scroll', highlight, { passive: true });
+    wheel.addEventListener('click', event => {
+      const index = items.indexOf(event.target);
+      if (index >= 0) select(index, 'smooth');
+    });
+    wheel.addEventListener('keydown', event => {
+      const next = { ArrowUp: value() - 1, ArrowDown: value() + 1, Home: 0, End: size - 1 }[event.key];
+      if (next === undefined) return;
+      event.preventDefault();
+      select(Math.max(0, Math.min(size - 1, next)));
+    });
+    return { select, value };
+  }
+
+  function showTyping(enabled) {
+    wheelPanel.hidden = enabled;
+    typingPanel.hidden = !enabled;
+    hour.disabled = minute.disabled = !enabled;
+    timeMode.textContent = enabled ? 'Scroll time' : 'Type time';
+  }
+
+  timeMode.addEventListener('click', () => {
+    if (typingPanel.hidden) {
+      [hour.value, minute.value] = wheels.map(wheel => twoDigits(wheel.value()));
+      showTyping(true);
+      hour.focus();
+    } else {
+      if (!hour.reportValidity() || !minute.reportValidity()) return;
+      showTyping(false);
+      wheels[0].select(Number(hour.value));
+      wheels[1].select(Number(minute.value));
+      timeMode.focus();
+    }
+    clearTimeError();
+  });
 
   function render() {
     title.textContent = monthFormat.format(month);
@@ -40,7 +111,7 @@ export function bindCalendar() {
         (target.max && value > target.max.slice(0, 10)));
       button.addEventListener('click', () => {
         selected = value;
-        hour.setCustomValidity('');
+        clearTimeError();
         if (timeRow.hidden) commit(value);
         else render();
       });
@@ -65,7 +136,8 @@ export function bindCalendar() {
     const [hours, minutes] = ((timeOnly ? input.value.slice(0, 5) : input.value.slice(11, 16)) || '12:00').split(':');
     hour.value = hours;
     minute.value = minutes;
-    hour.setCustomValidity('');
+    clearTimeError();
+    showTyping(false);
     for (const control of calendarControls) control.hidden = timeOnly;
     document.getElementById('calendar-set-time').textContent = timeOnly ? 'Set time' : 'Set date and time';
     dialog.setAttribute('aria-label', timeOnly ? 'Choose time' : 'Choose date');
@@ -74,6 +146,10 @@ export function bindCalendar() {
     clear.hidden = input.required;
     if (!timeOnly) render();
     dialog.showModal();
+    if (!timeRow.hidden) {
+      wheels[0].select(Number(hours));
+      wheels[1].select(Number(minutes));
+    }
   }
 
   function mount(input) {
@@ -107,50 +183,20 @@ export function bindCalendar() {
   clear.addEventListener('click', () => commit(''));
   timeRow.addEventListener('submit', event => {
     event.preventDefault();
-    const time = `${hour.value.padStart(2, '0')}:${minute.value.padStart(2, '0')}`;
+    const time = (typingPanel.hidden ? wheels.map(wheel => wheel.value()) : [hour.value, minute.value])
+      .map(twoDigits).join(':');
     const value = target.type === 'time' ? time : `${selected}T${time}`;
     if ((target.min && value < target.min) || (target.max && value > target.max)) {
-      hour.setCustomValidity('Choose a time within the allowed range.');
-      hour.reportValidity();
+      timeError.textContent = 'Choose a time within the allowed range.';
+      timeError.hidden = false;
       return;
     }
     commit(value);
   });
-  for (const [field, limit] of [[hour, 24], [minute, 60]]) {
-    const part = field.parentElement;
-    const step = amount => {
-      const current = Number(field.value) || 0;
-      field.value = String(((current + amount) % limit + limit) % limit).padStart(2, '0');
-      hour.setCustomValidity('');
-    };
-    for (const button of part.querySelectorAll('[data-time-step]')) {
-      button.addEventListener('click', () => step(Number(button.dataset.timeStep)));
-    }
-    let touchStart;
-    let swallowClick = false;
-    part.addEventListener('pointerdown', event => {
-      swallowClick = false;
-      if (event.pointerType === 'touch') touchStart = event.clientY;
-    });
-    part.addEventListener('pointercancel', () => { touchStart = undefined; });
-    part.addEventListener('pointerup', event => {
-      if (touchStart === undefined) return;
-      const delta = touchStart - event.clientY;
-      touchStart = undefined;
-      if (Math.abs(delta) < 20) return;
-      step(Math.trunc(delta / 20));
-      swallowClick = true;
-      event.preventDefault();
-    });
-    part.addEventListener('click', event => {
-      if (!swallowClick) return;
-      swallowClick = false;
-      event.preventDefault();
-      event.stopPropagation();
-    }, true);
+  for (const field of [hour, minute]) {
     field.addEventListener('input', () => {
       field.value = field.value.replace(/\D/g, '').slice(0, 2);
-      hour.setCustomValidity('');
+      clearTimeError();
     });
     field.addEventListener('focus', () => field.select());
     field.addEventListener('paste', event => {
@@ -160,7 +206,7 @@ export function bindCalendar() {
       event.preventDefault();
       hour.value = clock[1];
       minute.value = clock[2];
-      hour.setCustomValidity('');
+      clearTimeError();
     });
   }
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });

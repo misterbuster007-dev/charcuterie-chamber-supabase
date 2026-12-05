@@ -43,7 +43,7 @@ import {
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-create';
 import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notifications';
-import { bindCalendar } from './core/calendar.js?v=time-controls';
+import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindNotifications } from './core/notifications.js?v=cut-reminder-icon';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
