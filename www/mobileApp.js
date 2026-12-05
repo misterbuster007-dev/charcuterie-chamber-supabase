@@ -44,12 +44,14 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notifications';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
+import { bindQuickTour } from './core/quickTour.js';
 import { bindNotifications } from './core/notifications.js?v=cut-reminder-icon';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
 
 let chamberSettings;
 let notifications;
+let quickTour;
 let recipeTools;
 
 const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
@@ -2361,6 +2363,7 @@ function bindCutPickers() {
 
 function bindUIEvents() {
   bindCalendar();
+  quickTour = bindQuickTour();
   ensureBottomNavFourthTab();
   removeCompletedAccordionFromSheet();
   const voice = bindVoiceAssistant({
@@ -2407,6 +2410,10 @@ function bindUIEvents() {
   document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
 
   const accountMenu = document.getElementById('account-menu');
+  document.getElementById('btn-quick-tour').addEventListener('click', () => {
+    accountMenu.close();
+    quickTour.open(state.session?.user?.id, true);
+  });
   const themeButtons = [...document.querySelectorAll('#account-theme [data-theme-mode]')];
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
   let themeMode = 'system';
@@ -2948,6 +2955,7 @@ async function syncAuthScreen(session) {
   const appShell = document.getElementById('app-shell');
 
   if (!session) {
+    quickTour?.close();
     recipeTools?.signOut();
     document.getElementById('workspace-export-status').textContent = '';
     document.getElementById('account-menu').close();
@@ -2962,6 +2970,7 @@ async function syncAuthScreen(session) {
   appShell.classList.remove('hidden');
   try {
     await refreshWorkspace();
+    if (state.session?.user?.id === session.user.id) quickTour?.open(session.user.id);
   } catch (err) {
     showToast(`Load error: ${err.message}`);
   }
