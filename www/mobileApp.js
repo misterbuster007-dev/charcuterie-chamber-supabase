@@ -512,10 +512,14 @@ function renderSummaryStrip() {
   }
 
   if (!cuts.length) {
+    const timerChamber = state.activeTab === 'fridge' || state.activeTab === 'fermentation';
+    const emptyTitle = state.activeTab === 'fermentation' ? 'Fermenting' : 'EQ Fridge';
+    const totals = timerChamber
+      ? `<span>${emptyTitle}: <strong>0</strong></span><span>Due: <strong>0</strong></span>`
+      : `<span>${getChamberMeta(state.activeTab).title}</span><span>Active: <strong>0</strong></span>`;
     strip.innerHTML = `
       <div class="summary-totals">
-        <span>${getChamberMeta(state.activeTab).title}</span>
-        <span>Active: <strong>0</strong></span>
+        ${totals}
       </div>
       <div class="summary-scroll-body">
         <div class="summary-row"><span class="mono" style="color:var(--muted)">No active cuts. Tap <strong>+</strong> to add one.</span></div>
@@ -550,15 +554,16 @@ function renderSummaryStrip() {
   }
 
   if (state.activeTab === 'fermentation') {
+    const now = Date.now();
     const fermentationRows = sortSummaryRows(cuts.map(cut => {
-      const ferment = computeFermentationInfo(cut);
+      const ferment = computeFermentationInfo(cut, now);
       const timing = ferment?.remainingHours ?? null;
       return { name: cut.name, elapsed: timing === null ? null : ferment.elapsedHours, timing, timerTone: ferment?.tone };
     }));
     strip.innerHTML = `
       <div class="summary-totals">
         <span>Fermenting: <strong>${cuts.length}</strong></span>
-        <span style="color:var(--emerald)">${escapeCardName(getChamberMeta('fermentation').env)}</span>
+        <span>Due: <strong>${fermentationRows.filter(row => row.timing === 0).length}</strong></span>
       </div>
       <div class="summary-scroll-body">
         <table class="summary-table summary-table--compact">
@@ -586,8 +591,8 @@ function renderSummaryStrip() {
 
   strip.innerHTML = `
     <div class="summary-totals">
-      <span>Init: <strong>${initTotal.toFixed(0)}g</strong></span>
-      <span>Curr: <strong style="color:var(--amber)">${currTotal.toFixed(0)}g</strong></span>
+      <span>Start: <strong>${initTotal.toFixed(0)}g</strong></span>
+      <span>Now: <strong style="color:var(--amber)">${currTotal.toFixed(0)}g</strong></span>
       <span>Target: <strong style="color:var(--emerald)">${expTotal.toFixed(0)}g</strong></span>
     </div>
     <div class="summary-scroll-body">
