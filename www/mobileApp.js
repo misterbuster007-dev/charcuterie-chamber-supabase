@@ -96,12 +96,10 @@ function computeVisualDimensions(cut) {
   const scale = 0.8 + weightNorm * 0.34;
 
   const { artwork, width, height } = getCutArtwork(silhouette, cut?.name, cut?.cut_type);
-  const hookLinePx = Math.max(7, Math.round(14 - (scale - 0.8) * 16));
   return {
     artwork,
     widthPx: Math.round(width * scale),
     heightPx: Math.round(height * scale),
-    hookLinePx,
   };
 }
 
@@ -170,12 +168,12 @@ function renderProgressRing(pct, color = 'sky', label = '') {
 function renderHangingStage(cut, completionPct, ringColor) {
   const dim = computeVisualDimensions(cut);
   return `
-    <div class="cut-stage-box">
+    <div class="cut-stage-box cut-stage-box--hanging">
       <div class="hanger-stack" aria-hidden="true">
         <div class="hook-loop"></div>
-        <div class="hook-line" style="height: ${dim.hookLinePx}px;"></div>
+        <div class="hook-line"></div>
       </div>
-      <div class="cut-visual-wrap" data-artwork="${dim.artwork}" style="height: ${dim.heightPx}px;">
+      <div class="cut-visual-wrap" data-artwork="${dim.artwork}" style="--art-height:${dim.heightPx}px">
         ${renderCutArtwork(dim.artwork, dim.widthPx, dim.heightPx)}
         ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
       </div>

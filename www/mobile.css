@@ -816,14 +816,11 @@ body {
 #cuts-grid { container-type: size; }
 #cuts-grid:not(.cuts-grid--list) > .cut-card {
   block-size: clamp(128px, calc((100cqh - 8px) / 2), 184px);
-  grid-template-rows: 18px minmax(0, 1fr) auto;
-  padding-block: 6px;
+  grid-template-rows: 16px minmax(0, 1fr) auto;
+  padding-block: 4px;
 }
-#cuts-grid:not(.cuts-grid--list) .cut-stage-box { zoom: .74; }
 #cuts-grid .cut-card-info { gap: 0; }
 @container (height < 310px) {
-  #cuts-grid:not(.cuts-grid--list) .cut-stage-box { zoom: .55; }
-  #cuts-grid:not(.cuts-grid--list) .ring-overlay { scale: 1.25; }
   #cuts-grid:not(.cuts-grid--list) .cut-card-info { grid-template-rows: 15px 14px; grid-auto-rows: 12px; }
 }
 #cuts-grid.cuts-grid--list { grid-template-columns: minmax(0, 1fr); gap: 7px; }
@@ -907,10 +904,9 @@ body {
 /* Fixed-height Stage Box so varying silhouettes never shift bottom text */
 .cut-stage-box {
   width: 100%;
-  height: 94px;
-  min-height: 94px;
-  max-height: 94px;
-  margin: 3px 0 3px;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -927,6 +923,12 @@ body {
   justify-content: center;
 }
 
+.cut-stage-box--fridge > div { max-height: 100%; }
+.cut-stage-box--fridge .cut-artwork { max-height: 100%; }
+.cut-stage-box--fridge .vac-baggie-inner { min-height: 0; }
+.cut-stage-box--completed .completed-cut-rest { max-height: calc(100% - 6px); }
+.cut-stage-box--completed .cut-artwork { max-width: 46px; }
+
 .completed-cut-rest {
   position: relative;
   z-index: 1;
@@ -941,7 +943,7 @@ body {
 
 .completed-cut-shelf {
   width: 86%;
-  height: 8px;
+  height: 6px;
   border: 1px solid #546173;
   border-radius: 3px;
   background: linear-gradient(#48566a, #263140);
@@ -950,6 +952,9 @@ body {
 
 /* Hanging Hook + Cut Silhouettes */
 .hanger-stack {
+  position: absolute;
+  top: 0;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -958,29 +963,32 @@ body {
 }
 
 .hook-loop {
-  width: 9px;
-  height: 9px;
-  border: 2px solid #cbd5e1;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--muted);
   border-radius: 50%;
-  background: #0d121c;
+  background: transparent;
   flex-shrink: 0;
 }
 
 .hook-line {
-  width: 2px;
-  height: 10px;
-  background: #cbd5e1;
+  width: 1.5px;
+  height: 6px;
+  background: var(--muted);
   flex-shrink: 0;
 }
 
 .cut-visual-wrap {
   position: relative;
-  margin-top: -2px;
+  margin-top: 8px;
+  height: min(var(--art-height), calc(100% - 10px));
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
 }
+
+.cut-visual-wrap > .cut-artwork { width: auto; height: 100%; }
 
 .cut-artwork {
   display: block;
@@ -1020,6 +1028,12 @@ body {
 .cut-visual-wrap[data-artwork="salami"] .ring-overlay {
   margin-right: -3px;
 }
+
+.cut-visual-wrap:is([data-artwork="brisket"], [data-artwork="breast"], [data-artwork="salmon"]) .ring-overlay {
+  right: -13px;
+  bottom: 10%;
+}
+.cut-visual-wrap[data-artwork="belly"] .ring-overlay { right: -15px; }
 
 .ring-label {
   position: absolute;
