@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=notification-layout" />
+  <link rel="stylesheet" href="./mobile.css?v=time-controls" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -809,10 +809,20 @@
     </div>
     <div id="calendar-days" class="calendar-grid"></div>
     <form id="calendar-time-row" class="stack-gap" hidden>
-      <label class="field-label">Time (24-hour)
-        <input id="calendar-time" class="input-field" type="text" placeholder="HH:MM" maxlength="5" pattern="(?:[01][0-9]|2[0-3]):[0-5][0-9]" required>
-      </label>
-      <button class="btn-primary">Set date and time</button>
+      <div class="calendar-time-controls" role="group" aria-label="Time, 24-hour">
+        <div class="calendar-time-part">
+          <button type="button" class="btn-secondary" data-time-step="1" aria-label="Increase hours">↑</button>
+          <input id="calendar-hour" class="input-field mono" type="text" inputmode="numeric" aria-label="Hours, 0 to 23" maxlength="2" pattern="(?:[01]?[0-9]|2[0-3])" required>
+          <button type="button" class="btn-secondary" data-time-step="-1" aria-label="Decrease hours">↓</button>
+        </div>
+        <span aria-hidden="true">:</span>
+        <div class="calendar-time-part">
+          <button type="button" class="btn-secondary" data-time-step="1" aria-label="Increase minutes">↑</button>
+          <input id="calendar-minute" class="input-field mono" type="text" inputmode="numeric" aria-label="Minutes, 0 to 59" maxlength="2" pattern="[0-5]?[0-9]" required>
+          <button type="button" class="btn-secondary" data-time-step="-1" aria-label="Decrease minutes">↓</button>
+        </div>
+      </div>
+      <button id="calendar-set-time" class="btn-primary">Set date and time</button>
     </form>
     <div class="calendar-heading">
       <button id="calendar-clear" type="button" class="btn-secondary">Clear</button>
@@ -835,6 +845,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=voice-create"></script>
+  <script type="module" src="./mobileApp.js?v=time-controls"></script>
 </body>
 </html>

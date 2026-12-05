@@ -72,6 +72,23 @@
   outline: 2px solid var(--sky);
 }
 
+.calendar-time-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 76px) auto minmax(0, 76px);
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+}
+.calendar-time-part {
+  display: grid;
+  gap: 4px;
+  touch-action: pan-x;
+}
+.calendar-time-part input {
+  text-align: center;
+  min-width: 0;
+  font-size: 16px;
+}
 .calendar-heading {
   display: flex;
   justify-content: space-between;
@@ -89,7 +106,7 @@
 .calendar-weekdays { color: var(--muted); font-size: 12px; }
 .calendar-day { min-height: 40px; padding: 4px; }
 .calendar-day[aria-pressed="true"] { border-color: var(--sky); color: var(--sky); }
-#calendar-time-row[hidden], #calendar-clear[hidden] { display: none; }
+#app-calendar > [hidden], #calendar-clear[hidden] { display: none; }
 #chamber-settings-pairing-code[hidden] { display: none; }
 
 .chamber-live {

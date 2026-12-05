@@ -2,14 +2,16 @@ import { formatOffsetIsoDate, parseIsoDateOnly } from './curingMath.js';
 
 const monthFormat = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'full' });
-const dateSelector = 'input[type="date"], input[type="datetime-local"]';
+const dateSelector = 'input[type="date"], input[type="datetime-local"], input[type="time"]';
 
 export function bindCalendar() {
   const dialog = document.getElementById('app-calendar');
   const title = document.getElementById('calendar-month');
   const grid = document.getElementById('calendar-days');
-  const time = document.getElementById('calendar-time');
+  const hour = document.getElementById('calendar-hour');
+  const minute = document.getElementById('calendar-minute');
   const timeRow = document.getElementById('calendar-time-row');
+  const calendarControls = [...dialog.querySelectorAll('.calendar-grid'), title.parentElement];
   const clear = document.getElementById('calendar-clear');
   let target;
   let selected;
@@ -38,6 +40,7 @@ export function bindCalendar() {
         (target.max && value > target.max.slice(0, 10)));
       button.addEventListener('click', () => {
         selected = value;
+        hour.setCustomValidity('');
         if (timeRow.hidden) commit(value);
         else render();
       });
@@ -54,14 +57,22 @@ export function bindCalendar() {
 
   function open(input) {
     target = input;
-    selected = input.value.slice(0, 10) || formatOffsetIsoDate();
+    const timeOnly = input.type === 'time';
+    selected = (!timeOnly && input.value.slice(0, 10)) || formatOffsetIsoDate();
     const date = parseIsoDateOnly(selected);
     month = new Date(date.getFullYear(), date.getMonth(), 1);
     timeRow.hidden = input.type === 'date';
-    time.value = input.value.slice(11, 16) || '12:00';
-    time.setCustomValidity('');
+    const [hours, minutes] = ((timeOnly ? input.value.slice(0, 5) : input.value.slice(11, 16)) || '12:00').split(':');
+    hour.value = hours;
+    minute.value = minutes;
+    hour.setCustomValidity('');
+    for (const control of calendarControls) control.hidden = timeOnly;
+    document.getElementById('calendar-set-time').textContent = timeOnly ? 'Set time' : 'Set date and time';
+    dialog.setAttribute('aria-label', timeOnly ? 'Choose time' : 'Choose date');
+    if (timeOnly) dialog.removeAttribute('aria-labelledby');
+    else dialog.setAttribute('aria-labelledby', title.id);
     clear.hidden = input.required;
-    render();
+    if (!timeOnly) render();
     dialog.showModal();
   }
 
@@ -96,15 +107,62 @@ export function bindCalendar() {
   clear.addEventListener('click', () => commit(''));
   timeRow.addEventListener('submit', event => {
     event.preventDefault();
-    const value = `${selected}T${time.value.trim()}`;
+    const time = `${hour.value.padStart(2, '0')}:${minute.value.padStart(2, '0')}`;
+    const value = target.type === 'time' ? time : `${selected}T${time}`;
     if ((target.min && value < target.min) || (target.max && value > target.max)) {
-      time.setCustomValidity('Choose a date and time within the allowed range.');
-      time.reportValidity();
+      hour.setCustomValidity('Choose a time within the allowed range.');
+      hour.reportValidity();
       return;
     }
     commit(value);
   });
-  time.addEventListener('input', () => time.setCustomValidity(''));
+  for (const [field, limit] of [[hour, 24], [minute, 60]]) {
+    const part = field.parentElement;
+    const step = amount => {
+      const current = Number(field.value) || 0;
+      field.value = String(((current + amount) % limit + limit) % limit).padStart(2, '0');
+      hour.setCustomValidity('');
+    };
+    for (const button of part.querySelectorAll('[data-time-step]')) {
+      button.addEventListener('click', () => step(Number(button.dataset.timeStep)));
+    }
+    let touchStart;
+    let swallowClick = false;
+    part.addEventListener('pointerdown', event => {
+      swallowClick = false;
+      if (event.pointerType === 'touch') touchStart = event.clientY;
+    });
+    part.addEventListener('pointercancel', () => { touchStart = undefined; });
+    part.addEventListener('pointerup', event => {
+      if (touchStart === undefined) return;
+      const delta = touchStart - event.clientY;
+      touchStart = undefined;
+      if (Math.abs(delta) < 20) return;
+      step(Math.trunc(delta / 20));
+      swallowClick = true;
+      event.preventDefault();
+    });
+    part.addEventListener('click', event => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+    field.addEventListener('input', () => {
+      field.value = field.value.replace(/\D/g, '').slice(0, 2);
+      hour.setCustomValidity('');
+    });
+    field.addEventListener('focus', () => field.select());
+    field.addEventListener('paste', event => {
+      const value = event.clipboardData?.getData('text').trim();
+      const clock = value?.match(/^(\d{1,2}):(\d{2})$/) || value?.match(/^(\d{2})(\d{2})$/);
+      if (!clock) return;
+      event.preventDefault();
+      hour.value = clock[1];
+      minute.value = clock[2];
+      hour.setCustomValidity('');
+    });
+  }
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   document.querySelectorAll(dateSelector).forEach(mount);
   new MutationObserver(records => {
