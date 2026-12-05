@@ -34,7 +34,7 @@ import {
   computeFermentationInfo,
   getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=teal-progress';
+} from './core/curingMath.js?v=card-visual-audit';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -46,7 +46,7 @@ import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notif
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindQuickTour } from './core/quickTour.js';
 import { bindChamberView } from './core/chamberView.js';
-import { bindNotifications } from './core/notifications.js?v=cut-reminder-icon';
+import { bindNotifications } from './core/notifications.js?v=clear-alerts';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
 
@@ -169,11 +169,11 @@ function renderHangingStage(cut, completionPct, ringColor) {
   const dim = computeVisualDimensions(cut);
   return `
     <div class="cut-stage-box cut-stage-box--hanging">
-      <div class="hanger-stack" aria-hidden="true">
-        <div class="hook-loop"></div>
-        <div class="hook-line"></div>
-      </div>
       <div class="cut-visual-wrap" data-artwork="${dim.artwork}" style="--art-height:${dim.heightPx}px">
+        <div class="hanger-stack" aria-hidden="true">
+          <div class="hook-loop"></div>
+          <div class="hook-line"></div>
+        </div>
         ${renderCutArtwork(dim.artwork, dim.widthPx, dim.heightPx)}
         ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
       </div>
@@ -469,7 +469,14 @@ function sortSummaryRows(rows) {
 
 function formatCompactFermentationTiming(hours) {
   if (hours == null) return 'No start';
-  if (hours === 0) return 'Check due';
+  if (hours > -1 / 60 && hours <= 0) return 'Check due';
+  if (hours < 0) {
+    const past = -hours;
+    if (past < 1) return `${Math.max(1, Math.floor(past * 60))}m past`;
+    const elapsed = Math.floor(past);
+    const days = Math.floor(elapsed / 24);
+    return days ? `${days}d ${elapsed % 24}h past` : `${elapsed}h past`;
+  }
   const rounded = Math.ceil(hours);
   const days = Math.floor(rounded / 24);
   const remainder = rounded % 24;
@@ -557,17 +564,17 @@ function renderSummaryStrip() {
     const now = Date.now();
     const fermentationRows = sortSummaryRows(cuts.map(cut => {
       const ferment = computeFermentationInfo(cut, now);
-      const timing = ferment?.remainingHours ?? null;
+      const timing = ferment?.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours;
       return { name: cut.name, elapsed: timing === null ? null : ferment.elapsedHours, timing, timerTone: ferment?.tone };
     }));
     strip.innerHTML = `
       <div class="summary-totals">
         <span>Fermenting: <strong>${cuts.length}</strong></span>
-        <span>Due: <strong>${fermentationRows.filter(row => row.timing === 0).length}</strong></span>
+        <span>Due: <strong>${fermentationRows.filter(row => row.timing !== null && row.timing <= 0).length}</strong></span>
       </div>
       <div class="summary-scroll-body">
         <table class="summary-table summary-table--compact">
-          <thead><tr>${renderSummarySortHeader('name', 'Cut name')}${renderSummarySortHeader('elapsed', 'Elapsed')}${renderSummarySortHeader('timing', 'Remaining')}</tr></thead>
+          <thead><tr>${renderSummarySortHeader('name', 'Cut name')}${renderSummarySortHeader('elapsed', 'Elapsed')}${renderSummarySortHeader('timing', 'Timing')}</tr></thead>
           <tbody>${fermentationRows.map(({ name, elapsed, timing, timerTone }) => {
             return `<tr><td>${escapeCardName(name)}</td><td class="mono">${elapsed === null ? '—' : `${elapsed.toFixed(1)}h`}</td><td class="mono summary-loss" data-tone="${timing === null ? '' : timerTone}">${formatCompactFermentationTiming(timing)}</td></tr>`;
           }).join('')}</tbody>
@@ -724,8 +731,8 @@ function renderCutsGrid() {
             <div class="cut-card-info">
               <div class="cut-name">${escapeCardName(cut.name)}</div>
               <div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>
-              <div class="cut-meta cut-meta--countdown">${sched.countdownLabel}</div>
-              ${formattedReady ? `<div class="cut-meta">Target: ${formattedReady}</div>` : ''}
+              <div class="cut-meta cut-meta--countdown">${view === 'list' && formattedReady ? `${sched.countdownLabel} · Target ${formattedReady}` : sched.countdownLabel}</div>
+              ${view !== 'list' && formattedReady ? `<div class="cut-meta">Target: ${formattedReady}</div>` : ''}
             </div>
           </div>
         `;
@@ -741,7 +748,7 @@ function renderCutsGrid() {
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
           <div class="cut-card-top">
             <span>${formatShortDate(cut.start_date)}</span>
-            <span class="pill-badge ${tone}">${ferment ? formatCompactFermentationTiming(ferment.remainingHours) : `${m.lossPct.toFixed(1)}%`}</span>
+            <span class="pill-badge ${tone}">${ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`}</span>
           </div>
           ${renderHangingStage(cut, completionPct, tone)}
           <div class="cut-card-info">

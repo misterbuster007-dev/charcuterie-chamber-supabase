@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=larger-cut-artwork" />
+  <link rel="stylesheet" href="./mobile.css?v=card-visual-audit" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -722,6 +722,7 @@
       <label class="account-setting"><span>Fermentation timer</span><input type="checkbox" data-alert-kind="fermentation"></label>
       <label class="account-setting"><span>Temperature and humidity out of range</span><input type="checkbox" data-alert-kind="sensors"></label>
     </details>
+    <button id="notification-clear" type="button" class="btn-secondary" disabled>Clear in-app alerts</button>
     <div id="notification-list" class="stack-gap" aria-label="Active notifications"></div>
   </dialog>
 
@@ -870,6 +871,6 @@
     <button id="chamber-sort-direction" type="button" class="btn-secondary"></button>
     <form method="dialog"><button class="btn-primary">Done</button></form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=larger-cut-artwork"></script>
+  <script type="module" src="./mobileApp.js?v=card-visual-audit"></script>
 </body>
 </html>

@@ -60,6 +60,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   const phoneReminders = bindPhoneReminders({ getWorkspace, openAlert });
   const dialog = document.getElementById('notifications');
   const list = document.getElementById('notification-list');
+  const clear = document.getElementById('notification-clear');
   const badge = document.getElementById('notification-badge');
   const account = document.getElementById('btn-account');
   const controls = [...dialog.querySelectorAll('[data-alert-kind]')];
@@ -67,6 +68,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   let userId = null;
   let preferences = { ...defaults };
   let seen = new Set();
+  let dismissed = new Set();
   let timer;
   let rendered = '';
   let workspaceReady = false;
@@ -74,14 +76,27 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   function remember() {
     try {
       localStorage.setItem(`curing-chamber.alerts.${userId}`, JSON.stringify({
-        preferences, seen: [...seen].slice(-250),
+        preferences, seen: [...seen].slice(-250), dismissed: [...dismissed],
       }));
     } catch { /* Alerts remain available in this session. */ }
   }
 
+  function currentAlerts() {
+    return userId && workspaceReady
+      ? collectNotifications(getWorkspace()).filter(alert => preferences[alert.kind] && !dismissed.has(alert.id))
+      : [];
+  }
+
+  clear.addEventListener('click', () => {
+    for (const alert of currentAlerts()) dismissed.add(alert.id);
+    remember();
+    refresh();
+  });
+
   function refresh() {
     if (workspaceReady || !userId) phoneReminders.sync(userId, preferences);
-    const alerts = userId ? collectNotifications(getWorkspace()).filter(alert => preferences[alert.kind]) : [];
+    const alerts = currentAlerts();
+    clear.disabled = !alerts.length;
     if (dialog.open) {
       const unread = alerts.filter(alert => !seen.has(alert.id));
       if (unread.length) {
@@ -147,12 +162,14 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       clearInterval(timer);
       preferences = { ...defaults };
       seen = new Set();
+      dismissed = new Set();
       if (id) {
         try {
           const saved = JSON.parse(localStorage.getItem(`curing-chamber.alerts.${id}`) || 'null');
           if (saved) {
             preferences = { ...defaults, ...saved.preferences };
             seen = new Set(saved.seen || []);
+            dismissed = new Set(saved.dismissed || []);
           }
         } catch { /* Start with the defaults for this device. */ }
         timer = setInterval(refresh, 30000);

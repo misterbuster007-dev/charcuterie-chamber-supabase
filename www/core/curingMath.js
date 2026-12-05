@@ -286,6 +286,7 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
     return {
       elapsedHours: 0,
       remainingHours: null,
+      overdueHours: 0,
       targetHours,
       progressPct: 0,
       startedText: "—",
@@ -305,6 +306,7 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
   const date48 = new Date(startObj.getTime() + 48 * 3600000);
   const date72 = new Date(startObj.getTime() + 72 * 3600000);
   const remainingHours = Math.max(0, targetHours - elapsedHours);
+  const overdueHours = Math.max(0, elapsedHours - targetHours);
 
   let statusLabel = `Fermentation · ${remainingHours.toFixed(1)}h left (${targetHours}h target)`;
 
@@ -315,6 +317,7 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
   return {
     elapsedHours,
     remainingHours,
+    overdueHours,
     targetHours,
     progressPct,
     startedText: formatShortDateTime(startObj),
@@ -322,9 +325,11 @@ export function computeFermentationInfo(cut, nowMs = Date.now()) {
     window48hText: formatShortDateTime(date48),
     window72hText: formatShortDateTime(date72),
     badgeText: `${Math.round(progressPct)}% · ${elapsedHours.toFixed(1)}h / ${targetHours}h`,
-    checkLabel: remainingHours === 0 ? 'Check due' : `Check in ${Math.ceil(remainingHours)}h`,
+    checkLabel: overdueHours >= 1 ? `Check due ${Math.floor(overdueHours)}h ago`
+      : overdueHours >= 1 / 60 ? `Check due ${Math.floor(overdueHours * 60)}m ago`
+      : remainingHours === 0 ? 'Check due' : `Check in ${Math.ceil(remainingHours)}h`,
     statusLabel,
-    tone: getProgressTone(progressPct),
+    tone: overdueHours >= 1 / 60 ? 'rose' : remainingHours === 0 ? 'amber' : getProgressTone(progressPct),
   };
 }
 
