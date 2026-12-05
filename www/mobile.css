@@ -912,6 +912,14 @@ body {
   bottom: 3px;
 }
 
+.cut-visual-wrap:is([data-artwork="pork_leg"], [data-artwork="pork_leg_bone_in"]) .ring-overlay {
+  margin-right: 3px;
+}
+
+.cut-visual-wrap[data-artwork="salami"] .ring-overlay {
+  margin-right: -3px;
+}
+
 .ring-label {
   position: absolute;
   font-size: 8.5px;
