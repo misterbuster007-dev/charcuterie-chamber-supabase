@@ -1,4 +1,5 @@
 import { computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, formatOffsetIsoDate } from './curingMath.js';
+import { bindPhoneReminders } from './phoneReminders.js?v=android-reminders';
 
 const rangePattern = /^\s*([-+]?\d+(?:[.,]\d+)?)\s*(?:°\s*[CF]|%)?\s*(?:[–—-]|to)\s*([-+]?\d+(?:[.,]\d+)?)\s*(°\s*[CF]|%\s*(?:RH)?)?\s*$/i;
 
@@ -56,6 +57,7 @@ export function collectNotifications({ cuts, chambers, getReadings, now = new Da
 }
 
 export function bindNotifications({ getWorkspace, openAlert }) {
+  const phoneReminders = bindPhoneReminders({ getWorkspace, openAlert });
   const dialog = document.getElementById('notifications');
   const list = document.getElementById('notification-list');
   const badge = document.getElementById('notification-badge');
@@ -67,6 +69,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   let seen = new Set();
   let timer;
   let rendered = '';
+  let workspaceReady = false;
 
   function remember() {
     try {
@@ -77,6 +80,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   }
 
   function refresh() {
+    if (workspaceReady || !userId) phoneReminders.sync(userId, preferences);
     const alerts = userId ? collectNotifications(getWorkspace()).filter(alert => preferences[alert.kind]) : [];
     if (dialog.open) {
       const unread = alerts.filter(alert => !seen.has(alert.id));
@@ -135,9 +139,11 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       refresh();
     },
     refresh,
+    workspaceLoaded() { workspaceReady = true; },
     setUser(id) {
       if (id === userId) return;
       userId = id;
+      workspaceReady = false;
       clearInterval(timer);
       preferences = { ...defaults };
       seen = new Set();

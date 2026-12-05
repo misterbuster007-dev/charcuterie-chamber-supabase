@@ -44,7 +44,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=numbered-cuts';
 import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notifications';
 import { bindCalendar } from './core/calendar.js';
-import { bindNotifications } from './core/notifications.js';
+import { bindNotifications } from './core/notifications.js?v=android-reminders';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
 
@@ -1084,6 +1084,7 @@ async function refreshWorkspace() {
   const data = await fetchWorkspaceData();
   state.chambers = data.chambers;
   state.cuts = data.cuts;
+  notifications?.workspaceLoaded();
   ensureSelectedCut();
   renderAll();
 }
