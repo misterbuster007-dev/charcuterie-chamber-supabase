@@ -2399,33 +2399,35 @@ function bindUIEvents() {
   document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
 
   const accountMenu = document.getElementById('account-menu');
-  const theme = document.getElementById('account-theme');
+  const themeButtons = [...document.querySelectorAll('#account-theme [data-theme-mode]')];
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-  const themeModes = ['system', 'dark', 'light'];
   let themeMode = 'system';
   try {
     const saved = localStorage.getItem('curing-chamber.theme');
-    if (themeModes.includes(saved)) themeMode = saved;
+    if (themeButtons.some(button => button.dataset.themeMode === saved)) themeMode = saved;
   } catch {
     // The device preference is still available when storage is disabled.
   }
   const renderTheme = () => {
     document.documentElement.dataset.theme = themeMode === 'system'
       ? (systemTheme.matches ? 'dark' : 'light') : themeMode;
-    theme.textContent = themeMode[0].toUpperCase() + themeMode.slice(1);
-    theme.setAttribute('aria-label', `Theme: ${theme.textContent}. Tap to change.`);
+    for (const button of themeButtons) {
+      button.setAttribute('aria-pressed', String(button.dataset.themeMode === themeMode));
+    }
   };
   renderTheme();
   systemTheme.addEventListener('change', renderTheme);
-  theme.addEventListener('click', () => {
-    themeMode = themeModes[(themeModes.indexOf(themeMode) + 1) % themeModes.length];
-    renderTheme();
-    try {
-      localStorage.setItem('curing-chamber.theme', themeMode);
-    } catch {
-      showToast('Theme changed for this session.');
-    }
-  });
+  for (const button of themeButtons) {
+    button.addEventListener('click', () => {
+      themeMode = button.dataset.themeMode;
+      renderTheme();
+      try {
+        localStorage.setItem('curing-chamber.theme', themeMode);
+      } catch {
+        showToast('Theme changed for this session.');
+      }
+    });
+  }
   chamberSettings = bindChamberSettings({
     getChambers: () => state.chambers,
     getZone: () => state.activeTab,

@@ -440,6 +440,17 @@ body {
   color: var(--muted);
 }
 
+#account-theme {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#account-theme [aria-pressed="true"] {
+  border-color: var(--sky);
+  color: var(--sky);
+}
+
 .account-setting {
   min-height: 44px;
   display: flex;

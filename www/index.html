@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=guanciale-ring" />
+  <link rel="stylesheet" href="./mobile.css?v=theme-buttons" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -506,9 +506,13 @@
         <span>Play welcome animation</span>
         <input id="account-play-welcome" type="checkbox" role="switch" checked>
       </label>
-      <div class="account-setting">
-        <span>Theme</span>
-        <button id="account-theme" class="btn-secondary" type="button">System</button>
+      <div class="field-label">
+        <span id="account-theme-label">Theme</span>
+        <div id="account-theme" role="group" aria-labelledby="account-theme-label">
+          <button class="btn-secondary" type="button" data-theme-mode="system" aria-pressed="false">System</button>
+          <button class="btn-secondary" type="button" data-theme-mode="dark" aria-pressed="false">Dark</button>
+          <button class="btn-secondary" type="button" data-theme-mode="light" aria-pressed="false">Light</button>
+        </div>
       </div>
     </section>
     <button id="btn-chamber-settings" type="button" class="btn-secondary">Chamber settings</button>
@@ -812,6 +816,6 @@
     <span id="toast-text"></span>
   </div>
 
-  <script type="module" src="./mobileApp.js?v=guanciale-ring"></script>
+  <script type="module" src="./mobileApp.js?v=theme-buttons"></script>
 </body>
 </html>
