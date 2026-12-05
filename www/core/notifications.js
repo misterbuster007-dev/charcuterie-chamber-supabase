@@ -1,5 +1,5 @@
 import { computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, formatOffsetIsoDate } from './curingMath.js';
-import { bindPhoneReminders } from './phoneReminders.js?v=android-reminders-fix';
+import { bindPhoneReminders } from './phoneReminders.js?v=cut-reminder-icon';
 
 const rangePattern = /^\s*([-+]?\d+(?:[.,]\d+)?)\s*(?:°\s*[CF]|%)?\s*(?:[–—-]|to)\s*([-+]?\d+(?:[.,]\d+)?)\s*(°\s*[CF]|%\s*(?:RH)?)?\s*$/i;
 

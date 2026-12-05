@@ -1,3 +1,5 @@
+import { CUT_PRESET_GROUPS, getCutArtwork } from './cutArtwork.js';
+
 const spokenDigits = {
   zero: '0', one: '1', two: '2', three: '3', four: '4',
   five: '5', six: '6', seven: '7', eight: '8', nine: '9',
@@ -23,7 +25,7 @@ function digitsFromWords(phrase) {
   return String(total);
 }
 
-function normalizeName(value) {
+export function normalizeVoiceName(value) {
   return String(value || '').normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase()
@@ -38,18 +40,72 @@ function normalizeName(value) {
     .replace(/\b\d+(?: +\d+)+\b/g, digits => digits.replaceAll(' ', ''));
 }
 
+function distance(a, b) {
+  let prev = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(row[j - 1] + 1, prev[j] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = row;
+  }
+  return prev[b.length];
+}
+
+function nameScore(name, target) {
+  if (!name) return 1;
+  if (name === target) return 100;
+  const words = name.split(' ');
+  const candidateWords = target.split(' ');
+  const numbers = tokens => tokens.filter(token => /\d/.test(token));
+  if (numbers(words).some(token => !numbers(candidateWords).includes(token))) return 0;
+  if (` ${target} `.includes(` ${name} `)) return 80;
+  if (words.every(word => candidateWords.includes(word))) return 70;
+  const letters = words.filter(word => !/\d/.test(word));
+  if (!letters.length) return 0;
+  const matched = new Set();
+  for (const word of letters) {
+    let best = -1;
+    let edits = Infinity;
+    for (const [index, candidate] of candidateWords.entries()) {
+      if (matched.has(index) || /\d/.test(candidate)) continue;
+      const score = distance(word, candidate);
+      if (score < edits) { best = index; edits = score; }
+    }
+    if (edits > (word.length >= 8 ? 2 : word.length >= 4 ? 1 : 0)) return 0;
+    matched.add(best);
+  }
+  return 50;
+}
+
+export function resolveVoicePreset(name) {
+  const normalized = normalizeVoiceName(name);
+  const presets = CUT_PRESET_GROUPS.flatMap(([, cuts]) => cuts);
+  const exact = presets.find(([label]) => normalizeVoiceName(label) === normalized);
+  const possible = exact ? [exact] : presets.filter(([label]) => nameScore(normalized, normalizeVoiceName(label)) >= 50);
+  if (possible.length !== 1) return null;
+  const [label, category] = possible[0];
+  return { name: label, zone: category === 'salami' ? 'fermentation' : 'fridge',
+    cutType: `artwork:${getCutArtwork(category, label).artwork}` };
+}
+
 function narrowCandidates(candidates, { cutName, startingWeightG, currentWeightG, referenceWeightG, cutId } = {}) {
-  const name = normalizeName(cutName);
-  return candidates.filter(cut => {
+  const name = normalizeVoiceName(cutName);
+  const ranked = candidates.filter(cut => {
     if (cutId && cut.id !== cutId) return false;
-    const starting = Number(cut.start_weight_g);
+    const starting = Number(cut.start_weight_g) || Number(cut.green_weight_g);
     const current = Number(cut.current_weight_g);
     const matches = (weight, target) => Number.isFinite(weight) && Math.abs(weight - target) < 0.5;
     if (startingWeightG != null && !matches(starting, startingWeightG)) return false;
     if (currentWeightG != null && !matches(current, currentWeightG)) return false;
     if (referenceWeightG != null && !matches(starting, referenceWeightG) && !matches(current, referenceWeightG)) return false;
-    return !name || ` ${normalizeName(cut.name)} `.includes(` ${name} `);
-  });
+    return true;
+  }).map(cut => ({ cut, score: nameScore(name, normalizeVoiceName(cut.name)) }))
+    .filter(({ score }) => score > 0).sort((a, b) => b.score - a.score);
+  // An unnumbered name can refer to any piece with that shared name.
+  const best = ranked[0]?.score;
+  const minimum = best === 100 ? (/\d/.test(name) ? 100 : 70) : 1;
+  return ranked.filter(({ score }) => score >= minimum).map(({ cut }) => cut);
 }
 
 function resolveCandidates(action, candidates, eligibleCuts) {

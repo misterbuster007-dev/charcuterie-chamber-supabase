@@ -1,6 +1,7 @@
 import { getFermentationStart, parseIsoDateOnly } from './curingMath.js';
 
 const channelId = 'cut-reminders';
+const smallIcon = 'ic_cut_reminder';
 
 export function cutReminderSchedules(cuts, preferences) {
   const reminders = [];
@@ -48,7 +49,7 @@ export function bindPhoneReminders({ getWorkspace, openAlert }) {
     queue = queue.then(async () => {
       if (desiredSignature !== signature) return;
       const { notifications } = await plugin.getPending();
-      const byKey = new Map(desired.map(item => [JSON.stringify(item), item]));
+      const byKey = new Map(desired.map(item => [JSON.stringify([smallIcon, item]), item]));
       const remove = [];
       const ids = new Set(notifications.map(item => item.id));
       for (const item of notifications) {
@@ -65,7 +66,7 @@ export function bindPhoneReminders({ getWorkspace, openAlert }) {
         if (item.at <= Date.now()) continue;
         while (ids.has(id)) id += 1;
         schedule.push({
-          id: id++, channelId, title: item.title, body: item.body,
+          id: id++, channelId, smallIcon, title: item.title, body: item.body,
           schedule: { at: new Date(item.at), allowWhileIdle: true },
           extra: { kind: channelId, key, owner, zone: item.zone, cutId: item.cutId },
         });

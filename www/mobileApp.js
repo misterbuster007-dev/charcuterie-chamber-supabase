@@ -41,10 +41,10 @@ import {
   getCutArtwork,
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
-import { bindVoiceAssistant } from './core/voiceAssistant.js?v=numbered-cuts';
+import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-create';
 import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notifications';
 import { bindCalendar } from './core/calendar.js';
-import { bindNotifications } from './core/notifications.js?v=android-reminders-fix';
+import { bindNotifications } from './core/notifications.js?v=cut-reminder-icon';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
 
@@ -2365,6 +2365,11 @@ function bindUIEvents() {
   removeCompletedAccordionFromSheet();
   const voice = bindVoiceAssistant({
     getCuts: () => state.cuts,
+    createCut: async ({ id, logId, name, zone, cutType, weightG }) => {
+      const input = { name, zone, cutType, greenWeightG: weightG, startWeightG: weightG };
+      await createCutBatch([{ id, logId, input }], state.chambers, state.session?.user?.id);
+      await refreshWorkspace().catch(() => showToast('Cut saved. Refresh the workspace to see it.'));
+    },
     logWeight: async (cut, action) => {
       await addWeightLog(cut.id, {
         weightG: action.weightG,

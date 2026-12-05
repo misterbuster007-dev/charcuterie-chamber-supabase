@@ -1,14 +1,14 @@
 import { supabase } from './supabaseClient.js';
-import { beginVoiceAction, clarifyVoiceCut } from './voiceActions.js?v=numbered-cuts';
+import { beginVoiceAction, clarifyVoiceCut, normalizeVoiceName, resolveVoicePreset } from './voiceActions.js?v=voice-create';
 import { computeFridgeScheduleInfo } from './curingMath.js';
-import { parseVoiceCommand } from './voiceCommands.js?v=numbered-cuts';
+import { parseVoiceCommand } from './voiceCommands.js?v=voice-create';
 import { createBrowserSpeech } from './browserSpeech.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing', fermentation: 'Fermentation' };
 const maxRecordingMs = 12000;
 const endOfSpeechMs = 1400;
 
-export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
+export function bindVoiceAssistant({ getCuts, logWeight, moveCut, createCut }) {
   const dialog = document.getElementById('voice-assistant');
   const form = document.getElementById('voice-command-form');
   const command = document.getElementById('voice-command');
@@ -19,6 +19,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   const options = document.getElementById('voice-options');
   let pending = null;
   let pendingWeight = null;
+  let pendingCreate = null;
   let confirmPending = null;
   let recorder = null;
   let browserSpeech = null;
@@ -50,7 +51,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
   }
 
   function describeCut(cut) {
-    const starting = Number(cut.start_weight_g);
+    const starting = Number(cut.start_weight_g) || Number(cut.green_weight_g);
     const current = Number(cut.current_weight_g);
     return [cut.name, starting > 0 ? `${starting} g start` : '', current > 0 ? `${current} g now` : '', zones[cut.zone], cut.start_date]
       .filter(Boolean).join(' · ');
@@ -112,13 +113,14 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     if (stage === 'identify-cut') {
       status.textContent = candidates.length
         ? `${summary}. Which cut?` : `${summary}. No matching cut. Try another name or starting weight.`;
-      for (const cut of candidates) {
-        option(describeCut(cut), () => {
+      for (const [index, cut] of candidates.entries()) {
+        option(`${index + 1}. ${describeCut(cut)}`, () => {
           pending = clarifyVoiceCut(pending, { cutId: cut.id });
           renderPending();
         });
       }
-      speak(status.textContent);
+      const topChoices = candidates.slice(0, 3).map((cut, index) => `Option ${index + 1}, ${describeCut(cut)}`);
+      speak([status.textContent, ...topChoices].join('. '));
       return;
     }
 
@@ -182,7 +184,58 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     throw new Error(detail?.error || 'The voice service could not be reached.');
   }
 
+  function prepareCreation(intent) {
+    pending = null;
+    pendingWeight = null;
+    confirmPending = null;
+    options.replaceChildren();
+    const providedName = String(intent.cutName || '').trim();
+    if (!providedName || !(intent.weightG > 0)) {
+      pendingCreate = { ...intent, cutName: providedName };
+      status.textContent = providedName ? `What is the starting weight for ${providedName}?` : 'What should I call the cut?';
+      speak(status.textContent);
+      return;
+    }
+
+    pendingCreate = null;
+    const preset = resolveVoicePreset(providedName);
+    const name = preset?.name || providedName;
+    const zone = intent.zone || preset?.zone || 'fridge';
+    const next = { id: crypto.randomUUID(), logId: crypto.randomUUID(), name, zone,
+      cutType: preset?.cutType, weightG: intent.weightG };
+    status.textContent = `Create ${name} at ${intent.weightG} g in ${zones[zone]}?`;
+    speak(`${status.textContent} Say yes to confirm or no to cancel.`);
+    confirmPending = async () => {
+      if (busy) return;
+      const currentGeneration = generation;
+      setBusy(true);
+      try {
+        await createCut(next);
+        if (currentGeneration !== generation) return;
+        confirmPending = null;
+        options.replaceChildren();
+        status.textContent = `Created ${name} in ${zones[zone]}.`;
+        speak(status.textContent);
+      } catch (error) {
+        if (currentGeneration === generation) {
+          status.textContent = error.message || 'Could not create the cut.';
+          speak(status.textContent);
+        }
+      } finally {
+        if (currentGeneration === generation) setBusy(false);
+      }
+    };
+    option('Create Cut', confirmPending);
+    option('Cancel command', () => {
+      confirmPending = null;
+      options.replaceChildren();
+      status.textContent = 'Command canceled.';
+      speak(status.textContent);
+    });
+  }
+
   function applyIntent(intent) {
+    if (intent.type === 'create_cut') return prepareCreation(intent);
     if (intent.type === 'log_weight' && !(intent.weightG > 0) && intent.cutName) {
       intent = { ...intent, type: 'request_weight' };
     }
@@ -249,16 +302,35 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
         }
         return;
       }
-      if (pendingWeight && /^(no|cancel)$/.test(answer)) {
+      if ((pendingWeight || pendingCreate || pending) && /^(no|cancel)$/.test(answer)) {
+        pending = null;
         pendingWeight = null;
+        pendingCreate = null;
+        options.replaceChildren();
         status.textContent = 'Command canceled.';
         speak(status.textContent);
         return;
       }
-      let intent = parseVoiceCommand(text, pending?.stage === 'identify-cut', Boolean(pendingWeight));
+      let intent = parseVoiceCommand(text, pending?.stage === 'identify-cut', Boolean(pendingWeight || pendingCreate?.cutName));
+      if (pendingCreate && intent?.type !== 'create_cut') {
+        if (intent?.type === 'supply_weight') intent = { ...pendingCreate, weightG: intent.weightG };
+        else if (!pendingCreate.cutName && !intent) intent = { ...pendingCreate, cutName: text.trim() };
+        else if (!intent) intent = pendingCreate;
+        else pendingCreate = null;
+      }
+      if (!intent && pending?.stage === 'identify-cut') {
+        const index = answer.match(/^(?:option|number)\s+(\d+|one|two|three|four|five)$/);
+        const digit = index && normalizeVoiceName(index[1]);
+        const cut = digit ? pending.candidates[Number(digit) - 1] : null;
+        if (cut) intent = { type: 'identify_cut', cutId: cut.id };
+      }
       if (pending?.stage === 'identify-cut' && (!intent || (intent.type === 'log_weight' && !/\b(?:log|record|weighs|now|is)\b/i.test(text)))) {
         const byName = { type: 'identify_cut', cutName: text.replace(/^the one (?:called|named)\s+/i, '') };
-        if (!clarifyVoiceCut(pending, byName).noMatch) intent = byName;
+        intent = byName;
+      }
+      if (intent?.type === 'log_weight' && !pendingWeight && !/^(?:log|lock|logger|record)\b|\b(?:now|weighs|grams?|kgs?|kilos?|kilograms?|g)\b/i.test(text)) {
+        const exactName = getCuts().find(cut => cut.status === 'active' && normalizeVoiceName(cut.name) === normalizeVoiceName(text));
+        if (exactName) intent = { type: 'request_weight', cutName: exactName.name };
       }
       if (!intent) {
         status.textContent = 'Understanding your command…';
@@ -467,6 +539,7 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut }) {
     endConversation();
     pending = null;
     pendingWeight = null;
+    pendingCreate = null;
     confirmPending = null;
     command.value = '';
     status.textContent = '';

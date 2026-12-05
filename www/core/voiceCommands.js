@@ -1,4 +1,4 @@
-const weightPattern = String.raw`(\d+(?:[.,]\d+)?)\s*(kilograms?|kgs?|grams?|g)?`;
+const weightPattern = String.raw`(\d+(?:[.,]\d+)?)\s*(kilograms?|kilos?|kgs?|grams?|g)?`;
 const startingPattern = String.raw`(?:that\s+)?(?:started\s+(?:at|as|with)|(?:with\s+)?starting\s+weight(?:\s+(?:of|was))?)\s+${weightPattern}`;
 const logPattern = new RegExp(
   String.raw`^(?:log|lock|logger|record)\s+${weightPattern}\s+(?:(?:for|four|4|on)\s+)?(.+)$`, 'i',
@@ -23,7 +23,7 @@ const missingNewWeight = new RegExp(String.raw`^(.+?)\s+${startingPattern}\s+(?:
 const newWeightReply = new RegExp(String.raw`^(?:now\s+|is\s+)?${weightPattern}$`, 'i');
 const weightReferenceFirst = new RegExp(String.raw`^${weightPattern}\s+([\p{L}][\p{L}\p{N} '\-]*)$`, 'iu');
 const currentWeightReference = new RegExp(
-  String.raw`^(?:(?:the one (?:that )?)|(.+?)\s+)?(?:currently\s+weighs|current(?:\s+weight)?(?:\s+is)?|weighs|now\s+weighs)\s+${weightPattern}$`, 'iu',
+  String.raw`^(?:(?:the one (?:that )?)|((?!currently\b|current\b|weighs\b|now\b).+?)\s+)?(?:currently\s+weighs|current(?:\s+weight)?(?:\s+is)?|weighs|now\s+weighs)\s+${weightPattern}$`, 'iu',
 );
 const originalAtEnd = new RegExp(String.raw`^(.+?)\s+${startingPattern}$`, 'i');
 const clarificationPattern = new RegExp(
@@ -32,6 +32,26 @@ const clarificationPattern = new RegExp(
 const movePattern = /^(?:(?:move|transfer)\s+)?(.+?)\s+to\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
 const dictatedMovePattern = /^(?:move|transfer)\s+(.+?)\s+(?:2|two|too)\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
 const unnamedMovePattern = /^(?:(?:move|transfer)\s+(?:to|2|two|too)|to)\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
+const createPrefix = /^(?:create|add|start|new)(?:\s+(?:a|an))?(?:\s+new)?(?:\s+cut\b)?(?:\s+(?:called|named))?(?:\s+|$)/i;
+const createZone = /\s+(?:in|into|to)\s+(?:the\s+)?(eq fridge|fridge|curing|fermentation)(?:\s+chamber)?$/i;
+const createWeight = new RegExp(String.raw`^(.+?)\s+(?:(?:with\s+)?(?:(?:a\s+)?starting weight(?:\s+of)?|weight(?:\s+of)?|weighing|at)\s+|\(?)(${weightPattern})\)?$`, 'i');
+const smallNumbers = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+const tens = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const weightWords = [...smallNumbers, ...Object.keys(tens), 'hundred', 'thousand', 'and', 'point'];
+const spokenWeight = new RegExp(`\\b((?:(?:${weightWords.join('|')})[ -]+)*?(?:${weightWords.filter(word => word !== 'and' && word !== 'point').join('|')}))(?=\\s+(?:kilograms?|kilos?|kgs?|grams?|g)\\b)`, 'gi');
+
+function spokenWeightNumber(phrase) {
+  const [whole, fraction] = phrase.toLowerCase().split(' point ');
+  let total = 0;
+  let group = 0;
+  for (const token of whole.split(/[ -]+/)) {
+    if (token === 'thousand') { total += group * 1000; group = 0; }
+    else if (token === 'hundred') group *= 100;
+    else if (token !== 'and') group += tens[token] ?? smallNumbers.indexOf(token);
+  }
+  const decimal = fraction?.split(/[ -]+/).map(token => smallNumbers.indexOf(token)).join('');
+  return decimal && /^\d+$/.test(decimal) ? `${total + group}.${decimal}` : String(total + group);
+}
 
 function grams(number, unit = '') {
   const parsed = Number(number.replace(',', '.')) * (/^k/i.test(unit) ? 1000 : 1);
@@ -46,13 +66,32 @@ function cutReference(text) {
 }
 
 export function parseVoiceCommand(text, awaitingCut = false, awaitingWeight = false) {
-  const command = String(text || '').replace(/[’‘]/g, "'").trim()
-    .replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
+  let command = String(text || '').replace(/[’‘]/g, "'").trim()
+    .replace(/[.!?]+$/, '').replace(/\s+/g, ' ').replace(spokenWeight, spokenWeightNumber);
   if (!command) return null;
 
   if (awaitingWeight) {
+    if (command.split(/[ -]+/).every(word => weightWords.includes(word.toLowerCase()))) {
+      command = spokenWeightNumber(command);
+    }
     const reply = command.match(newWeightReply);
     if (reply) return { type: 'supply_weight', weightG: grams(reply[1], reply[2]) };
+  }
+
+  const create = command.match(createPrefix);
+  if (create) {
+    let details = command.slice(create[0].length).trim();
+    const destination = details.match(createZone);
+    if (destination) details = details.slice(0, destination.index).trim();
+    const match = details.match(createWeight);
+    const marked = match && (match[4] || /\b(?:with|at|weighing|weight)\b/i.test(details.slice(match[1].length)));
+    const cutName = (marked ? match[1] : details).trim();
+    return {
+      type: 'create_cut',
+      cutName,
+      weightG: marked ? grams(match[3], match[4]) : null,
+      zone: destination?.[1].toLowerCase().replace(/^eq /, '') ?? null,
+    };
   }
 
   if (awaitingCut) {
@@ -90,7 +129,7 @@ export function parseVoiceCommand(text, awaitingCut = false, awaitingWeight = fa
   if (startingFirst) {
     return {
       type: 'log_weight',
-      startingWeightG: grams(startingFirst[1], startingFirst[2]),
+      referenceWeightG: grams(startingFirst[1], startingFirst[2]),
       cutName: startingFirst[3].trim(),
       weightG: grams(startingFirst[4], startingFirst[5]),
     };
