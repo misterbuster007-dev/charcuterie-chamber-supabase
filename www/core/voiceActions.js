@@ -63,6 +63,19 @@ function nameScore(name, target) {
   if (words.every(word => candidateWords.includes(word))) return 70;
   const letters = words.filter(word => !/\d/.test(word));
   if (!letters.length) return 0;
+  // Speech recognition can split one cut name into multiple words.
+  const joined = letters.join('').replace(/ph/g, 'f').replace(/([a-z])\1/g, '$1');
+  if (joined.length >= 5) {
+    for (let start = 0; start < candidateWords.length; start++) {
+      let segment = '';
+      for (let end = start; end < Math.min(candidateWords.length, start + letters.length + 1); end++) {
+        if (/\d/.test(candidateWords[end])) break;
+        segment += candidateWords[end];
+        const folded = segment.replace(/ph/g, 'f').replace(/([a-z])\1/g, '$1');
+        if (distance(joined, folded) <= (joined.length >= 8 ? 2 : 1)) return 50;
+      }
+    }
+  }
   const matched = new Set();
   for (const word of letters) {
     let best = -1;
@@ -89,10 +102,11 @@ export function resolveVoicePreset(name) {
     cutType: `artwork:${getCutArtwork(category, label).artwork}` };
 }
 
-function narrowCandidates(candidates, { cutName, startingWeightG, currentWeightG, referenceWeightG, cutId } = {}) {
+function narrowCandidates(candidates, { cutName, startingWeightG, currentWeightG, referenceWeightG, cutId, cutZone } = {}) {
   const name = normalizeVoiceName(cutName);
   const ranked = candidates.filter(cut => {
     if (cutId && cut.id !== cutId) return false;
+    if (cutZone && cut.zone !== cutZone) return false;
     const starting = Number(cut.start_weight_g) || Number(cut.green_weight_g);
     const current = Number(cut.current_weight_g);
     const matches = (weight, target) => Number.isFinite(weight) && Math.abs(weight - target) < 0.5;
@@ -120,6 +134,9 @@ function resolveCandidates(action, candidates, eligibleCuts) {
 
 export function beginVoiceAction(intent, cuts) {
   const candidates = cuts.filter(cut => cut.status === 'active');
+  if (intent.type === 'cut_status') {
+    return resolveCandidates({ type: intent.type }, narrowCandidates(candidates, intent), candidates);
+  }
   if (intent.type === 'log_weight') {
     if (!Number.isFinite(intent.weightG) || intent.weightG <= 0) {
       throw new Error('A positive new weight is required.');

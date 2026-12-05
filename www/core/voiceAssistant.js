@@ -1,7 +1,7 @@
 import { supabase } from './supabaseClient.js';
-import { beginVoiceAction, clarifyVoiceCut, normalizeVoiceName, resolveVoicePreset } from './voiceActions.js?v=voice-create';
-import { computeFridgeScheduleInfo } from './curingMath.js';
-import { parseVoiceCommand } from './voiceCommands.js?v=voice-create';
+import { beginVoiceAction, clarifyVoiceCut, normalizeVoiceName, resolveVoicePreset } from './voiceActions.js?v=voice-followups';
+import { computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, getFermentationStart, getLatestCutWeight, parseIsoDateOnly } from './curingMath.js';
+import { parseVoiceCommand } from './voiceCommands.js?v=voice-followups';
 import { createBrowserSpeech } from './browserSpeech.js';
 
 const zones = { fridge: 'EQ Fridge', curing: 'Curing', fermentation: 'Fermentation' };
@@ -57,6 +57,22 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut, createCut }) {
       .filter(Boolean).join(' · ');
   }
 
+  function showCutStatus(cut) {
+    const weight = getLatestCutWeight(cut, cut.logs);
+    let progress;
+    if (cut.zone === 'fermentation') {
+      progress = computeFermentationInfo(cut)?.checkLabel;
+    } else if (cut.zone === 'fridge') {
+      progress = computeFridgeScheduleInfo(cut).countdownLabel;
+    } else {
+      const { lossPct } = computeCutMetrics(cut, cut.logs);
+      if (Number(cut.start_weight_g) > 0 && weight > 0) progress = `${lossPct.toFixed(1)}% weight loss`;
+    }
+    status.textContent = [cut.name, zones[cut.zone], weight > 0 ? `${weight} grams now` : 'No weight logged', progress]
+      .filter(Boolean).join('. ');
+    speak(status.textContent);
+  }
+
   function speak(text) {
     if (!nativeSpeech && !window.speechSynthesis) return;
     spokenReply = { text };
@@ -107,12 +123,13 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut, createCut }) {
     confirmPending = null;
     options.replaceChildren();
     const { action, candidates, stage, cutId } = pending;
-    const summary = action.type === 'log_weight'
+    const summary = action.type === 'cut_status' ? 'Check status' : action.type === 'log_weight'
       ? `Log ${action.weightG} g${action.date ? ` on ${action.date}` : ''}`
       : `Move to ${zones[action.zone]}`;
     if (stage === 'identify-cut') {
-      status.textContent = candidates.length
-        ? `${summary}. Which cut?` : `${summary}. No matching cut. Try another name or starting weight.`;
+      status.textContent = pending.noMatch
+        ? 'That description did not match. Try a name, weight, or chamber.'
+        : candidates.length ? `${summary}. Which cut?` : `${summary}. No matching cut. Try another name or starting weight.`;
       for (const [index, cut] of candidates.entries()) {
         option(`${index + 1}. ${describeCut(cut)}`, () => {
           pending = clarifyVoiceCut(pending, { cutId: cut.id });
@@ -124,6 +141,11 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut, createCut }) {
       return;
     }
 
+    if (action.type === 'cut_status') {
+      pending = null;
+      showCutStatus(candidates[0]);
+      return;
+    }
     status.textContent = `${summary} for ${describeCut(candidates[0])}?`;
     speak(`${status.textContent} Say yes to confirm or no to cancel.`);
     confirmPending = async () => {
@@ -165,15 +187,25 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut, createCut }) {
     });
   }
 
-  function showNextDue() {
-    const due = getCuts().filter(cut => cut.status === 'active' && cut.zone === 'fridge')
-      .map(cut => ({ cut, ...computeFridgeScheduleInfo(cut) }))
-      .filter(item => item.daysRemaining !== null)
-      .sort((a, b) => a.daysRemaining - b.daysRemaining)
+  function showNextDue(zone) {
+    const due = getCuts().filter(cut => cut.status === 'active' && (!zone || cut.zone === zone))
+      .flatMap(cut => {
+        if (cut.zone === 'fridge') {
+          const date = parseIsoDateOnly(cut.ready_date);
+          return date ? [{ cut, at: date.getTime(), label: computeFridgeScheduleInfo(cut).countdownLabel }] : [];
+        }
+        if (cut.zone === 'fermentation') {
+          const start = getFermentationStart(cut);
+          const timing = computeFermentationInfo(cut);
+          return start ? [{ cut, at: start.getTime() + timing.targetHours * 3600000, label: timing.checkLabel }] : [];
+        }
+        return [];
+      })
+      .sort((a, b) => a.at - b.at)
       .slice(0, 3);
     status.textContent = due.length
-      ? due.map(({ cut, countdownLabel }) => `${cut.name} · ${countdownLabel}`).join('\n')
-      : 'No fridge cuts have a target date.';
+      ? due.map(({ cut, label }) => `${cut.name} · ${zones[cut.zone]} · ${label}`).join('\n')
+      : 'No matching cuts have a scheduled check.';
     speak(status.textContent);
   }
 
@@ -257,15 +289,12 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut, createCut }) {
     if (intent.type === 'next_due') {
       pending = null;
       options.replaceChildren();
-      showNextDue();
+      confirmPending = null;
+      showNextDue(intent.zone);
     } else if (intent.type === 'identify_cut') {
       if (pending?.stage !== 'identify-cut') throw new Error('Start with a command, such as “Log 720 g for Pancetta.”');
       pending = clarifyVoiceCut(pending, intent);
       renderPending();
-      if (pending.noMatch) {
-        status.textContent = 'That description did not match. Try again or choose a cut below.';
-        speak(status.textContent);
-      }
     } else {
       pending = beginVoiceAction(intent, getCuts());
       renderPending();
@@ -289,6 +318,15 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut, createCut }) {
       if (currentGeneration !== generation) return;
       command.value = text || '';
       const answer = command.value.trim().toLowerCase().replace(/[.!?]+$/, '');
+      const correction = answer.match(/^(?:actually|make that|change it to)\s+(.+)$/);
+      if (confirmPending && pending?.action.type === 'log_weight' && correction) {
+        const reply = parseVoiceCommand(correction[1], false, true);
+        if (reply?.type === 'supply_weight' && reply.weightG > 0) {
+          pending.action.weightG = reply.weightG;
+          renderPending();
+          return;
+        }
+      }
       if (confirmPending && /^(yes|yes please|confirm|no|cancel)$/.test(answer)) {
         if (/^(no|cancel)$/.test(answer)) {
           pending = null;
@@ -320,7 +358,9 @@ export function bindVoiceAssistant({ getCuts, logWeight, moveCut, createCut }) {
       }
       if (!intent && pending?.stage === 'identify-cut') {
         const index = answer.match(/^(?:option|number)\s+(\d+|one|two|three|four|five)$/);
-        const digit = index && normalizeVoiceName(index[1]);
+        const ordinal = answer.match(/^(?:the )?(first|second|third|fourth|fifth)(?: one)?$/);
+        const digit = index ? normalizeVoiceName(index[1]) :
+          ordinal ? ['first', 'second', 'third', 'fourth', 'fifth'].indexOf(ordinal[1]) + 1 : 0;
         const cut = digit ? pending.candidates[Number(digit) - 1] : null;
         if (cut) intent = { type: 'identify_cut', cutId: cut.id };
       }

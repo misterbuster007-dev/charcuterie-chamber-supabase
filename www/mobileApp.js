@@ -41,7 +41,7 @@ import {
   getCutArtwork,
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
-import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-create';
+import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=workspace-notifications';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindNotifications } from './core/notifications.js?v=cut-reminder-icon';
