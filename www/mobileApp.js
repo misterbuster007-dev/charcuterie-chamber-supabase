@@ -170,7 +170,7 @@ function renderHangingStage(cut, completionPct, ringColor) {
         <div class="hook-loop"></div>
         <div class="hook-line" style="height: ${dim.hookLinePx}px;"></div>
       </div>
-      <div class="cut-visual-wrap" style="height: ${dim.heightPx}px;">
+      <div class="cut-visual-wrap" data-artwork="${dim.artwork}" style="height: ${dim.heightPx}px;">
         ${renderCutArtwork(dim.artwork, dim.widthPx, dim.heightPx)}
         ${renderProgressRing(completionPct, ringColor, `${completionPct}%`)}
       </div>

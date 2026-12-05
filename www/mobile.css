@@ -896,6 +896,11 @@ body {
   transform: rotate(-90deg);
 }
 
+.cut-visual-wrap[data-artwork="guanciale"] .ring-overlay {
+  right: -9px;
+  bottom: 3px;
+}
+
 .ring-label {
   position: absolute;
   font-size: 8.5px;
