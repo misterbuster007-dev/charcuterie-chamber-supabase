@@ -104,6 +104,7 @@ function computeVisualDimensions(cut) {
 }
 
 function cutArtworkUrl(artwork) {
+  if (artwork === 'chorizo') return './cuts/chorizo.svg?v=rope-attachment';
   const version = artwork === 'pork_leg' || artwork === 'pork_leg_bone_in' ? '?v=pork-leg' : '';
   return `./cuts/${artwork}.svg${version}`;
 }
