@@ -258,12 +258,50 @@ function removeCompletedAccordionFromSheet() {
   if (container) container.remove();
 }
 
-function showToast(message) {
+function showToast(message, duration = 5000) {
   const toast = document.getElementById('toast');
   document.getElementById('toast-text').textContent = message;
   toast.classList.remove('hidden');
   clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => toast.classList.add('hidden'), 5000);
+  state.toastTimer = setTimeout(() => toast.classList.add('hidden'), duration);
+}
+
+let exitPromptUntil = 0;
+
+function handleAndroidBack() {
+  const activeDialog = document.activeElement?.closest('dialog[open]');
+  const dialog = activeDialog || [...document.querySelectorAll('dialog[open]')].at(-1);
+  if (dialog) {
+    exitPromptUntil = 0;
+    if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+    return true;
+  }
+
+  const modal = document.querySelector('#confirm-modal:not(.hidden)')
+    || [...document.querySelectorAll('.modal-backdrop:not(.hidden), #inspector-sheet:not(.hidden)')].at(-1);
+  if (modal) {
+    exitPromptUntil = 0;
+    if (modal.classList.contains('is-closing')) return true;
+    const closeButton = modal.querySelector('[id^="btn-close-"]');
+    closeButton?.click();
+    return true;
+  }
+
+  const now = performance.now();
+  if (now < exitPromptUntil) {
+    exitPromptUntil = 0;
+    document.getElementById('toast').classList.add('hidden');
+    return false;
+  }
+  const exitDelay = 2500;
+  exitPromptUntil = now + exitDelay;
+  showToast('Press Back again to exit', exitDelay);
+  return true;
+}
+
+if (window.Capacitor?.getPlatform() === 'android') {
+  window.handleCuringChamberBack = handleAndroidBack;
+  document.addEventListener('pointerdown', () => { exitPromptUntil = 0; }, { passive: true });
 }
 
 function setAuthError(msg) {
