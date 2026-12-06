@@ -2,7 +2,7 @@ import { supabase } from './supabaseClient.js';
 
 const fiveMinutes = 300000;
 const labels = {
-  temperature: { title: 'Temperature', unit: ' °C', css: '--amber' },
+  temperature: { title: 'Temperature', unit: ' °C', css: '--teal' },
   humidity: { title: 'Humidity', unit: '% RH', css: '--sky' },
 };
 
@@ -22,6 +22,7 @@ export function bindSensorHistory() {
   let days = 1;
   let rows = [];
   let request = 0;
+  let chamberRanges;
   const native = window.Capacitor?.isNativePlatform?.() === true;
   const files = window.Capacitor?.Plugins?.ChamberFiles;
   const canShareFile = !native && typeof navigator.share === 'function' &&
@@ -29,59 +30,105 @@ export function bindSensorHistory() {
     navigator.canShare({ files: [new File([''], 'sensor.csv', { type: 'text/csv' })] });
   shareButton.hidden = typeof files?.shareCsv !== 'function' && !canShareFile;
 
-  function draw(from, to) {
+  function renderReadings(readings) {
+    field('cellar-readings').replaceChildren(...Object.entries(labels).map(([metric, label]) => {
+      const tile = document.createElement('div');
+      tile.className = 'cellar-reading';
+      const name = document.createElement('span');
+      name.textContent = label.title;
+      const value = document.createElement('strong');
+      const sample = readings?.[metric];
+      value.textContent = Number.isFinite(sample?.value) ? `${sample.value}${label.unit}` : 'Unavailable';
+      const freshness = document.createElement('small');
+      freshness.textContent = Number.isFinite(sample?.value)
+        ? readings.isStale(metric) ? 'Last known reading' : 'Live reading'
+        : 'No reading';
+      tile.append(name, value, freshness);
+      return tile;
+    }));
+  }
+
+  function draw(from, to, series) {
     const ctx = chart.getContext('2d');
     const colors = getComputedStyle(document.documentElement);
     const { width, height } = chart;
-    const padding = { left: 66, right: 12, top: 26, bottom: 40 };
-    const x = time => padding.left + (time - from) / Math.max(fiveMinutes, to - from) * (width - padding.left - padding.right);
-    const values = rows.map(row => row[1]);
-    const low = Math.floor(Math.min(...values));
-    const high = Math.max(low + 1, Math.ceil(Math.max(...values)));
-    const y = value => height - padding.bottom - (value - low) / (high - low) * (height - padding.bottom - padding.top);
+    const left = 60, right = width - 58, top = 18, bottom = height - 46;
+    const x = time => left + (time - from) / Math.max(fiveMinutes, to - from) * (right - left);
+    const plotWidth = x(to) - left;
+    const style = name => colors.getPropertyValue(name).trim();
     ctx.clearRect(0, 0, width, height);
-    ctx.font = '20px system-ui';
-    ctx.fillStyle = colors.getPropertyValue('--muted');
-    ctx.strokeStyle = colors.getPropertyValue('--border');
+
+    const tracks = Object.entries(series).filter(([, values]) => values.length).map(([metric, values]) => {
+      const rawRange = metric === 'temperature' ? chamberRanges?.temp_range : chamberRanges?.humidity_range;
+      const range = rawRange?.match(/^\s*(-?\d+(?:\.\d+)?)\s*[-–—]\s*(-?\d+(?:\.\d+)?)/u)?.slice(1).map(Number);
+      const points = values.map(row => row[1]).concat(range ?? []);
+      const low = Math.floor(Math.min(...points));
+      const high = Math.max(low + 1, Math.ceil(Math.max(...points)));
+      const y = value => bottom - (value - low) / (high - low) * (bottom - top);
+      return { metric, values, range, low, high, y, color: style(labels[metric].css) };
+    });
+
+    for (const track of tracks) {
+      if (!track.range || track.range[1] <= track.range[0]) continue;
+      ctx.fillStyle = track.color;
+      ctx.globalAlpha = 0.1;
+      ctx.fillRect(left, track.y(track.range[1]), plotWidth, track.y(track.range[0]) - track.y(track.range[1]));
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.font = '18px system-ui';
+    ctx.strokeStyle = style('--border');
     ctx.lineWidth = 1;
     for (let index = 0; index <= 4; index++) {
-      const tick = low + (high - low) * index / 4;
-      ctx.fillText(String(tick), 5, y(tick) + 7);
+      const row = top + (bottom - top) * index / 4;
+      const column = left + plotWidth * index / 4;
       ctx.beginPath();
-      ctx.moveTo(padding.left, y(tick));
-      ctx.lineTo(width - padding.right, y(tick));
+      ctx.moveTo(left, row);
+      ctx.lineTo(left + plotWidth, row);
+      ctx.moveTo(column, top);
+      ctx.lineTo(column, bottom);
       ctx.stroke();
+      for (const track of tracks) {
+        const tick = track.high - (track.high - track.low) * index / 4;
+        ctx.fillStyle = track.color;
+        ctx.textAlign = track.metric === 'temperature' ? 'right' : 'left';
+        ctx.fillText(`${Number(tick.toFixed(1))}${track.metric === 'temperature' ? '°' : '%'}`,
+          track.metric === 'temperature' ? left - 8 : right + 8, row + 6);
+      }
     }
-    for (let index = 0; index <= 4; index++) {
-      const column = x(from + (to - from) * index / 4);
-      ctx.beginPath();
-      ctx.moveTo(column, padding.top);
-      ctx.lineTo(column, height - padding.bottom);
-      ctx.stroke();
-    }
+
     const format = new Intl.DateTimeFormat(undefined, days === 1
       ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
-    const end = format.format(to);
-    const midpoint = format.format(from + (to - from) / 2);
-    ctx.fillText(format.format(from), padding.left, height - 8);
-    ctx.fillText(midpoint, x(from + (to - from) / 2) - ctx.measureText(midpoint).width / 2, height - 8);
-    ctx.fillText(end, width - ctx.measureText(end).width - padding.right, height - 8);
-    ctx.strokeStyle = colors.getPropertyValue(labels[kind].css);
-    ctx.fillStyle = ctx.strokeStyle;
-    ctx.lineWidth = 3;
-    let previous;
-    for (const [bucket, value] of rows) {
-      const time = Math.max(from, Date.parse(bucket));
-      if (previous && time - previous.time <= fiveMinutes * 1.5) {
-        ctx.beginPath();
-        ctx.moveTo(x(previous.time), y(previous.value));
-        ctx.lineTo(x(time), y(value));
-        ctx.stroke();
-      }
+    ctx.fillStyle = style('--muted');
+    for (const [ratio, alignment] of [[0, 'left'], [0.5, 'center'], [1, 'right']]) {
+      ctx.textAlign = alignment;
+      ctx.fillText(format.format(from + (to - from) * ratio), left + plotWidth * ratio, height - 13);
+    }
+    ctx.textAlign = 'left';
+
+    for (const track of tracks) {
+      ctx.strokeStyle = ctx.fillStyle = track.color;
+      ctx.lineWidth = 3;
+      ctx.setLineDash(track.metric === 'humidity' ? [6, 5] : []);
       ctx.beginPath();
-      ctx.arc(x(time), y(value), 2.8, 0, Math.PI * 2);
-      ctx.fill();
-      previous = { time, value };
+      let previous;
+      for (const [bucket, value] of track.values) {
+        const time = Math.max(from, Date.parse(bucket));
+        if (previous != null && time - previous <= fiveMinutes * 1.5) ctx.lineTo(x(time), track.y(value));
+        else ctx.moveTo(x(time), track.y(value));
+        previous = time;
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (const [index, [bucket, value]] of track.values.entries()) {
+        const time = Date.parse(bucket);
+        const before = Date.parse(track.values[index - 1]?.[0]);
+        const after = Date.parse(track.values[index + 1]?.[0]);
+        if (track.values.length > 60 && (time - before <= fiveMinutes * 1.5 || after - time <= fiveMinutes * 1.5)) continue;
+        ctx.beginPath();
+        ctx.arc(x(Math.max(from, time)), track.y(value), 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
@@ -100,28 +147,32 @@ export function bindSensorHistory() {
     const since = new Date(now);
     if (days === 1) since.setHours(0, 0, 0, 0);
     else since.setDate(since.getDate() - days);
-    const { data, error } = await supabase.rpc('read_chamber_sensor_history', {
-      chamber_zone: zone, sensor_kind: kind, from_time: since.toISOString(),
-    });
+    const results = await Promise.all(Object.keys(labels).map(async metric => {
+      const { data, error } = await supabase.rpc('read_chamber_sensor_history', {
+        chamber_zone: zone, sensor_kind: metric, from_time: since.toISOString(),
+      });
+      const values = Array.isArray(data) ? data.filter(row => Number.isFinite(row[1]) && Number.isFinite(Date.parse(row[0]))) : [];
+      return [metric, values, error];
+    }));
     if (current !== request || !dialog.open) return;
     plot.setAttribute('aria-busy', 'false');
-    if (error) {
-      chart.hidden = true;
-      status.textContent = 'Could not load sensor history.';
+    const series = Object.fromEntries(results.map(([metric, values]) => [metric, values]));
+    rows = series[kind];
+    const hasReadings = results.some(([, values]) => values.length);
+    chart.hidden = !hasReadings;
+    if (!hasReadings) {
+      status.textContent = results.some(([, , error]) => error)
+        ? 'Could not load sensor history.' : 'No readings recorded in this range yet.';
       return;
     }
-    rows = Array.isArray(data) ? data.filter(row => Number.isFinite(row[1])) : [];
-    if (!rows.length) {
-      chart.hidden = true;
-      status.textContent = 'No readings recorded in this range yet.';
-      return;
-    }
-    const values = rows.map(row => row[1]);
-    status.textContent = `${rows.length} readings · ${Math.min(...values)}–${Math.max(...values)}${labels[kind].unit}`;
-    chart.hidden = false;
-    exportButton.disabled = false;
-    shareButton.disabled = false;
-    draw(since.getTime(), now.getTime());
+    status.textContent = results.map(([metric, points, error]) => {
+      if (error || !points.length) return `${labels[metric].title}: no history`;
+      const values = points.map(row => row[1]);
+      return `${labels[metric].title}: ${Math.min(...values)}–${Math.max(...values)}${labels[metric].unit}`;
+    }).join(' · ');
+    exportButton.disabled = !rows.length;
+    shareButton.disabled = !rows.length;
+    draw(since.getTime(), now.getTime(), series);
   }
 
   const controls = [...dialog.querySelectorAll('[data-history-days]')];
@@ -208,13 +259,15 @@ export function bindSensorHistory() {
   dialog.addEventListener('close', () => { request += 1; });
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   return {
-    open(chamber, metric) {
+    open(chamber, metric, readings, ranges) {
       zone = chamber;
       kind = metric;
-      days = 1;
+      days = 7;
+      chamberRanges = ranges;
+      renderReadings(readings);
       chart.hidden = true;
-      for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.historyDays === '1'));
-      field('sensor-history-title').textContent = `${labels[kind].title} history`;
+      for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.historyDays === '7'));
+      field('sensor-history-title').textContent = 'Cellar conditions';
       dialog.showModal();
       load();
     },

@@ -1,6 +1,6 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
-import { bindSensorHistory } from './sensorHistory.js?v=chamber-redesign';
+import { bindSensorHistory } from './sensorHistory.js?v=cellar-and-cards';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
@@ -130,7 +130,10 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
 
   zone.addEventListener('change', loadZone);
   for (const key of ['temperature', 'humidity']) {
-    field(`active-chamber-${key}`).addEventListener('click', () => history.open(getZone(), key));
+    field(`active-chamber-${key}`).addEventListener('click', () => {
+      const zone = getZone();
+      history.open(zone, key, getReadings(zone), getChambers().find(chamber => chamber.zone_key === zone));
+    });
   }
   source.addEventListener('change', () => renderSensors({ source_id: source.value, temperature_id: '', humidity_id: '' }));
   field('chamber-settings-ranges').addEventListener('submit', async event => {

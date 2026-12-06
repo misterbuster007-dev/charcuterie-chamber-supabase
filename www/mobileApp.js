@@ -42,7 +42,7 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-redesign';
+import { bindChamberSettings } from './core/chamberSettings.js?v=cellar-and-cards';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';
 import { bindNotifications } from './core/notifications.js?v=clear-alerts';
@@ -108,6 +108,11 @@ function cutArtworkUrl(artwork) {
 
 function renderCutArtwork(artwork, width, height, className = '') {
   return `<img class="cut-artwork ${className}" src="${cutArtworkUrl(artwork)}" width="${width}" height="${height}" alt="" draggable="false">`;
+}
+
+function renderListThumbnail(cut) {
+  const { artwork } = computeVisualDimensions(cut);
+  return `<div class="cut-list-thumbnail">${renderCutArtwork(artwork, 44, 44)}</div>`;
 }
 
 function formatShortDate(isoStr) {
@@ -551,7 +556,7 @@ function renderCutsGrid() {
               <span title="Start date">${formatShortDate(cut.start_date)}</span>
               <span class="pill-badge emerald" title="${doneLabel}" aria-label="${doneLabel}: ${doneDate}">${doneDate}</span>
             </div>
-            ${renderCompletedStage(cut)}
+            ${view === 'list' ? renderListThumbnail(cut) : renderCompletedStage(cut)}
             <div class="cut-card-info">
               <div class="cut-name">${escapeCardName(cut.name)}</div>
               <div class="cut-weight">
@@ -590,7 +595,7 @@ function renderCutsGrid() {
               <span>${formatShortDate(cut.start_date)}</span>
               <span class="pill-badge ${pillTone}">${statusLabel}</span>
             </div>
-            ${renderFridgeStage(cut)}
+            ${view === 'list' ? renderListThumbnail(cut) : renderFridgeStage(cut)}
             <div class="cut-card-info">
               <div class="cut-name">${escapeCardName(cut.name)}</div>
               <div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>
@@ -611,9 +616,11 @@ function renderCutsGrid() {
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
           <div class="cut-card-top">
             <span>${formatShortDate(cut.start_date)}</span>
-            <span class="pill-badge ${tone}">${ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`}</span>
+            ${view === 'list' && !ferment
+              ? `<span class="cut-list-progress" role="img" aria-label="${m.lossPct.toFixed(1)}% weight loss">${renderProgressRing(completionPct, tone, `${m.lossPct.toFixed(1)}%`)}</span>`
+              : `<span class="pill-badge ${tone}">${ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`}</span>`}
           </div>
-          ${renderHangingStage(cut, completionPct, tone)}
+          ${view === 'list' ? renderListThumbnail(cut) : renderHangingStage(cut, completionPct, tone)}
           <div class="cut-card-info">
             <div class="cut-name">${escapeCardName(cut.name)}</div>
             ${ferment ? `<div class="cut-meta">${ferment.remainingHours == null ? 'Set a start time' : `Elapsed: ${ferment.elapsedHours.toFixed(1)}h`}</div>` : `
@@ -622,7 +629,9 @@ function renderCutsGrid() {
                 <span class="cut-weight-reference" aria-hidden="true">/</span>
                 <span class="cut-weight-reference" title="Starting weight">${startWeight > 0 ? `${startWeight}g` : '—'}</span>
               </div>
-              <div class="cut-meta">Target: ${m.targetWeight}g</div>`}
+              <div class="cut-meta">${view === 'list' && w > 0 && m.targetWeight > 0
+                ? (w > m.targetWeight ? `${Math.ceil(w - m.targetWeight)}g to target` : 'At target weight')
+                : `Target: ${m.targetWeight}g`}</div>`}
           </div>
         </div>
       `;

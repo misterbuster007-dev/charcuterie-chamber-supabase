@@ -718,17 +718,42 @@ body {
 #cuts-grid.cuts-grid--list { grid-template-columns: minmax(0, 1fr); gap: 7px; }
 #cuts-grid.cuts-grid--list > .cut-card {
   block-size: auto;
-  min-height: 58px;
-  grid-template: auto / minmax(0, 1fr) max-content;
+  min-height: 74px;
+  grid-template: auto / 48px minmax(0, 1fr) max-content;
   grid-auto-rows: auto;
-  align-items: start;
-  gap: 8px;
-  padding: 8px 10px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
 }
-.cuts-grid--list .cut-stage-box { display: none; }
-.cuts-grid--list .cut-card-top { grid-column: 2; grid-row: 1; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 5px; }
-.cuts-grid--list .cut-card-info { grid-column: 1; grid-row: 1; text-align: left; }
+.cut-list-thumbnail {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-surface);
+}
+.cut-list-thumbnail img { width: 36px; height: 40px; object-fit: contain; }
+.cuts-grid--list .cut-card-top { grid-column: 3; grid-row: 1; display: flex; flex-direction: column-reverse; align-items: flex-end; gap: 4px; }
+.cuts-grid--list .cut-card-info { grid-column: 2; grid-row: 1; text-align: left; }
+.cut-list-progress .ring-overlay { position: relative; inset: auto; width: 49px; height: 49px; transform: none; }
+.cut-list-progress .ring-label { font-size: 10px; }
 .cuts-grid--list .empty-state { grid-column: 1 / -1; }
+
+.cellar-readings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cellar-reading {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg-surface);
+}
+.cellar-reading > span, .cellar-reading > small { color: var(--muted); font-size: 12px; }
+.cellar-reading > strong { color: var(--teal); font-size: clamp(17px, 5vw, 25px); }
+.cellar-reading:nth-child(2) > strong { color: var(--sky); }
 
 @keyframes cutWiggle {
   0%, 100% { transform: rotate(0deg) translateX(0); }

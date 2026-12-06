@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=chamber-redesign" />
+  <link rel="stylesheet" href="./mobile.css?v=cellar-and-cards" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -778,13 +778,14 @@
       <h2 id="sensor-history-title" class="modal-title">Sensor history</h2>
       <form method="dialog"><button class="icon-btn-muted" aria-label="Close sensor history">✕</button></form>
     </div>
+    <div id="cellar-readings" class="cellar-readings" aria-label="Latest chamber readings"></div>
     <div class="sensor-history-ranges" aria-label="History period" role="group">
       <button type="button" class="btn-secondary" data-history-days="1">Today</button>
       <button type="button" class="btn-secondary" data-history-days="7">7 days</button>
       <button type="button" class="btn-secondary" data-history-days="30">30 days</button>
     </div>
     <div id="sensor-history-plot" class="sensor-history-plot">
-      <canvas id="sensor-history-chart" width="640" height="320" aria-label="Sensor readings over time" role="img" hidden></canvas>
+      <canvas id="sensor-history-chart" width="640" height="370" aria-label="Temperature and humidity over time" role="img" hidden></canvas>
     </div>
     <p id="sensor-history-status" class="sheet-meta" role="status"></p>
     <div class="sensor-history-export-actions">
@@ -871,6 +872,6 @@
     <button id="chamber-sort-direction" type="button" class="btn-secondary"></button>
     <form method="dialog"><button class="btn-primary">Done</button></form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=chamber-redesign"></script>
+  <script type="module" src="./mobileApp.js?v=cellar-and-cards"></script>
 </body>
 </html>
