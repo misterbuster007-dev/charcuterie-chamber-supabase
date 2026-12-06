@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=card-visual-audit" />
+  <link rel="stylesheet" href="./mobile.css?v=chamber-redesign" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -68,7 +68,6 @@
     </header>
 
     <!-- Trimmed Chamber Summary Strip -->
-    <section id="chamber-summary-strip" class="summary-strip" aria-label="Chamber Summary"></section>
 
     <!-- Edge-Drag Tab Switch Guides -->
     <div id="edge-guide-left" class="edge-guide edge-left" aria-hidden="true">‹ Prev</div>
@@ -529,7 +528,7 @@
     </section>
     <button id="btn-chamber-settings" type="button" class="btn-secondary">Chamber settings</button>
     <button id="btn-notifications" type="button" class="btn-secondary">Notifications</button>
-    <button id="btn-quick-tour" type="button" class="btn-secondary">Quick tour</button>
+    <!-- Quick tour is paused while its guidance is being redesigned. -->
     <button id="btn-workspace-export" type="button" class="btn-secondary">Export workspace to Excel</button>
     <p id="workspace-export-status" class="sheet-meta" role="status"></p>
     <button id="btn-sign-out" type="button" class="btn-secondary">Sign out</button>
@@ -872,6 +871,6 @@
     <button id="chamber-sort-direction" type="button" class="btn-secondary"></button>
     <form method="dialog"><button class="btn-primary">Done</button></form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=connection-cleanup"></script>
+  <script type="module" src="./mobileApp.js?v=chamber-redesign"></script>
 </body>
 </html>

@@ -7,14 +7,17 @@ const labels = {
   loss: 'Weight loss', timer: 'Timer remaining', done: 'Completed date',
 };
 const zoneSorts = {
-  fridge: ['due'], curing: ['finish', 'loss'], fermentation: ['timer', 'loss'], completed: ['done', 'loss'],
+  fridge: ['due'], curing: ['finish', 'loss'], fermentation: ['timer'], completed: ['done', 'loss'],
 };
 
 function sortValue(cut, sort, now) {
   if (sort === 'name') return cut.name || '';
   if (sort === 'due') return parseIsoDateOnly(cut.ready_date)?.getTime();
   if (sort === 'done') return parseDateFlexible(cut.completed_at)?.getTime();
-  if (sort === 'timer') return computeFermentationInfo(cut, now)?.remainingHours;
+  if (sort === 'timer') {
+    const timing = computeFermentationInfo(cut, now);
+    return timing?.remainingHours == null ? null : timing.remainingHours - timing.overdueHours;
+  }
   if (sort === 'finish') {
     const metrics = computeCutMetrics(cut, cut.logs);
     return metrics.estDaysLeft === 0 ? 0 : metrics.estFinishDate?.getTime();

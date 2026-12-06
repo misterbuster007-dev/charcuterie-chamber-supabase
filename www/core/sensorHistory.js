@@ -40,21 +40,31 @@ export function bindSensorHistory() {
     const high = Math.max(low + 1, Math.ceil(Math.max(...values)));
     const y = value => height - padding.bottom - (value - low) / (high - low) * (height - padding.bottom - padding.top);
     ctx.clearRect(0, 0, width, height);
-    ctx.font = '23px system-ui';
+    ctx.font = '20px system-ui';
     ctx.fillStyle = colors.getPropertyValue('--muted');
     ctx.strokeStyle = colors.getPropertyValue('--border');
     ctx.lineWidth = 1;
-    for (const tick of [low, high]) {
+    for (let index = 0; index <= 4; index++) {
+      const tick = low + (high - low) * index / 4;
       ctx.fillText(String(tick), 5, y(tick) + 7);
       ctx.beginPath();
       ctx.moveTo(padding.left, y(tick));
       ctx.lineTo(width - padding.right, y(tick));
       ctx.stroke();
     }
+    for (let index = 0; index <= 4; index++) {
+      const column = x(from + (to - from) * index / 4);
+      ctx.beginPath();
+      ctx.moveTo(column, padding.top);
+      ctx.lineTo(column, height - padding.bottom);
+      ctx.stroke();
+    }
     const format = new Intl.DateTimeFormat(undefined, days === 1
       ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
     const end = format.format(to);
+    const midpoint = format.format(from + (to - from) / 2);
     ctx.fillText(format.format(from), padding.left, height - 8);
+    ctx.fillText(midpoint, x(from + (to - from) / 2) - ctx.measureText(midpoint).width / 2, height - 8);
     ctx.fillText(end, width - ctx.measureText(end).width - padding.right, height - 8);
     ctx.strokeStyle = colors.getPropertyValue(labels[kind].css);
     ctx.fillStyle = ctx.strokeStyle;
