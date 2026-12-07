@@ -64,8 +64,11 @@ export function bindSensorHistory() {
       const rawRange = metric === 'temperature' ? chamberRanges?.temp_range : chamberRanges?.humidity_range;
       const range = rawRange?.match(/^\s*(-?\d+(?:\.\d+)?)\s*[-–—]\s*(-?\d+(?:\.\d+)?)/u)?.slice(1).map(Number);
       const points = values.map(row => row[1]).concat(range ?? []);
-      const low = Math.floor(Math.min(...points));
-      const high = Math.max(low + 1, Math.ceil(Math.max(...points)));
+      const center = metric === 'temperature' ? 10 : 80;
+      const step = metric === 'temperature' ? 2 : 5;
+      const span = Math.max(2 * step, ...points.map(value => Math.ceil(Math.abs(value - center) / (2 * step)) * 2 * step));
+      const low = center - span;
+      const high = center + span;
       const y = value => bottom - (value - low) / (high - low) * (bottom - top);
       return { metric, values, range, low, high, y, color: style(labels[metric].css) };
     });
@@ -116,9 +119,14 @@ export function bindSensorHistory() {
       let previous;
       for (const [bucket, value] of track.values) {
         const time = Math.max(from, Date.parse(bucket));
-        if (previous != null && time - previous <= maxGap) ctx.lineTo(x(time), track.y(value));
-        else ctx.moveTo(x(time), track.y(value));
-        previous = time;
+        const point = { time, x: x(time), y: track.y(value) };
+        if (previous && time - previous.time <= maxGap) {
+          const midpoint = (previous.x + point.x) / 2;
+          ctx.bezierCurveTo(midpoint, previous.y, midpoint, point.y, point.x, point.y);
+        } else {
+          ctx.moveTo(point.x, point.y);
+        }
+        previous = point;
       }
       ctx.stroke();
       ctx.setLineDash([]);
@@ -285,7 +293,7 @@ export function bindSensorHistory() {
       renderReadings(readings);
       chart.hidden = true;
       for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.historyDays === '7'));
-      field('sensor-history-title').textContent = 'Cellar conditions';
+      field('sensor-history-title').textContent = 'Chamber conditions';
       dialog.showModal();
       load();
     },
