@@ -160,7 +160,7 @@ function renderProgressRing(pct, color = 'sky', label = '') {
   return `
     <div class="ring-overlay" style="--ring-accent:${stroke}" aria-hidden="true">
       <svg class="ring-svg" viewBox="0 0 32 32">
-        <circle cx="16" cy="16" r="${r}" fill="rgba(11,14,20,0.88)" stroke="rgba(255,255,255,0.16)" stroke-width="2.25"/>
+        <circle cx="16" cy="16" r="${r}" fill="var(--bg-card)" stroke="var(--border)" stroke-width="2.25"/>
         <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.25"
           stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/>
       </svg>
