@@ -9,6 +9,7 @@
   --muted: #94a3b8;
   --amber: #f59e0b;
   --sky: #38bdf8;
+  --chamber-temperature: #c3f56a;
   --emerald: #34d399;
   --rose: #fb7185;
   --teal: #5eead4;
@@ -28,6 +29,7 @@
   --muted: #465e68;
   --amber: #8a4b09;
   --sky: #086c9a;
+  --chamber-temperature: #377519;
   --emerald: #087754;
   --rose: #a52c46;
   --teal: #087168;
@@ -178,6 +180,7 @@
   cursor: pointer;
 }
 
+.chamber-live #active-chamber-temperature { color: var(--chamber-temperature); }
 .chamber-live #active-chamber-humidity { color: var(--sky); }
 .chamber-live button.is-stale { opacity: .65; }
 .chamber-range-inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 3.2em; gap: 8px; align-items: center; }
@@ -221,7 +224,7 @@
 #sensor-history-hint { margin: 0; }
 #sensor-history-targets { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .75rem; }
 #sensor-history-targets:empty { display: none; }
-.history-target-temperature { color: var(--teal); }
+.history-target-temperature { color: var(--chamber-temperature); }
 .history-target-humidity { color: var(--sky); }
 #sensor-history-targets span::before {
   content: "";
@@ -247,14 +250,14 @@
   width: 24px;
   height: 24px;
   fill: none;
-  stroke: var(--teal);
+  stroke: var(--chamber-temperature);
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 #sensor-history-status > span:nth-child(2) svg { stroke: var(--sky); }
 #sensor-history-status small { color: var(--muted); font-size: .72rem; }
-#sensor-history-status strong { color: var(--teal); font-size: clamp(.85rem, 3.7vw, 1.1rem); }
+#sensor-history-status strong { color: var(--chamber-temperature); font-size: clamp(.85rem, 3.7vw, 1.1rem); }
 #sensor-history-status > span:nth-child(2) strong { color: var(--sky); }
 .sensor-history-export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sensor-history-export-actions [hidden] { display: none; }
@@ -811,7 +814,7 @@ body {
   background: var(--bg-surface);
 }
 .cellar-reading > span, .cellar-reading > small { color: var(--muted); font-size: 12px; }
-.cellar-reading > strong { color: var(--teal); font-size: clamp(17px, 5vw, 25px); }
+.cellar-reading > strong { color: var(--chamber-temperature); font-size: clamp(17px, 5vw, 25px); }
 .cellar-reading:nth-child(2) > strong { color: var(--sky); }
 
 @keyframes cutWiggle {

@@ -42,7 +42,7 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-numeric-ranges';
+import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-telemetry-colors';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';

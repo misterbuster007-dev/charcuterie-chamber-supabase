@@ -3,7 +3,7 @@ import { parseChamberRange } from './chamberRanges.js';
 
 const fiveMinutes = 300000;
 const labels = {
-  temperature: { title: 'Temperature', unit: ' °C', css: '--teal' },
+  temperature: { title: 'Temperature', unit: ' °C', css: '--chamber-temperature' },
   humidity: { title: 'Humidity', unit: '% RH', css: '--sky' },
 };
 
@@ -204,7 +204,7 @@ export function bindSensorHistory() {
     for (const badge of badges) {
       if (badge.inRange) {
         const badgeWidth = ctx.measureText(badge.text).width + 14;
-        ctx.fillStyle = style('--emerald');
+        ctx.fillStyle = badge.color;
         ctx.globalAlpha = 0.18;
         ctx.beginPath();
         ctx.roundRect(centerX - badgeWidth / 2, badge.y - 10, badgeWidth, 20, 5);
