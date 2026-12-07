@@ -207,7 +207,7 @@ export function bindSensorHistory() {
     status.replaceChildren(...results.map(([metric, points, error]) => {
       const card = document.createElement('span');
       const heading = document.createElement('small');
-      heading.textContent = labels[metric].title + ' · ' + rangeLabel;
+      heading.textContent = rangeLabel;
       const reading = document.createElement('strong');
       const values = points.map(row => row[1]);
       reading.textContent = error || !values.length ? 'Unavailable'
@@ -222,6 +222,8 @@ export function bindSensorHistory() {
       icon.append(path);
       const copy = document.createElement('span');
       copy.append(reading, heading);
+      card.setAttribute('role', 'group');
+      card.setAttribute('aria-label', labels[metric].title);
       card.append(icon, copy);
       return card;
     }));
