@@ -1668,6 +1668,11 @@ body.is-dragging-cut .edge-guide {
 .cut-chart-actual, .cut-chart-target, .cut-chart-forecast, .cut-chart-rest { fill: none; stroke-width: 2; }
 .cut-chart-actual, .cut-chart-forecast { stroke: var(--chamber-temperature); }
 .cut-chart-point { fill: var(--chamber-temperature); }
+.cut-chart-callout { color: var(--chamber-temperature); }
+.cut-chart-callout--target { color: var(--sky); }
+.cut-chart-callout rect, .cut-chart-callout circle { fill: var(--bg-card); stroke: currentColor; }
+.cut-progress-chart svg .cut-chart-callout text { fill: currentColor; font-size: 10px; }
+.cut-progress-chart svg .cut-chart-callout text:first-of-type { font-weight: 750; }
 .cut-chart-target { stroke: var(--muted); stroke-dasharray: 2 4; }
 .cut-chart-forecast, .cut-chart-rest { stroke-dasharray: 6 4; }
 .cut-chart-rest, .cut-chart-return { stroke: var(--sky); }

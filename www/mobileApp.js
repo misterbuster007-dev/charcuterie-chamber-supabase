@@ -11,7 +11,6 @@ import {
   addWeightLog,
   deleteWeightLog,
   hangFridgeCutInChamber,
-  moveCutBetweenChambers,
   pullCutToFridge,
   completeCut,
   restoreCutToActive,
@@ -44,7 +43,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-telemetry-colors';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress } from './core/cutProgress.js?v=eq-edit-dates';
+import { renderCutProgress } from './core/cutProgress.js?v=weight-chart-callouts';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';
 import { bindNotifications } from './core/notifications.js?v=inspector-chart';
@@ -1918,13 +1917,22 @@ function bindGlobalDrag() {
       }
 
       if (cut.status === 'completed') {
-        if (cut.zone === landedTab) {
-          await restoreCutToActive(cut, state.chambers);
-        } else if (landedTab === 'fridge') {
-          await pullCutToFridge(cut, { mode: 'eq_post_cure' }, state.chambers);
-        } else {
-          await moveCutBetweenChambers(cut, landedTab, state.chambers);
+        if (cut.zone !== landedTab) {
+          state.selectedCutId = cut.id;
+          if (landedTab === 'fridge') {
+            openPullModalForCut(cut, 'eq_post_cure', { equalizationOnly: true, lockMode: true });
+          } else {
+            openPrepHangModalForCut(cut, landedTab);
+          }
+          return;
         }
+        const confirmed = await openConfirmModal({
+          title: 'Restore completed cut?',
+          message: 'Restore "' + cut.name + '" to ' + getChamberMeta(landedTab).title + '?',
+          confirmLabel: 'Restore cut',
+        });
+        if (!confirmed) return;
+        await restoreCutToActive(cut, state.chambers);
         state.activeTab = landedTab;
         state.selectedCutId = cut.id;
         await refreshWorkspace();
