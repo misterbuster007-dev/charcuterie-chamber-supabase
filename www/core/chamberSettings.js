@@ -76,8 +76,8 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   }
 
   function renderSensors(choice) {
-    setOptions(source, sources.map((item, index) => [item.id, `Home Assistant ${index + 1}`]),
-      'Choose a Home Assistant connection', choice?.source_id);
+    setOptions(source, sources.map((item, index) => [item.id, item.provider === "ewelink" ? `eWeLink · ${item.display_name}` : `Home Assistant ${index + 1}`]),
+      'Choose a sensor connection', choice?.source_id);
     const sensors = sources.find(item => item.id === source.value)?.sensors || [];
     removeConnection.hidden = !source.value;
     const options = kind => sensors.filter(item => item.kind === kind).map(item => [item.id, `${item.name} · ${item.id}`]);
@@ -92,7 +92,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     disconnect.hidden = !connected;
     field('chamber-settings-connection').textContent = connected
       ? 'Sensors connected to this chamber'
-      : sources.length ? 'Choose the sensors for this chamber.' : 'Connect Home Assistant to list its sensors.';
+      : sources.length ? 'Choose the sensors for this chamber.' : 'Connect Home Assistant or eWeLink to list its sensors.';
     renderSensors(resetSelection ? choice || { source_id: '', temperature_id: '', humidity_id: '' } : undefined);
   }
 
