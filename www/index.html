@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=chamber-target-bands" />
+  <link rel="stylesheet" href="./mobile.css?v=chamber-numeric-ranges" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -738,12 +738,24 @@
       </select>
     </label>
     <form id="chamber-settings-ranges" class="stack-gap">
-      <label class="field-label">Temperature range
-        <input id="chamber-settings-temperature" class="input-field" placeholder="10–15 °C" maxlength="40">
-      </label>
-      <label class="field-label">Humidity range
-        <input id="chamber-settings-humidity" class="input-field" placeholder="70–80% RH" maxlength="40">
-      </label>
+      <div class="field-label" role="group" aria-labelledby="temperature-range-label">
+        <span id="temperature-range-label">Temperature range</span>
+        <div class="chamber-range-inputs">
+          <input id="chamber-settings-temperature-low" class="input-field" type="number" step="any" inputmode="decimal" aria-label="Minimum temperature in Celsius">
+          <span aria-hidden="true">–</span>
+          <input id="chamber-settings-temperature-high" class="input-field" type="number" step="any" inputmode="decimal" aria-label="Maximum temperature in Celsius">
+          <span class="chamber-range-unit" aria-hidden="true">°C</span>
+        </div>
+      </div>
+      <div class="field-label" role="group" aria-labelledby="humidity-range-label">
+        <span id="humidity-range-label">Humidity range</span>
+        <div class="chamber-range-inputs">
+          <input id="chamber-settings-humidity-low" class="input-field" type="number" step="any" min="0" max="100" inputmode="decimal" aria-label="Minimum relative humidity in percent">
+          <span aria-hidden="true">–</span>
+          <input id="chamber-settings-humidity-high" class="input-field" type="number" step="any" min="0" max="100" inputmode="decimal" aria-label="Maximum relative humidity in percent">
+          <span class="chamber-range-unit" aria-hidden="true">% RH</span>
+        </div>
+      </div>
       <button id="chamber-settings-save" class="btn-secondary">Save ranges</button>
     </form>
     <form id="chamber-settings-pairing" class="stack-gap">
@@ -875,6 +887,6 @@
     <button id="chamber-sort-direction" type="button" class="btn-secondary"></button>
     <form method="dialog"><button class="btn-primary">Done</button></form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=chamber-humidity-target"></script>
+  <script type="module" src="./mobileApp.js?v=chamber-numeric-ranges"></script>
 </body>
 </html>

@@ -180,6 +180,9 @@
 
 .chamber-live #active-chamber-humidity { color: var(--sky); }
 .chamber-live button.is-stale { opacity: .65; }
+.chamber-range-inputs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 3.2em; gap: 8px; align-items: center; }
+.chamber-range-inputs .input-field { min-width: 0; width: 100%; }
+.chamber-range-unit { white-space: nowrap; color: var(--muted); }
 .sensor-history-ranges { display: flex; gap: 6px; }
 .sensor-history-ranges [aria-pressed="true"] { border-color: var(--sky); color: var(--sky); }
 .sensor-history-plot {

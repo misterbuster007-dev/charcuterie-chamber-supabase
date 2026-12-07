@@ -1,4 +1,5 @@
 import { supabase } from './supabaseClient.js';
+import { parseChamberRange } from './chamberRanges.js';
 
 const fiveMinutes = 300000;
 const labels = {
@@ -64,7 +65,7 @@ export function bindSensorHistory() {
 
     const tracks = Object.entries(series).map(([metric, values]) => {
       const rawRange = metric === 'temperature' ? chamberRanges?.temp_range : chamberRanges?.humidity_range;
-      const range = rawRange?.match(/^\s*(-?\d+(?:\.\d+)?)\s*[-–—]\s*(-?\d+(?:\.\d+)?)/u)?.slice(1).map(Number);
+      const range = parseChamberRange(rawRange);
       const readings = bounds[metric] ?? values.map(row => row[1]);
       const center = metric === 'temperature' ? 10 : 80;
       const step = metric === 'temperature' ? 2 : 5;

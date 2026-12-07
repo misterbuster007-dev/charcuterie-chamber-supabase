@@ -42,7 +42,8 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-humidity-target';
+import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-numeric-ranges';
+import { formatChamberRange } from './core/chamberRanges.js';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';
 import { bindNotifications } from './core/notifications.js?v=clear-alerts';
@@ -414,7 +415,7 @@ function getChamberMeta(zone) {
   if (found) {
     return {
       title: found.name,
-      env: `${found.temp_range || ''} • ${found.humidity_range || ''}`.replace(/^ • | • $/g, ''),
+      env: [formatChamberRange(found.temp_range, '°C'), formatChamberRange(found.humidity_range, '% RH')].filter(Boolean).join(' • '),
     };
   }
   if (zone === 'curing') return { title: 'Curing Chamber', env: '10–15°C • 70–80% RH' };

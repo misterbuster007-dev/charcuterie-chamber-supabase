@@ -1,13 +1,15 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
-import { bindSensorHistory } from './sensorHistory.js?v=chamber-humidity-target';
+import { parseChamberRange } from './chamberRanges.js';
+import { bindSensorHistory } from './sensorHistory.js?v=chamber-numeric-ranges';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
   const dialog = field('chamber-settings');
   const zone = field('chamber-settings-zone');
-  const temperature = field('chamber-settings-temperature');
-  const humidity = field('chamber-settings-humidity');
+  const rangeInputs = Object.fromEntries(['temperature', 'humidity'].map(metric => [
+    metric, ['low', 'high'].map(bound => field('chamber-settings-' + metric + '-' + bound)),
+  ]));
   const code = field('chamber-settings-code');
   const pairingCode = field('chamber-settings-pairing-code');
   const source = field('chamber-settings-source');
@@ -122,10 +124,21 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     }
   }
 
+  function readRange(metric, saved, unit) {
+    const [low, high] = rangeInputs[metric];
+    if (low.value === '' && high.value === '') return parseChamberRange(saved) ? '' : saved || '';
+    if (low.value === '' || high.value === '' || low.valueAsNumber > high.valueAsNumber) {
+      throw new Error('Enter both ' + metric + ' limits, from lowest to highest.');
+    }
+    return low.valueAsNumber + '–' + high.valueAsNumber + unit;
+  }
+
   function loadZone() {
     const chamber = getChambers().find(item => item.zone_key === zone.value);
-    temperature.value = chamber?.temp_range || '';
-    humidity.value = chamber?.humidity_range || '';
+    for (const [metric, saved] of [['temperature', chamber?.temp_range], ['humidity', chamber?.humidity_range]]) {
+      const pair = parseChamberRange(saved);
+      rangeInputs[metric].forEach((input, index) => { input.value = pair?.[index] ?? ''; });
+    }
     status.textContent = '';
     renderLink(true);
   }
@@ -147,7 +160,10 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     button.disabled = true;
     button.textContent = 'Saving…';
     try {
-      const updated = await updateChamberRanges(chamber.id, { tempRange: temperature.value, humidityRange: humidity.value });
+      const updated = await updateChamberRanges(chamber.id, {
+        tempRange: readRange('temperature', chamber.temp_range, '°C'),
+        humidityRange: readRange('humidity', chamber.humidity_range, '% RH'),
+      });
       if (requestGeneration !== generation) return;
       onRangesSaved(updated);
       dialog.close();
