@@ -65,10 +65,12 @@ export function bindSensorHistory() {
     const tracks = Object.entries(series).map(([metric, values]) => {
       const rawRange = metric === 'temperature' ? chamberRanges?.temp_range : chamberRanges?.humidity_range;
       const range = rawRange?.match(/^\s*(-?\d+(?:\.\d+)?)\s*[-–—]\s*(-?\d+(?:\.\d+)?)/u)?.slice(1).map(Number);
-      const points = (bounds[metric] ?? values.map(row => row[1])).concat(range ?? []);
+      const readings = bounds[metric] ?? values.map(row => row[1]);
       const center = metric === 'temperature' ? 10 : 80;
       const step = metric === 'temperature' ? 2 : 5;
-      const span = Math.max(2 * step, ...points.map(value => Math.ceil(Math.abs(value - center) / (2 * step)) * 2 * step));
+      const targetExtent = Math.max(0, ...(range ?? []).map(value => Math.abs(value - center)));
+      const readingExtent = readings.reduce((extent, value) => Math.max(extent, Math.abs(value - center)), 0);
+      const span = Math.ceil(Math.max(2 * step, targetExtent + step, readingExtent) / step) * step;
       const low = center - span;
       const high = center + span;
       const y = value => bottom - (value - low) / (high - low) * (bottom - top);
@@ -78,10 +80,31 @@ export function bindSensorHistory() {
     for (const track of tracks) {
       if (!track.range || track.range[1] <= track.range[0]) continue;
       ctx.fillStyle = track.color;
-      ctx.globalAlpha = 0.1;
-      ctx.fillRect(left, track.y(track.range[1]), plotWidth, track.y(track.range[0]) - track.y(track.range[1]));
+      const upper = track.y(track.range[1]);
+      const lower = track.y(track.range[0]);
+      const edge = track.metric === 'temperature' ? left + 3 : right - 3;
+      const inward = track.metric === 'temperature' ? 8 : -8;
+      ctx.globalAlpha = 0.12;
+      ctx.fillRect(left, upper, plotWidth, lower - upper);
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = track.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(edge + inward, upper);
+      ctx.lineTo(edge, upper);
+      ctx.lineTo(edge, lower);
+      ctx.lineTo(edge + inward, lower);
+      ctx.stroke();
       ctx.globalAlpha = 1;
     }
+
+    const targets = field('sensor-history-targets');
+    targets.replaceChildren(...tracks.filter(track => track.range && track.range[1] > track.range[0]).map(track => {
+      const item = document.createElement('span');
+      item.className = 'history-target-' + track.metric;
+      item.textContent = 'Target ' + track.range.join('–') + labels[track.metric].unit;
+      return item;
+    }));
 
     ctx.font = '16px system-ui';
     ctx.strokeStyle = style('--border');
@@ -368,6 +391,7 @@ export function bindSensorHistory() {
       chamberRanges = ranges;
       renderReadings(readings);
       chart.hidden = true;
+      field('sensor-history-targets').replaceChildren();
       for (const button of controls) button.setAttribute('aria-pressed', String(button.dataset.historyDays === '7'));
       field('sensor-history-title').textContent = 'Chamber conditions';
       dialog.showModal();

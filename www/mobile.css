@@ -216,6 +216,19 @@
   max-height: 92dvh;
 }
 #sensor-history-hint { margin: 0; }
+#sensor-history-targets { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .75rem; }
+#sensor-history-targets:empty { display: none; }
+.history-target-temperature { color: var(--teal); }
+.history-target-humidity { color: var(--sky); }
+#sensor-history-targets span::before {
+  content: "";
+  display: inline-block;
+  width: .55em;
+  height: .55em;
+  margin-inline-end: .4em;
+  border-radius: 2px;
+  background: currentColor;
+}
 #sensor-history-status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #sensor-history-status > span {
   display: flex;

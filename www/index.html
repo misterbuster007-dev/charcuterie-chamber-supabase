@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=chamber-history-range-art" />
+  <link rel="stylesheet" href="./mobile.css?v=chamber-target-bands" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -788,6 +788,7 @@
     <div id="sensor-history-plot" class="sensor-history-plot" tabindex="0" aria-label="Scrollable history chart">
       <canvas id="sensor-history-chart" width="640" height="370" aria-label="Temperature and humidity over time" role="img" hidden></canvas>
     </div>
+    <div id="sensor-history-targets" aria-label="Chamber targets"></div>
     <p id="sensor-history-hint" class="sheet-meta"></p>
     <div id="sensor-history-status" role="status"></div>
     <div class="sensor-history-export-actions">
@@ -874,6 +875,6 @@
     <button id="chamber-sort-direction" type="button" class="btn-secondary"></button>
     <form method="dialog"><button class="btn-primary">Done</button></form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=chamber-empty-axes"></script>
+  <script type="module" src="./mobileApp.js?v=chamber-target-bands"></script>
 </body>
 </html>
