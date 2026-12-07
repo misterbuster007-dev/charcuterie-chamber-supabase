@@ -219,12 +219,24 @@
 #sensor-history-status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 #sensor-history-status > span {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
+  align-items: center;
+  gap: 8px;
   padding: 10px;
   border: 1px solid var(--border);
   border-radius: 10px;
 }
+#sensor-history-status > span > span { display: grid; gap: 4px; min-width: 0; }
+#sensor-history-status svg {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--teal);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#sensor-history-status > span:nth-child(2) svg { stroke: var(--sky); }
 #sensor-history-status small { color: var(--muted); font-size: .72rem; }
 #sensor-history-status strong { color: var(--teal); font-size: clamp(.85rem, 3.7vw, 1.1rem); }
 #sensor-history-status > span:nth-child(2) strong { color: var(--sky); }

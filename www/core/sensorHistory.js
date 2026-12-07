@@ -212,7 +212,17 @@ export function bindSensorHistory() {
       const values = points.map(row => row[1]);
       reading.textContent = error || !values.length ? 'Unavailable'
         : Math.min(...values).toFixed(1) + '–' + Math.max(...values).toFixed(1) + labels[metric].unit;
-      card.append(heading, reading);
+      const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      icon.setAttribute('viewBox', '0 0 24 24');
+      icon.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', metric === 'temperature'
+        ? 'M9 14.5V5a3 3 0 0 1 6 0v9.5a5 5 0 1 1-6 0ZM12 9v8m0 1a.8.8 0 1 0 0-1.6.8.8 0 0 0 0 1.6Z'
+        : 'M12 2.5c2.4 3.8 6.5 8.3 6.5 12.5a6.5 6.5 0 0 1-13 0c0-4.2 4.1-8.7 6.5-12.5ZM9 15.5a3 3 0 0 0 3 3');
+      icon.append(path);
+      const copy = document.createElement('span');
+      copy.append(reading, heading);
+      card.append(icon, copy);
       return card;
     }));
     const hint = field('sensor-history-hint');
