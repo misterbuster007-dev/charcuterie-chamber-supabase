@@ -132,13 +132,17 @@ export function bindSensorHistory() {
 
     const format = new Intl.DateTimeFormat(undefined, days === 1
       ? { hour: 'numeric', minute: '2-digit' }
-      : days === 7 ? { weekday: 'short', hour: 'numeric' } : { month: 'short', day: 'numeric' });
+      : { month: 'short', day: 'numeric' });
+    const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
     ctx.fillStyle = style('--muted');
     ctx.textAlign = 'center';
     const bottomTicks = 4;
     for (let index = 0; index <= bottomTicks; index++) {
       const ratio = index / bottomTicks;
-      ctx.fillText(format.format(from + (to - from) * ratio), left + plotWidth * ratio, height - 13);
+      const tickTime = from + (to - from) * ratio;
+      const tickX = left + plotWidth * ratio;
+      ctx.fillText(format.format(tickTime), tickX, height - (days === 7 ? 25 : 13));
+      if (days === 7) ctx.fillText(timeFormat.format(tickTime), tickX, height - 7);
     }
     ctx.textAlign = 'left';
 
@@ -305,7 +309,7 @@ export function bindSensorHistory() {
     }
     const from = since.getTime();
     const duration = Math.max(fiveMinutes, now.getTime() - from);
-    const hoursVisible = days === 1 ? 4 : days === 7 ? 24 : 72;
+    const hoursVisible = days === 1 ? 4 : days === 7 ? 24 : 168;
     const windowSize = Math.min(hoursVisible * 3600000, duration);
     const bounds = Object.fromEntries(Object.entries(series).map(([metric, readings]) => {
       const values = readings.map(row => row[1]);
