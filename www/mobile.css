@@ -1627,20 +1627,25 @@ body.is-dragging-cut .edge-guide {
 }
 
 #sheet-history-list { display: flex; flex-direction: row; align-items: flex-start; }
-.cut-log-strip { display: flex; flex: 1; min-width: 0; gap: 7px; overflow-x: auto; padding-bottom: 6px; }
-.cut-log-event, .cut-log-target {
-  display: grid;
-  gap: 4px;
-  flex: 0 0 94px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  background: var(--bg-card);
-  font-size: 12px;
-}
-.cut-log-event summary, .cut-log-event > span { display: grid; gap: 4px; cursor: pointer; }
-.cut-log-event small, .cut-log-target small { color: var(--muted); }
-.cut-log-target { border-color: var(--chamber-temperature); color: var(--chamber-temperature); }
+.cut-log-strip { display: flex; flex: 1; min-width: 0; overflow-x: auto; padding: 2px 0 8px; }
+.cut-log-event { position: relative; flex: 0 0 90px; font-size: 12px; text-align: center; }
+.cut-log-event > summary, .cut-log-event > span { position: relative; display: grid; gap: 5px; padding: 17px 4px 4px; }
+.cut-log-event > summary { cursor: pointer; list-style: none; }
+.cut-log-event > summary::-webkit-details-marker { display: none; }
+.cut-log-event > :is(summary, span)::before { content: ''; position: absolute; top: 6px; left: 0; right: 0; height: 1px; background: var(--muted); }
+.cut-log-event > :is(summary, span)::after { content: ''; position: absolute; top: 3px; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--chamber-temperature); }
+.cut-log-event > span::after { background: var(--sky); }
+.cut-log-event small, .cut-log-target small, .inspector-stats small { color: var(--muted); }
+.cut-log-event .mini-btn { margin: 4px auto; }
+.cut-log-target { display: grid; gap: 4px; flex: 0 0 82px; padding: 7px; border-inline-start: 1px solid var(--border); color: var(--chamber-temperature); text-align: center; font-size: 12px; }
+.inspector-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 10px 0; }
+.inspector-stats > div { display: grid; gap: 4px; }
+.inspector-stats > div:last-child { text-align: right; }
+.inspector-estimate { display: flex; justify-content: space-between; gap: 8px; padding-top: 7px; border-top: 1px solid var(--border); font-size: .82rem; }
+.inspector-estimate span { color: var(--muted); }
+.inspector-stats strong { font-size: 1.15rem; }
+.inspector-stats > div:last-child strong { color: var(--chamber-temperature); }
+.inspector-primary:has(> [hidden] + .hidden) { display: none; }
 .cut-progress-chart {
   border: 1px solid var(--border);
   border-radius: 14px;

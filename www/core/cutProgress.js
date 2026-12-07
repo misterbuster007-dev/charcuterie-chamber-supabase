@@ -95,15 +95,21 @@ function drawChart(container, logged, rests, metrics, showForecast) {
   }
   const grid = Array.from({ length: 5 }, (_, i) => {
     const value = high - (high - low) * i / 4;
-    return `<path class="cut-chart-grid" d="M52 ${y(value)}H347"/><text x="46" y="${y(value) + 4}" text-anchor="end">${Math.round(value)}</text>`;
+    return `<path class="cut-chart-grid" d="M52 ${y(value)}H347"/><text x="46" y="${y(value) + 4}" text-anchor="end">${Math.round(value).toLocaleString()} g</text>`;
   }).join('');
   const pauses = rests.map(rest => `<rect class="cut-chart-rest-band" x="${x(rest.start)}" y="24" width="${Math.max(1, x(rest.end) - x(rest.start))}" height="126"/>
     <path class="cut-chart-rest" d="M${x(rest.start)} ${y(rest.value)}H${x(rest.end)}"/><circle class="cut-chart-return" cx="${x(rest.end)}" cy="${y(rest.value)}" r="4"/>`).join('');
   const forecast = finish > origin.time ? `<path class="cut-chart-forecast" d="M${x(origin.time)} ${y(origin.value)}L${x(finish)} ${y(metrics.targetWeight)}"/>` : '';
+  const ticks = Array.from({ length: Math.min(5, Math.max(2, Math.floor((to - from) / day) + 1)) }, (_, i) => i);
+  const dates = ticks.map((_, i) => {
+    const time = from + (to - from) * i / (ticks.length - 1);
+    const anchor = i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle';
+    return `<path class="cut-chart-grid" d="M${x(time)} 24V150"/><text x="${x(time)}" y="169" text-anchor="${anchor}">${shortDate(time)}</text>`;
+  }).join('');
   container.innerHTML = `<h3>Weight history</h3><svg viewBox="0 0 360 177" role="img" aria-label="Weight in grams, with target and available EQ rests and forecast">
     ${grid}${pauses}<path class="cut-chart-target" d="M52 ${y(metrics.targetWeight)}H347"/>
     <path class="cut-chart-actual" d="${actual}"/>${forecast}
     ${logged.map(point => `<circle class="cut-chart-point" cx="${x(point.time)}" cy="${y(point.value)}" r="3"><title>${shortDate(point.time)}: ${weight(point.value)}</title></circle>`).join('')}
-    <text x="52" y="169">${shortDate(from)}</text><text x="347" y="169" text-anchor="end">${shortDate(to)}</text>
+    ${dates}
   </svg><div class="cut-chart-key"><span>Logged weight</span><span>Target ${weight(metrics.targetWeight)}</span>${pauses ? '<span>EQ rest</span>' : ''}${forecast ? '<span>Forecast</span>' : ''}</div>`;
 }
