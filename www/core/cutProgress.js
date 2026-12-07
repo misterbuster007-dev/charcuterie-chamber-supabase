@@ -11,13 +11,15 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
   const logged = (cut.logs ?? []).map(log => ({
     time: dateValue(log.logged_date), value: log === baselineLog && startWeight > 0 ? startWeight : Number(log.weight_g), log,
   })).filter(point => Number.isFinite(point.time) && point.value > 0).sort((a, b) => a.time - b.time);
+  const baseline = dateValue(cut.chamber_start_date);
   const restEvents = getCutEqRests(cut);
   const rests = restEvents.map(rest => ({
-    start: dateValue(rest.started), end: dateValue(rest.returned || rest.scheduled), value: Number(rest.weight),
+    start: dateValue(rest.started), end: dateValue(rest.returned || rest.scheduled), value: logged.findLast(point => point.time <= dateValue(rest.started) && point.time >= (baseline ?? -Infinity))?.value || startWeight || Number(rest.weight),
     returned: Boolean(rest.returned),
   })).filter(rest => Number.isFinite(rest.start) && Number.isFinite(rest.end) && rest.end >= rest.start && rest.value > 0);
-  const baseline = dateValue(cut.chamber_start_date);
-  const graphLogs = Number.isFinite(baseline) ? logged.filter(point => point.time >= baseline) : logged;
+  const baselineIndex = baselineLog ? logged.findIndex(point => point.log === baselineLog) : -1;
+  const graphLogs = baselineIndex >= 0 ? logged.slice(baselineIndex)
+    : Number.isFinite(baseline) ? logged.filter(point => point.time >= baseline) : logged;
   const graphRests = Number.isFinite(baseline) ? rests.filter(rest => rest.start >= baseline) : rests;
   if (Number.isFinite(baseline) && startWeight > 0 && !baselineLog) {
     graphLogs.unshift({ time: baseline, value: startWeight });
@@ -35,6 +37,11 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
   for (const rest of rests) {
     events.push({ time: rest.start, date: shortDate(rest.start), description: 'Entered mid-cure EQ' });
     events.push({ time: rest.end, date: shortDate(rest.end), description: rest.returned ? 'Returned to curing' : 'Scheduled return' });
+  }
+  const fermentation = Date.parse(cut.last_fermentation_started_at);
+  if (cut.zone === 'curing' && Number.isFinite(fermentation) && Number.isFinite(baseline) && fermentation < baseline + day) {
+    events.push({ time: fermentation, date: shortDate(fermentation), description: 'Entered fermentation' });
+    events.push({ time: baseline, date: shortDate(baseline), description: 'Moved to Curing' });
   }
   events.sort((a, b) => a.time - b.time);
   const latestLog = logged.at(-1)?.log;
@@ -59,6 +66,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
       const change = event.value - startWeight;
       delta.textContent = (change > 0 ? '+' : '') + weight(change) + ' · ' + ((startWeight - event.value) / startWeight * 100).toFixed(1) + '%';
     } else if (event.log) delta.textContent = 'Earlier stage';
+    stackLoss(delta);
     item.append(date, label, marker, delta);
     strip.append(item);
   }
@@ -77,10 +85,38 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
     const loss = document.createElement('small');
     loss.textContent = (startWeight > 0 ? weight(metrics.targetWeight - startWeight) + ' · ' : '') + metrics.targetLossPct + '%';
     if (metrics.lossMin !== metrics.lossMax) target.title = 'Midpoint of ' + metrics.lossMin + '–' + metrics.lossMax + '% target range';
+    stackLoss(loss);
     target.append(title, value, marker, loss);
     history.append(target);
   }
   requestAnimationFrame(() => { strip.scrollLeft = strip.scrollWidth; });
+}
+
+function stackLoss(element) {
+  const values = element.textContent.split(' · ');
+  if (values.length !== 2) return;
+  element.replaceChildren(...values.map(value => {
+    const line = document.createElement('span');
+    line.textContent = value;
+    return line;
+  }));
+}
+
+export function renderStageTimer(chart, { title, start, end, startLabel, endLabel, dateOnly = false }) {
+  chart.hidden = false;
+  const valid = start instanceof Date && end instanceof Date && end >= start;
+  const progress = valid ? Math.max(0, Math.min(1, (Date.now() - start) / Math.max(day / 1440, end - start))) : 0;
+  const nowX = 25 + progress * 310;
+  const fmt = date => valid ? date.toLocaleString(undefined, dateOnly
+    ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
+  chart.innerHTML = `<h3>${title}</h3>
+    <svg viewBox="0 0 360 68" role="img" aria-label="Timer progress ${Math.round(progress * 100)} percent">
+      <path class="cut-chart-grid" d="M25 42H335 M25 29V53 M102.5 29V53 M180 29V53 M257.5 29V53 M335 29V53"/>
+      <path class="cut-chart-actual" d="M25 42H${nowX}"/>
+      <circle class="cut-chart-point" cx="${nowX}" cy="42" r="5"/>
+      ${valid ? `<text x="${nowX}" y="22" text-anchor="middle">${progress === 1 ? 'Due' : 'Now'}</text>` : ''}
+    </svg>
+    <div class="inspector-timer-dates"><div><small>${startLabel}</small><strong>${fmt(start)}</strong></div><div><small>${endLabel}</small><strong>${fmt(end)}</strong></div></div>`;
 }
 
 function drawChart(container, logged, rests, metrics, showForecast) {

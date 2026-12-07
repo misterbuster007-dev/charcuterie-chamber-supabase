@@ -46,7 +46,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-telemetry-colors';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress } from './core/cutProgress.js?v=inspector-polish';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=unified-inspector';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';
 import { bindNotifications } from './core/notifications.js?v=inspector-chart';
@@ -706,133 +706,114 @@ function gridHighlightSelected(cutId) {
 }
 
 function renderInspectorSheet() {
-  
   removeCompletedAccordionFromSheet();
-
-  const candidates = state.activeTab === 'completed'
-    ? state.cuts.filter((c) => c.status === 'completed')
-    : state.cuts.filter((c) => c.status === 'active');
-  const weighButton = document.getElementById('sheet-open-weigh-in');
-  const chart = document.getElementById('sheet-progress-chart');
-  weighButton.hidden = true;
-  chart.hidden = true;
-  const prepBtn = document.getElementById('btn-sheet-prep-hang');
-  const moveBtn = document.getElementById('btn-sheet-move-chamber');
-  const pullBtn = document.getElementById('btn-sheet-pull-complete');
-  const editBtn = document.getElementById('btn-sheet-edit-cut');
-  const delBtn = document.getElementById('btn-sheet-delete-cut');
-
-
-  const preFermentBox = document.getElementById('sheet-ferment-hours-box');
-  if (preFermentBox) preFermentBox.classList.add('hidden');
-
-  const cut = candidates.find((c) => c.id === state.selectedCutId) || null;
-  document.getElementById('sheet-recipe-snapshot').hidden = !cut?.recipe_snapshot;
-  const isCompletedCut = cut?.status === 'completed';
-  const hasAnyActionTarget = Boolean(cut);
-
-  pullBtn.disabled = !hasAnyActionTarget;
-  editBtn.disabled = !hasAnyActionTarget;
-  delBtn.disabled = !hasAnyActionTarget;
-
+  const byId = id => document.getElementById(id);
+  const completed = state.activeTab === 'completed';
+  const cut = state.cuts.find(item => item.id === state.selectedCutId && item.status === (completed ? 'completed' : 'active'));
+  const chart = byId('sheet-progress-chart');
+  const metricsBox = byId('sheet-metrics-box');
+  const history = byId('sheet-history-list');
+  const weigh = byId('sheet-open-weigh-in');
+  const next = byId('sheet-next-weigh-in');
+  const prep = byId('btn-sheet-prep-hang');
+  const move = byId('btn-sheet-move-chamber');
+  const pull = byId('btn-sheet-pull-complete');
+  const note = byId('inspector-cut-note');
+  byId('sheet-ferment-hours-box')?.classList.add('hidden');
+  byId('sheet-recipe-snapshot').hidden = !cut?.recipe_snapshot;
+  byId('sheet-cut-name').textContent = cut?.name || 'No cut selected';
+  byId('sheet-cut-meta').textContent = '';
+  byId('sheet-cut-badge').hidden = !cut;
+  byId('inspector-cut-actions').hidden = !cut;
+  pull.hidden = !cut;
+  chart.hidden = weigh.hidden = next.hidden = true;
+  prep.classList.add('hidden');
+  move.classList.add('hidden');
+  note.hidden = !cut?.notes;
+  note.textContent = cut?.notes || '';
   if (!cut) {
-    document.getElementById('sheet-cut-name').textContent = 'No Cut Selected';
-    document.getElementById('sheet-cut-meta').textContent = 'Add or select a cut';
-    document.getElementById('sheet-metrics-box').innerHTML = '';
-    const fermentEditor = document.getElementById('sheet-ferment-hours-box');
-    if (fermentEditor) fermentEditor.classList.add('hidden');
-      prepBtn.classList.add('hidden');
-    moveBtn.classList.add('hidden');
-    pullBtn.textContent = 'Pull / Complete';
-    document.getElementById('sheet-history-list').innerHTML = '';
+    metricsBox.replaceChildren();
+    history.replaceChildren();
     return;
   }
 
-  const isFridge = !isCompletedCut && cut.zone === 'fridge';
-  const cutNote = document.getElementById('inspector-cut-note');
-  cutNote.hidden = cut.zone !== 'curing' || !cut.notes;
-  cutNote.textContent = cut.notes || '';
-  const latestW = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
-  document.getElementById('sheet-cut-name').textContent = cut.name;
-  document.getElementById('sheet-cut-badge').textContent = isCompletedCut
-    ? 'COMPLETED'
-    : (isFridge ? normalizeFridgeStatus(cut.sheet_status) : cut.zone.toUpperCase());
+  const fridge = !completed && cut.zone === 'fridge';
+  const ferment = !completed && cut.zone === 'fermentation';
+  const status = normalizeFridgeStatus(cut.sheet_status);
+  const mid = fridge && status === 'Mid-Cure EQ';
+  const metrics = computeCutMetrics(cut, cut.logs);
+  const latest = getLatestCutWeight(cut, cut.logs);
+  const stats = (left, leftLabel, right, rightLabel, over = false) => `<div class="inspector-stats inspector-progress-stats">
+    <div><strong>${left}</strong><small>${leftLabel}</small></div>
+    <div><strong class="${over ? 'is-over-target' : ''}">${right}</strong><small>${rightLabel}</small></div></div>`;
+  const detail = (label, value, caption = '') => `<div class="inspector-estimate"><span>${label}</span><div><strong>${value}</strong>${caption ? `<small>${caption}</small>` : ''}</div></div>`;
+  const calendar = date => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const loss = latest > 0 && cut.start_weight_g > 0 ? metrics.lossPct.toFixed(1) + '%' : '—';
+  byId('sheet-cut-badge').textContent = completed ? 'Completed' : fridge ? status : ferment ? 'Fermentation' : 'Curing';
+  pull.textContent = completed ? 'Restore cut' : fridge && status === 'Post-Cure EQ' ? 'Complete cut' : 'Pull / Complete';
 
-  if (isCompletedCut) {
-    const m = computeCutMetrics(cut, cut.logs);
-    document.getElementById('sheet-cut-meta').textContent = `Completed • Final: ${latestW > 0 ? `${latestW}g` : '—'}`;
-    document.getElementById('sheet-metrics-box').innerHTML = `
-      <div class="summary-row"><span>Final Weight</span><strong class="mono">${latestW > 0 ? `${latestW}g` : '—'}</strong></div>
-      <div class="summary-row"><span>Start Weight</span><span class="mono">${cut.start_weight_g || '—'}g</span></div>
-      <div class="summary-row"><span>Total Loss</span><span class="mono">${m.lossPct.toFixed(1)}%</span></div>
-      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${escapeCardName(cut.notes)}</div>` : ''}
-    `;
-      prepBtn.classList.add('hidden');
-    moveBtn.classList.add('hidden');
-    pullBtn.textContent = 'Restore Cut';
-  } else if (isFridge) {
-    const sched = computeFridgeScheduleInfo(cut);
-    document.getElementById('sheet-cut-meta').textContent = `${formatCureMethodName(cut.cure_method)} • ${sched.countdownLabel}`;
-    document.getElementById('sheet-metrics-box').innerHTML = `
-      <div class="summary-row"><span>Weight</span><strong class="mono">${latestW > 0 ? `${latestW}g` : '—'}</strong></div>
-      <div class="inspector-stats">
-        <div><small>${cut.sheet_status === 'Mid-Cure EQ' ? 'Entered EQ' : 'Started'}</small><strong>${cut.start_date ? formatShortDate(cut.start_date) : '—'}</strong></div>
-        <div><small>${cut.sheet_status === 'Mid-Cure EQ' ? 'Scheduled return' : 'Target date'}</small><strong>${cut.ready_date ? formatShortDate(cut.ready_date) : '—'}</strong></div>
-      </div>
-      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${escapeCardName(cut.notes)}</div>` : ''}
-    `;
-      prepBtn.classList.remove('hidden');
-    prepBtn.textContent = cut.sheet_status === 'Mid-Cure EQ' ? 'Return to Curing' : 'Prep & Hang';
-    moveBtn.classList.add('hidden');
-    pullBtn.textContent = 'Pull / Complete';
-  } else if (cut.zone === 'fermentation') {
-    const ferment = computeFermentationInfo(cut);
-    const currentHours = Number(cut.fermentation_target_hours) || 48;
-    document.getElementById('sheet-cut-meta').textContent = `Fermentation • ${currentHours}h target`;
-    document.getElementById('sheet-metrics-box').innerHTML = `
-      <div class="summary-row"><span>Target Duration</span><strong class="mono">${currentHours}h</strong></div>
-      <div class="summary-row"><span>Timer Start</span><span class="mono">${ferment.startedText}</span></div>
-      <div class="summary-row"><span>Target End</span><strong class="mono">${ferment.endDateText}</strong></div>
-      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${escapeCardName(cut.notes)}</div>` : ''}
-    `;
-
-      prepBtn.classList.add('hidden');
-    moveBtn.classList.remove('hidden');
-    moveBtn.textContent = 'Move to Curing';
-    pullBtn.textContent = 'Pull / Complete';
-
-    renderFermentationEditor(cut, currentHours);
+  renderCutProgress(chart, history, cut, metrics, completed || (!ferment && !fridge) || mid);
+  if (completed) {
+    const completedOn = parseDateFlexible(cut.completed_at);
+    metricsBox.innerHTML = stats(latest > 0 ? latest + ' g' : '—', 'Final weight', loss, 'Total loss')
+      + detail('Starting weight', cut.start_weight_g > 0 ? cut.start_weight_g + ' g' : '—')
+      + (completedOn ? detail('Completed', calendar(completedOn)) : '');
+  } else if (fridge) {
+    const start = parseIsoDateOnly(cut.start_date);
+    const end = parseIsoDateOnly(cut.ready_date);
+    const schedule = computeFridgeScheduleInfo(cut);
+    if (!mid || chart.hidden) renderStageTimer(chart, {
+      title: 'EQ schedule', start, end, startLabel: 'Entered EQ', endLabel: mid ? 'Scheduled return' : 'Target date', dateOnly: true,
+    });
+    const date = end ? calendar(end) : '—';
+    const action = mid ? 'Return to Curing' : status === 'Post-Cure EQ' ? 'Complete cut' : 'Prep & Hang';
+    metricsBox.innerHTML = stats(schedule.daysRemaining == null ? '—' : Math.abs(schedule.daysRemaining) + ' d',
+      schedule.daysRemaining < 0 ? 'Past target' : 'Time remaining', date, mid ? 'Scheduled return' : 'Target date')
+      + (mid && metrics.estFinishDate && metrics.remainingGrams > 0 ? detail('Estimated finish', calendar(metrics.estFinishDate)) : '');
+    if (status !== 'Post-Cure EQ') {
+      prep.classList.remove('hidden');
+      prep.textContent = action;
+    }
+  } else if (ferment) {
+    const timing = computeFermentationInfo(cut);
+    const start = getFermentationStart(cut);
+    const end = start && new Date(start.getTime() + timing.targetHours * 3600000);
+    renderStageTimer(chart, { title: 'Fermentation timer', start, end, startLabel: 'Started', endLabel: 'Check due' });
+    metricsBox.innerHTML = stats(start ? timing.elapsedHours.toFixed(1) + ' h' : '—', 'Elapsed',
+      start ? (timing.overdueHours || timing.remainingHours).toFixed(1) + ' h' : '—', timing.overdueHours ? 'Overdue' : 'Until check');
+    move.classList.remove('hidden');
+    move.querySelector('span').textContent = 'Move chamber';
+    renderFermentationEditor(cut, timing.targetHours);
   } else {
-    const fermentEditor = document.getElementById('sheet-ferment-hours-box');
-    if (fermentEditor) fermentEditor.classList.add('hidden');
-    const m = computeCutMetrics(cut, cut.logs);
-    document.getElementById('sheet-cut-meta').textContent = `${latestW} g current · ${cut.start_weight_g} g at first hang`;
-    document.getElementById('sheet-metrics-box').innerHTML = `
-      <div class="inspector-stats inspector-progress-stats"><div><strong>${m.remainingGrams} g</strong><small>Weight to target</small></div><div><strong class="${m.lossPct > m.lossMax ? 'is-over-target' : ''}">${m.lossPct.toFixed(1)}%</strong><small>Loss from start</small></div></div>
-      <div class="inspector-estimate"><span>Estimated finish</span><strong>${m.lossPct > m.lossMax ? 'Over target' : m.estFinishText}</strong></div>
-
-    `;
-
-    weighButton.hidden = false;
-    prepBtn.classList.add('hidden');
-    moveBtn.classList.remove('hidden');
-    moveBtn.textContent = 'Move chamber';
-    pullBtn.textContent = 'Pull / Complete';
-
+    const over = metrics.lossPct > metrics.lossMax;
+    const finish = over ? 'Over target' : metrics.remainingGrams <= 0 ? 'Target reached'
+      : metrics.estFinishDate ? calendar(metrics.estFinishDate) : 'Awaiting trend';
+    const estimateDays = metrics.estFinishDate
+      ? Math.round((metrics.estFinishDate - parseIsoDateOnly(todayIsoDate())) / 86400000) : null;
+    const daysLeft = over || metrics.remainingGrams <= 0 || estimateDays == null ? ''
+      : estimateDays > 0 ? 'About ' + estimateDays + ' days at recent pace'
+      : estimateDays < 0 ? 'Estimate passed · log a new weight' : 'Estimated for today';
+    metricsBox.innerHTML = stats(metrics.remainingGrams + ' g', 'Weight to target', loss, 'Loss from start', over)
+      + detail('Estimated finish', finish, daysLeft);
+    weigh.hidden = false;
+    move.classList.remove('hidden');
+    move.querySelector('span').textContent = 'Move chamber';
+    const latestLog = cut.logs?.at(-1)?.logged_date || cut.chamber_start_date || cut.start_date;
+    const lastDate = parseIsoDateOnly(latestLog);
+    if (lastDate && metrics.remainingGrams > 0) {
+      const suggestion = formatOffsetIsoDate(metrics.progressPct >= 75 ? 4 : 5, lastDate);
+      next.textContent = (suggestion < todayIsoDate() ? 'Weigh-in overdue' : 'Next weigh-in') + ' · ' + calendar(parseIsoDateOnly(suggestion));
+      next.hidden = false;
+    }
   }
-
-  const histEl = document.getElementById('sheet-history-list');
-  const showTarget = isCompletedCut || cut.zone === 'curing' || cut.sheet_status === 'Mid-Cure EQ';
-  renderCutProgress(chart, histEl, cut, computeCutMetrics(cut, cut.logs), showTarget);
-
 }
 
 function renderFermentationEditor(cut, currentHours) {
   let editor = document.getElementById('sheet-ferment-hours-box');
   if (!editor) {
-    editor = document.createElement('div');
+    editor = document.createElement('details');
     editor.id = 'sheet-ferment-hours-box';
-    editor.className = 'card-box stack-gap compact-gap';
+    editor.className = 'card-box inspector-timer-editor';
     document.getElementById('sheet-metrics-box').insertAdjacentElement('afterend', editor);
   }
   editor.classList.remove('hidden');
@@ -842,6 +823,7 @@ function renderFermentationEditor(cut, currentHours) {
     ? `${formatOffsetIsoDate(0, date)}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`
     : '';
   editor.innerHTML = `
+    <summary>Edit fermentation timer</summary><div class="stack-gap compact-gap">
     <label class="field-label">
       <span>Fermentation Start</span>
       <input type="datetime-local" id="sheet-ferment-start-input" class="input-field mono" value="${localValue(savedStart)}">
@@ -858,7 +840,7 @@ function renderFermentationEditor(cut, currentHours) {
       </label>
     </div>
     <div class="error-banner hidden" role="status" id="sheet-ferment-error"></div>
-    <button type="button" class="btn-primary w-full" id="btn-save-ferment-hours">Update Timer</button>
+    <button type="button" class="btn-primary w-full" id="btn-save-ferment-hours">Update Timer</button></div>
   `;
 
   const startInput = editor.querySelector('#sheet-ferment-start-input');
@@ -940,9 +922,10 @@ function updateLossPreview(cut) {
   const editingId = document.getElementById('sheet-weigh-dialog').dataset.logId;
   const editingIndex = editingId ? cut.logs?.findIndex(log => log.id === editingId) ?? -1 : -1;
   const last = editingId ? (editingIndex > 0 ? cut.logs[editingIndex - 1] : null) : cut.logs?.at(-1);
+  const previousWeight = last && last === currentBaselineLog(cut, cut.logs) ? start : Number(last?.weight_g);
   document.getElementById('sheet-last-weigh-in').textContent = last
     ? 'Since ' + formatShortDate(last.logged_date) + ' weigh-in · ' +
-      (val - Number(last.weight_g) > 0 ? '+' : '') + (val - Number(last.weight_g)).toFixed(1) + ' g'
+      (val - previousWeight > 0 ? '+' : '') + (val - previousWeight).toFixed(1) + ' g'
     : '';
   const lost = +(start - val).toFixed(1);
   const pct = +((lost / start) * 100).toFixed(1);
@@ -2431,7 +2414,7 @@ function bindUIEvents() {
   let editingLog;
   bindDialogBackdrop(weighDialog);
 
-  function openWeighIn(cut, log) {
+  function openWeighIn(cut, log, readOnly = false) {
     if (!cut) return;
     editingLog = log;
     weighDialog.dataset.logId = log?.id || '';
@@ -2439,26 +2422,67 @@ function bindUIEvents() {
     const input = document.getElementById('sheet-weight-input');
     const date = document.getElementById('sheet-log-date');
     const note = document.getElementById('sheet-log-note');
-    document.getElementById('sheet-weigh-title').textContent = initial ? 'Starting weigh-in' : log ? 'Edit weigh-in' : 'Log weigh-in';
+    document.getElementById('sheet-weigh-title').textContent = initial ? 'Starting weigh-in' : readOnly ? 'Weigh-in details' : log ? 'Edit weigh-in' : 'Log weigh-in';
     input.value = log ? String(log === currentBaselineLog(cut, cut.logs) ? cut.start_weight_g : log.weight_g) : '';
     input.placeholder = String(getLatestCutWeight(cut, cut.logs) || '0.0');
     date.value = log?.logged_date || todayIsoDate();
     note.value = initial ? 'Change the starting weight in Edit cut.' : log?.note || '';
-    for (const field of [input, date, note]) field.disabled = initial;
-    logSave.hidden = initial;
-    logDelete.hidden = !log || initial;
+    for (const field of [input, date, note]) field.disabled = initial || readOnly;
+    logSave.hidden = initial || readOnly;
+    logDelete.hidden = !log || initial || readOnly;
     updateLossPreview(cut);
     weighDialog.showModal();
-    if (!initial) input.focus();
+    if (!initial && !readOnly) input.focus();
   }
 
   document.getElementById('sheet-open-weigh-in').addEventListener('click', () =>
     openWeighIn(state.cuts.find(item => item.id === state.selectedCutId)));
-  document.getElementById('sheet-history-list').addEventListener('click', event => {
-    const id = event.target.closest('[data-log-id]')?.dataset.logId;
+  document.getElementById('sheet-next-weigh-in').addEventListener('click', () =>
+    openWeighIn(state.cuts.find(item => item.id === state.selectedCutId)));
+  const historyList = document.getElementById('sheet-history-list');
+  let press;
+  let suppressTimelineClickUntil = 0;
+  function showHistoryLog(target, readOnly) {
+    const id = target.closest('[data-log-id]')?.dataset.logId;
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
     const log = id && cut?.logs.find(item => item.id === id);
-    if (log) openWeighIn(cut, log);
+    if (log && !weighDialog.open) openWeighIn(cut, log, readOnly);
+  }
+  function cancelHistoryPress() {
+    clearTimeout(press?.timer);
+    press = null;
+  }
+  historyList.addEventListener('pointerdown', event => {
+    const item = event.target.closest('[data-log-id]');
+    if (!item || event.button !== 0 || !event.isPrimary) return;
+    cancelHistoryPress();
+    const timer = setTimeout(() => {
+      if (!item.isConnected) return;
+      suppressTimelineClickUntil = Date.now() + 700;
+      showHistoryLog(item, false);
+    }, 500);
+    press = { timer, id: event.pointerId, x: event.clientX, y: event.clientY };
+  });
+  document.addEventListener('pointermove', event => {
+    if (press?.id !== event.pointerId || Math.hypot(event.clientX - press.x, event.clientY - press.y) < 10) return;
+    cancelHistoryPress();
+  });
+  for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, event => {
+    if (press?.id === event.pointerId) cancelHistoryPress();
+  });
+  historyList.addEventListener('contextmenu', event => {
+    if (!event.target.closest('[data-log-id]')) return;
+    event.preventDefault();
+    if (event.button === 2) showHistoryLog(event.target, false);
+  });
+  historyList.addEventListener('keydown', event => {
+    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+      event.preventDefault();
+      showHistoryLog(event.target, false);
+    }
+  });
+  historyList.addEventListener('click', event => {
+    if (Date.now() >= suppressTimelineClickUntil) showHistoryLog(event.target, true);
   });
   document.getElementById('sheet-cancel-weigh-in').addEventListener('click', () => weighDialog.close());
   logDelete.addEventListener('click', async () => {
@@ -2476,7 +2500,7 @@ function bindUIEvents() {
   document.getElementById('sheet-weight-form').addEventListener('submit', async event => {
     event.preventDefault();
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
-    if (!cut || isInitialWeightLog(editingLog) || logSave.disabled) return;
+    if (!cut || logSave.hidden || logSave.disabled) return;
     const entry = {
       weightG: document.getElementById('sheet-weight-input').valueAsNumber,
       loggedDate: document.getElementById('sheet-log-date').value || todayIsoDate(),

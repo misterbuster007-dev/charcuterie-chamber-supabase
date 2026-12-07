@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=inspector-timeline-polish" />
+  <link rel="stylesheet" href="./mobile.css?v=unified-inspector" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -111,8 +111,8 @@
 
       <div class="sheet-header-block">
         <div>
-          <div id="sheet-cut-badge" class="pill-badge">Active</div>
           <h2 id="sheet-cut-name" class="sheet-title">Select a Cut</h2>
+          <div id="sheet-cut-badge" class="pill-badge">Active</div>
           <p id="sheet-cut-meta" class="sheet-meta"></p>
         </div>
 </div>
@@ -124,9 +124,10 @@
 
 
       <div class="action-grid inspector-primary">
-        <button id="sheet-open-weigh-in" type="button" class="btn-primary" hidden>Log weigh-in</button>
-        <button id="btn-sheet-move-chamber" type="button" class="btn-secondary hidden">Move Chamber</button>
+        <button id="sheet-open-weigh-in" type="button" class="btn-primary" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14l2 10H3zM7 10a5 5 0 0 1 10 0m-5-3 2-2"/></svg><span>Log weigh-in</span></button>
+        <button id="btn-sheet-move-chamber" type="button" class="btn-secondary hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"/></svg><span>Move chamber</span></button>
       </div>
+      <button id="sheet-next-weigh-in" type="button" class="btn-secondary inspector-next" hidden></button>
       <!-- Weight History List -->
       <div class="card-box">
         <div class="section-kicker">Cut history</div>
@@ -905,6 +906,6 @@
         <button id="sheet-delete-weigh-in" type="button" class="btn-danger" hidden>Delete weigh-in</button>
       </form>
 </dialog>
-  <script type="module" src="./mobileApp.js?v=inspector-timeline-polish"></script>
+  <script type="module" src="./mobileApp.js?v=unified-inspector"></script>
 </body>
 </html>

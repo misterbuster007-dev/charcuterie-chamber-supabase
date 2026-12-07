@@ -1581,6 +1581,22 @@ body.is-dragging-cut .edge-guide {
   background: #475569;
 }
 
+#inspector-sheet .sheet-header-block { justify-content: center; text-align: center; }
+#inspector-sheet .sheet-title { font-size: clamp(20px, 5.6vw, 29px); text-wrap: balance; margin: 0 0 6px; }
+#sheet-cut-meta:empty { display: none; }
+.inspector-primary button:not([hidden]):not(.hidden) { display: flex; align-items: center; justify-content: center; gap: 7px; }
+.inspector-primary svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.inspector-timer-dates { display: flex; justify-content: space-between; gap: 8px; padding: 0 9px 10px; font-size: .78rem; }
+.inspector-timer-dates > div { display: grid; gap: 3px; }
+.inspector-timer-dates > div:last-child { text-align: right; }
+.inspector-timer-dates small, .inspector-estimate small { color: var(--muted); }
+.inspector-estimate > div { display: grid; gap: 3px; text-align: right; }
+.inspector-next { min-height: 42px; }
+.inspector-timer-editor > summary { cursor: pointer; font-size: .82rem; font-weight: 650; }
+.inspector-timer-editor[open] > summary { margin-bottom: 10px; }
+.cut-log-event small > span, .cut-log-target small > span { display: block; }
+.cut-log-strip { touch-action: pan-x; }
+#inspector-sheet .inspector-progress-stats strong { font-size: clamp(18px, 6vw, 30px); }
 .sheet-header-block {
   display: flex;
   justify-content: space-between;
