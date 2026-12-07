@@ -166,6 +166,22 @@ export function getLatestCutWeight(cut, logs = []) {
   return Number(cut?.start_weight_g ?? cut?.startWeight) || 0;
 }
 
+export function getCutEqRests(cut) {
+  const rests = cut?.eq_rests ?? [];
+  if (cut?.zone !== 'fridge' || normalizeFridgeStatus(cut.sheet_status) !== 'Mid-Cure EQ') return rests;
+  return rests.map(rest => {
+    if (rest.returned) return rest;
+    const started = cut.start_date || rest.started;
+    const oldDate = parseIsoDateOnly(rest.started);
+    const newDate = parseIsoDateOnly(started);
+    const shift = oldDate && newDate ? Math.round((oldDate - newDate) / 86400000) : 0;
+    return {
+      ...rest, started, scheduled: cut.ready_date || rest.scheduled,
+      remaining_days: rest.remaining_days > 0 ? Math.max(0, rest.remaining_days + shift) : rest.remaining_days,
+    };
+  });
+}
+
 export function computeCutMetrics(cut, logs = []) {
   const start = Number(cut?.start_weight_g ?? cut?.startWeight) || 1;
   const curr = getLatestCutWeight(cut, logs);
@@ -194,7 +210,7 @@ export function computeCutMetrics(cut, logs = []) {
   const sDate = parseIsoDateOnly(cut?.chamber_start_date || cut?.start_date || cut?.startDate);
   const lDate = parseIsoDateOnly(lastLogDateStr || cut?.start_date || cut?.startDate);
   const elapsedDays = sDate && lDate ? Math.max(0, Math.round((lDate - sDate) / 86400000)) : 0;
-  const rests = cut?.eq_rests ?? [];
+  const rests = getCutEqRests(cut);
   const pausedDays = rests.reduce((total, rest) => {
     const entered = parseIsoDateOnly(rest.started);
     const returned = parseIsoDateOnly(rest.returned || rest.scheduled);

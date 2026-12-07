@@ -9,8 +9,9 @@ import {
   normalizeFridgeStatus,
   getLatestCutWeight,
   computeCutMetrics,
+  getCutEqRests,
   isInitialWeightLog,
-} from './curingMath.js?v=inspector-chart';
+} from './curingMath.js?v=eq-edit-dates';
 
 function fermentationStartTimestamp(date, time) {
   if (!time && date === todayIsoDate()) return nowIsoTimestamp();
@@ -399,6 +400,10 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
   }
   const dateStr = hangDate || todayIsoDate();
   const fermIso = isFerment ? fermentationStartTimestamp(dateStr, fermentationStartTime) : null;
+  const openRest = getCutEqRests(cut).find(rest => !rest.returned);
+  if (!isFerment && openRest && dateStr < openRest.started) {
+    throw new Error('Return date must be on or after the EQ entry date.');
+  }
 
   const returningFromCuringRest = destZone === 'curing' && normalizeFridgeStatus(cut.sheet_status) === 'Mid-Cure EQ'
     && cut.eq_rests?.at(-1)?.from_zone !== 'fermentation';
@@ -411,7 +416,7 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
     status: 'active',
     sheet_status: isFerment ? 'Fermenting' : 'Curing',
     ...(destZone === 'curing' && cut.eq_rests?.some(rest => !rest.returned) ? {
-      eq_rests: cut.eq_rests.map(rest => rest.returned ? rest : { ...rest, returned: dateStr }),
+      eq_rests: getCutEqRests(cut).map(rest => rest.returned ? rest : { ...rest, returned: dateStr }),
     } : {}),
     start_date: keepBaseline ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
     chamber_start_date: keepBaseline ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,

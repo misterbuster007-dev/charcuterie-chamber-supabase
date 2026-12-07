@@ -1,4 +1,4 @@
-import { isInitialWeightLog, parseIsoDateOnly } from './curingMath.js?v=inspector-chart';
+import { getCutEqRests, isInitialWeightLog, parseIsoDateOnly } from './curingMath.js?v=eq-edit-dates';
 
 const day = 86400000;
 const dateValue = value => parseIsoDateOnly(value)?.getTime();
@@ -9,11 +9,11 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
   const logged = (cut.logs ?? []).map(log => ({
     time: dateValue(log.logged_date), value: Number(log.weight_g), log,
   })).filter(point => Number.isFinite(point.time) && point.value > 0).sort((a, b) => a.time - b.time);
-  const restEvents = cut.eq_rests ?? [];
+  const restEvents = getCutEqRests(cut);
   const rests = restEvents.map(rest => ({
     start: dateValue(rest.started), end: dateValue(rest.returned || rest.scheduled), value: Number(rest.weight),
     returned: Boolean(rest.returned),
-  })).filter(rest => Number.isFinite(rest.start) && Number.isFinite(rest.end) && rest.value > 0);
+  })).filter(rest => Number.isFinite(rest.start) && Number.isFinite(rest.end) && rest.end >= rest.start && rest.value > 0);
   const baseline = dateValue(cut.chamber_start_date);
   const graphLogs = Number.isFinite(baseline) ? logged.filter(point => point.time >= baseline) : logged;
   const graphRests = Number.isFinite(baseline) ? rests.filter(rest => rest.start >= baseline) : rests;
@@ -80,7 +80,7 @@ function drawChart(container, logged, rests, metrics, showForecast) {
   const origin = lastRest && lastRest.end >= latest.time
     ? { time: lastRest.end, value: lastRest.value } : latest;
   const finish = showForecast && metrics.remainingGrams > 0 ? metrics.estFinishDate?.getTime() : null;
-  const from = logged[0].time;
+  const from = Math.min(logged[0].time, ...rests.map(rest => rest.start));
   const to = Math.max(from + day, latest.time, finish || 0, ...rests.map(rest => rest.end));
   const weights = logged.map(point => point.value).concat(metrics.targetWeight, rests.map(rest => rest.value));
   const low = Math.min(...weights);
@@ -97,9 +97,9 @@ function drawChart(container, logged, rests, metrics, showForecast) {
     const value = high - (high - low) * i / 4;
     return `<path class="cut-chart-grid" d="M52 ${y(value)}H347"/><text x="46" y="${y(value) + 4}" text-anchor="end">${Math.round(value).toLocaleString()} g</text>`;
   }).join('');
-  const pauses = rests.map(rest => `<rect class="cut-chart-rest-band" x="${x(rest.start)}" y="24" width="${Math.max(1, x(rest.end) - x(rest.start))}" height="126"/>
-    <path class="cut-chart-rest" d="M${x(rest.start)} ${y(rest.value)}H${x(rest.end)}"/><circle class="cut-chart-return" cx="${x(rest.end)}" cy="${y(rest.value)}" r="4"/>`).join('');
-  const forecast = finish > origin.time ? `<path class="cut-chart-forecast" d="M${x(origin.time)} ${y(origin.value)}L${x(finish)} ${y(metrics.targetWeight)}"/>` : '';
+  const pauses = rests.map(rest => `<rect class="cut-chart-rest-band" x="${x(rest.start)}" y="24" width="${Math.max(1, x(rest.end) - x(rest.start))}" height="126"/>${x(rest.end) - x(rest.start) >= 55 ? `<text class="cut-chart-eq-label" x="${(x(rest.start) + x(rest.end)) / 2}" y="38" text-anchor="middle">EQ rest</text>` : ''}
+    <path class="cut-chart-rest" d="M${x(rest.start)} ${y(rest.value)}H${x(rest.end)}"/><circle class="cut-chart-return" cx="${x(rest.end)}" cy="${y(rest.value)}" r="4"><title>${rest.returned ? 'Returned' : 'Scheduled return'} · ${shortDate(rest.end)}</title></circle>`).join('');
+  const forecast = finish > origin.time ? `<path class="cut-chart-forecast" d="M${x(origin.time)} ${y(origin.value)}L${x(finish)} ${y(metrics.targetWeight)}"/>${x(finish) - x(origin.time) >= 70 ? `<text x="${(x(origin.time) + x(finish)) / 2}" y="${Math.max(38, (y(origin.value) + y(metrics.targetWeight)) / 2 - 9)}" text-anchor="middle">Forecast</text>` : ''}` : '';
   const ticks = Array.from({ length: Math.min(5, Math.max(2, Math.floor((to - from) / day) + 1)) }, (_, i) => i);
   const dates = ticks.map((_, i) => {
     const time = from + (to - from) * i / (ticks.length - 1);

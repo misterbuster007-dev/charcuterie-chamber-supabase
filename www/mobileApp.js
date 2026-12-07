@@ -16,7 +16,7 @@ import {
   completeCut,
   restoreCutToActive,
   createCutBatch,
-} from './core/api.js?v=inspector-chart';
+} from './core/api.js?v=eq-edit-dates';
 import {
   pad2,
   formatShortSlashedDate,
@@ -28,12 +28,13 @@ import {
   normalizeFridgeStatus,
   normalizeCutSilhouette,
   getLatestCutWeight,
+  getCutEqRests,
   computeCutMetrics,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
   getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=inspector-chart';
+} from './core/curingMath.js?v=eq-edit-dates';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -43,7 +44,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-telemetry-colors';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress } from './core/cutProgress.js?v=inspector-detail';
+import { renderCutProgress } from './core/cutProgress.js?v=eq-edit-dates';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';
 import { bindNotifications } from './core/notifications.js?v=inspector-chart';
@@ -769,7 +770,10 @@ function renderInspectorSheet() {
     document.getElementById('sheet-cut-meta').textContent = `${formatCureMethodName(cut.cure_method)} • ${sched.countdownLabel}`;
     document.getElementById('sheet-metrics-box').innerHTML = `
       <div class="summary-row"><span>Weight</span><strong class="mono">${latestW > 0 ? `${latestW}g` : '—'}</strong></div>
-      <div class="summary-row"><span>Start / Target</span><span class="mono">${cut.start_date || '—'} → ${cut.ready_date || '—'}</span></div>
+      <div class="inspector-stats">
+        <div><small>${cut.sheet_status === 'Mid-Cure EQ' ? 'Entered EQ' : 'Started'}</small><strong>${cut.start_date ? formatShortDate(cut.start_date) : '—'}</strong></div>
+        <div><small>${cut.sheet_status === 'Mid-Cure EQ' ? 'Scheduled return' : 'Target date'}</small><strong>${cut.ready_date ? formatShortDate(cut.ready_date) : '—'}</strong></div>
+      </div>
       ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${escapeCardName(cut.notes)}</div>` : ''}
     `;
       prepBtn.classList.remove('hidden');
@@ -1016,6 +1020,7 @@ function openInspectorSheet() {
 }
 
 function closeInspectorSheet(animated = true) {
+  document.getElementById('inspector-cut-actions').open = false;
   clearTimeout(state.sheetCloseTimer);
   state.sheetCloseTimer = null;
   const sheet = document.getElementById('inspector-sheet');
@@ -2030,7 +2035,14 @@ function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel
 function openPrepHangModalForCut(cut, presetZone = 'curing') {
   const latestW = getLatestCutWeight(cut, cut.logs);
   document.getElementById('prep-hang-subtitle').textContent = `${cut.name} • ${formatCureMethodName(cut.cure_method)}`;
-  document.getElementById('prep-hang-zone').value = presetZone;
+  const returning = cut.zone === 'fridge' && normalizeFridgeStatus(cut.sheet_status) === 'Mid-Cure EQ' && presetZone === 'curing';
+  const destination = document.getElementById('prep-hang-zone');
+  const weight = document.getElementById('prep-hang-weight');
+  destination.closest('label').classList.toggle('hidden', returning);
+  weight.closest('label').classList.toggle('hidden', returning);
+  weight.required = !returning;
+  document.getElementById('prep-hang-modal').querySelector('.modal-title').textContent = returning ? 'Return to Curing' : 'Prep & Hang';
+  destination.value = presetZone;
   syncChoicePicker('prep-hang-zone');
   document.getElementById('prep-hang-weight').value = latestW > 0 ? String(latestW) : '';
   document.getElementById('prep-hang-date').value = todayIsoDate();
@@ -2477,12 +2489,18 @@ function bindUIEvents() {
     }
   });
 
+  const cutActions = document.getElementById('inspector-cut-actions');
+  cutActions.closest('.sheet-panel').addEventListener('click', event => {
+    if (!cutActions.contains(event.target)) cutActions.open = false;
+  });
   document.getElementById('btn-sheet-edit-cut').addEventListener('click', () => {
+    cutActions.open = false;
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (cut) openEditModalForCut(cut);
   });
 
   document.getElementById('btn-sheet-delete-cut').addEventListener('click', async () => {
+    cutActions.open = false;
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (!cut) return;
     const confirmed = await openConfirmModal({
@@ -2784,6 +2802,17 @@ function bindUIEvents() {
         patch.green_weight_g = gw;
         patch.current_weight_g = gw;
         patch.ready_date = document.getElementById('edit-cut-ready-date').value || cut.ready_date;
+        if (normalizeFridgeStatus(cut.sheet_status) === 'Mid-Cure EQ') {
+          if (patch.start_date && patch.ready_date && patch.ready_date < patch.start_date) {
+            throw new Error('Scheduled return must be on or after the EQ entry date.');
+          }
+          const previousReturn = cut.eq_rests?.filter(rest => rest.returned).at(-1)?.returned;
+          const earliest = [cut.chamber_start_date, previousReturn].filter(Boolean).sort().at(-1);
+          if (earliest && patch.start_date < earliest) {
+            throw new Error('EQ entry cannot be before the first hang or previous EQ return.');
+          }
+          if (cut.eq_rests?.some(rest => !rest.returned)) patch.eq_rests = getCutEqRests({ ...cut, ...patch });
+        }
       } else {
         const sw = parseFloat(document.getElementById('edit-cut-start-weight').value);
         if (isNaN(sw) || sw <= 0) throw new Error('Starting weight must be greater than 0g.');

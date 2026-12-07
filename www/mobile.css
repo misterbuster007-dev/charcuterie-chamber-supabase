@@ -1555,6 +1555,15 @@ body.is-dragging-cut .edge-guide {
   animation: slideDownOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
+.sheet-handle-row .inspector-close { margin-right: auto; }
+.inspector-cut-actions { position: absolute; right: 0; z-index: 4; }
+.inspector-cut-actions summary { list-style: none; cursor: pointer; min-width: 40px; text-align: center; }
+.inspector-cut-actions summary::-webkit-details-marker { display: none; }
+.inspector-popover {
+  position: absolute; top: calc(100% + 6px); right: 0; width: max-content;
+  display: grid; gap: 5px; padding: 6px;
+  background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px;
+}
 .sheet-handle-row {
   position: relative;
   display: flex;
@@ -1662,6 +1671,7 @@ body.is-dragging-cut .edge-guide {
 .cut-chart-target { stroke: var(--muted); stroke-dasharray: 2 4; }
 .cut-chart-forecast, .cut-chart-rest { stroke-dasharray: 6 4; }
 .cut-chart-rest, .cut-chart-return { stroke: var(--sky); }
+.cut-progress-chart svg .cut-chart-eq-label { fill: var(--sky); }
 .cut-chart-rest-band { fill: var(--sky); opacity: .18; }
 .cut-chart-return { fill: var(--bg-card); stroke-width: 2; }
 .cut-chart-key { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 2px 8px; font-size: 11px; color: var(--muted); }

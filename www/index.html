@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=inspector-detail" />
+  <link rel="stylesheet" href="./mobile.css?v=inspector-eq-dates" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -99,7 +99,14 @@
     <div class="sheet-panel">
       <div class="sheet-handle-row">
         <div class="sheet-handle"></div>
-        <button id="btn-close-inspector-sheet" type="button" class="icon-btn-muted">Close</button>
+        <button id="btn-close-inspector-sheet" type="button" class="icon-btn-muted inspector-close">Close</button>
+        <details id="inspector-cut-actions" class="inspector-cut-actions">
+          <summary class="icon-btn-muted" aria-label="Cut actions">⋯</summary>
+          <div class="inspector-popover">
+            <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit cut</button>
+            <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete cut</button>
+          </div>
+        </details>
       </div>
 
       <div class="sheet-header-block">
@@ -130,9 +137,9 @@
       <div class="action-grid">
         <button id="btn-sheet-prep-hang" type="button" class="btn-sky hidden">Prep &amp; Hang</button>
 
-        <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit Cut</button>
+
         <button id="btn-sheet-pull-complete" type="button" class="btn-emerald">Pull / Complete</button>
-        <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete Cut</button>
+
       </div>
 
 
@@ -896,6 +903,6 @@
         <button type="submit" class="btn-primary w-full">Save weigh-in</button>
       </form>
 </dialog>
-  <script type="module" src="./mobileApp.js?v=inspector-detail"></script>
+  <script type="module" src="./mobileApp.js?v=inspector-eq-dates"></script>
 </body>
 </html>
