@@ -170,6 +170,21 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     status.textContent = 'Pairing code ready for 10 minutes.';
   });
 
+  const ewelink = field('chamber-settings-ewelink');
+  ewelink.addEventListener('click', async () => {
+    ewelink.disabled = true;
+    status.textContent = 'Opening eWeLink sign-in…';
+    try {
+      const { data, error } = await supabase.functions.invoke('ewelink-oauth', { body: {} });
+      if (error || !data?.url) throw new Error('Could not start eWeLink sign-in.');
+      window.location.assign(data.url);
+    } catch (error) {
+      status.textContent = error.message || 'Could not start eWeLink sign-in.';
+    } finally {
+      ewelink.disabled = false;
+    }
+  });
+
   field('chamber-settings-copy').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(code.value);
