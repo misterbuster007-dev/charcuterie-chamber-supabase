@@ -12,7 +12,7 @@ export function cutReminderSchedules(cuts, preferences) {
     if (cut.zone === 'fridge' && preferences.cuts) {
       const date = parseIsoDateOnly(cut.ready_date);
       at = date?.setHours(9, 0, 0, 0);
-      body = 'EQ Fridge target date. Check this cut.';
+      body = cut.sheet_status === 'Mid-Cure EQ' ? 'Mid-cure EQ is due. Open the cut to return it to Curing.' : 'EQ Fridge target date. Check this cut.';
     } else if (cut.zone === 'fermentation' && preferences.fermentation) {
       const start = getFermentationStart(cut);
       const hours = Number(cut.fermentation_target_hours) || 48;

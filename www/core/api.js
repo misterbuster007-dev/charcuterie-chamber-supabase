@@ -8,8 +8,9 @@ import {
   normalizeCutSilhouette,
   normalizeFridgeStatus,
   getLatestCutWeight,
+  computeCutMetrics,
   isInitialWeightLog,
-} from './curingMath.js?v=weight-history';
+} from './curingMath.js?v=inspector-chart';
 
 function fermentationStartTimestamp(date, time) {
   if (!time && date === todayIsoDate()) return nowIsoTimestamp();
@@ -399,16 +400,22 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
   const dateStr = hangDate || todayIsoDate();
   const fermIso = isFerment ? fermentationStartTimestamp(dateStr, fermentationStartTime) : null;
 
-  const hasHistory = Array.isArray(cut.logs) && cut.logs.length > 0 && Number(cut.start_weight_g) > 0;
+  const returningFromCuringRest = destZone === 'curing' && normalizeFridgeStatus(cut.sheet_status) === 'Mid-Cure EQ'
+    && cut.eq_rests?.at(-1)?.from_zone !== 'fermentation';
+  const keepBaseline = Number(cut.start_weight_g) > 0
+    && (returningFromCuringRest || cut.zone === destZone);
   const patch = {
     chamber_id: chamber?.id || null,
     stage: 'chamber',
     zone: destZone,
     status: 'active',
     sheet_status: isFerment ? 'Fermenting' : 'Curing',
-    start_date: hasHistory ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
-    chamber_start_date: hasHistory ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
-    start_weight_g: hasHistory ? Number(cut.start_weight_g) : w,
+    ...(destZone === 'curing' && cut.eq_rests?.some(rest => !rest.returned) ? {
+      eq_rests: cut.eq_rests.map(rest => rest.returned ? rest : { ...rest, returned: dateStr }),
+    } : {}),
+    start_date: keepBaseline ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
+    chamber_start_date: keepBaseline ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
+    start_weight_g: keepBaseline ? Number(cut.start_weight_g) : w,
     current_weight_g: w,
     target_min_pct: Math.min(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
     target_max_pct: Math.max(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
@@ -421,7 +428,7 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
   const updatedCut = await updateCut(cut.id, patch);
   let logs = Array.isArray(cut.logs) ? [...cut.logs] : [];
 
-  if (!hasHistory && w > 0) {
+  if (!keepBaseline && w > 0) {
     const { data: createdLog, error: logErr } = await supabase
       .from('weight_logs')
       .insert({
@@ -429,7 +436,7 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
         user_id: userId,
         logged_date: dateStr,
         weight_g: w,
-        note: 'Initial hang weight',
+        note: isFerment ? 'Initial fermentation weight' : 'Initial hang weight',
       })
       .select()
       .single();
@@ -444,8 +451,15 @@ export async function moveCutBetweenChambers(cut, destZone, chambers = []) {
   const targetZone = destZone === 'fermentation' ? 'fermentation' : 'curing';
   const isFerment = targetZone === 'fermentation';
   const chamber = chambers.find((c) => c.zone_key === targetZone);
+  if (cut.zone !== targetZone) {
+    return hangFridgeCutInChamber(cut, {
+      zone: targetZone,
+      targetMinPct: cut.target_min_pct,
+      targetMaxPct: cut.target_max_pct,
+      fermentationTargetHours: cut.fermentation_target_hours,
+    }, chambers);
+  }
   const fermStart = isFerment ? nowIsoTimestamp() : null;
-
   return updateCut(cut.id, {
     chamber_id: chamber?.id || null,
     stage: 'chamber',
@@ -462,6 +476,9 @@ export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, rea
   const latestW = getLatestCutWeight(cut, cut.logs);
   const startStr = todayIsoDate();
   const targetReady = readyDate || formatOffsetIsoDate(Math.max(1, Number(days) || 7));
+  const forecast = computeCutMetrics(cut, cut.logs).estFinishDate;
+  const start = parseDateFlexible(startStr);
+  const remainingDays = forecast && start ? Math.max(0, Math.round((forecast - start) / 86400000)) : null;
 
   return updateCut(cut.id, {
     chamber_id: fridgeChamber?.id || null,
@@ -469,6 +486,12 @@ export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, rea
     zone: 'fridge',
     status: 'active',
     cure_method: 'eq_vacuum',
+    ...(mode === 'eq_mid_cure' ? {
+      eq_rests: [...(cut.eq_rests ?? []).filter(rest => rest.returned), {
+        started: startStr, scheduled: targetReady, weight: latestW, from_zone: cut.zone,
+        remaining_days: remainingDays,
+      }],
+    } : {}),
     sheet_status: normalizeFridgeStatus(mode === 'eq_post_cure' ? 'Post-Cure EQ' : 'Mid-Cure EQ'),
     start_date: startStr,
     ready_date: targetReady,

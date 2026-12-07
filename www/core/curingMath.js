@@ -137,6 +137,7 @@ export function isInitialWeightLog(log) {
   const note = log?.note;
   return note === 'Initial weight logged'
     || note === 'Initial hang weight'
+    || note === 'Initial fermentation weight'
     || /^Hung after (eq_vacuum|dry_cure|wet_brine|EQ cure)$/.test(note || '');
 }
 
@@ -190,10 +191,18 @@ export function computeCutMetrics(cut, logs = []) {
     ? sortedLogs[sortedLogs.length - 1].logged_date
     : (cut?.start_date || cut?.startDate || '');
 
-  const sDate = parseIsoDateOnly(cut?.start_date || cut?.startDate);
+  const sDate = parseIsoDateOnly(cut?.chamber_start_date || cut?.start_date || cut?.startDate);
   const lDate = parseIsoDateOnly(lastLogDateStr || cut?.start_date || cut?.startDate);
   const elapsedDays = sDate && lDate ? Math.max(0, Math.round((lDate - sDate) / 86400000)) : 0;
-  const ratePctPerDay = elapsedDays >= 1 && lossPct > 0 ? lossPct / elapsedDays : 0;
+  const rests = cut?.eq_rests ?? [];
+  const pausedDays = rests.reduce((total, rest) => {
+    const entered = parseIsoDateOnly(rest.started);
+    const returned = parseIsoDateOnly(rest.returned || rest.scheduled);
+    if (!entered || !returned || !sDate || !lDate) return total;
+    return total + Math.max(0, Math.round((Math.min(lDate, returned) - Math.max(sDate, entered)) / 86400000));
+  }, 0);
+  const activeDays = elapsedDays - pausedDays;
+  const ratePctPerDay = activeDays >= 1 && lossPct > 0 ? lossPct / activeDays : 0;
   const remainingPct = Math.max(0, targetLossPct - lossPct);
 
   let estFinishText = 'Pending';
@@ -206,6 +215,14 @@ export function computeCutMetrics(cut, logs = []) {
     expectedFullDateText = lDate ? formatShortSlashedDate(lDate) : 'Target reached';
     estDaysLeft = 0;
     estFinishDate = lDate;
+  } else if (rests.at(-1)?.remaining_days > 0 &&
+    parseIsoDateOnly(rests.at(-1).returned || rests.at(-1).scheduled) >= lDate) {
+    const rest = rests.at(-1);
+    const resume = parseIsoDateOnly(rest.returned || rest.scheduled);
+    estDaysLeft = rest.remaining_days;
+    estFinishDate = new Date(resume.getFullYear(), resume.getMonth(), resume.getDate() + estDaysLeft);
+    expectedFullDateText = formatShortSlashedDate(estFinishDate);
+    estFinishText = expectedFullDateText + ' (~' + estDaysLeft + 'd curing)';
   } else if (ratePctPerDay > 0 && lDate) {
     estDaysLeft = Math.max(1, Math.round(remainingPct / ratePctPerDay));
     const estDate = new Date(lDate.getFullYear(), lDate.getMonth(), lDate.getDate() + estDaysLeft);

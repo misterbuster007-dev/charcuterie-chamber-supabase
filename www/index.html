@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=cut-list-percentage-pill" />
+  <link rel="stylesheet" href="./mobile.css?v=cut-inspector-chart" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -110,12 +110,17 @@
         </div>
 </div>
 
+      <div id="sheet-progress-chart" class="cut-progress-chart" hidden></div>
       <div id="sheet-metrics-box" class="metrics-box"></div>
       <button id="sheet-recipe-snapshot" type="button" class="btn-secondary" hidden>Recipe used</button>
 
-      <!-- Chamber Weight Logger Form (for curing/fermentation cuts) -->
+      <button id="sheet-open-weigh-in" type="button" class="btn-primary" hidden>Log weigh-in</button>
+      <!-- Weight entry -->
       <form id="sheet-weight-form" class="card-box stack-gap">
-        <div class="section-kicker">Log Weight (g)</div>
+        <div class="modal-head">
+          <h3 class="modal-title">Log weigh-in</h3>
+          <button id="sheet-cancel-weigh-in" type="button" class="icon-btn-muted">Cancel</button>
+        </div>
         <div class="two-col">
           <label class="field-label">
             <span>Weight (g)</span>
@@ -131,10 +136,11 @@
           <input id="sheet-log-note" type="text" class="input-field" placeholder="e.g., Day 12 check, firm texture" />
         </label>
         <div class="preview-row">
-          <span>Loss from start:</span>
+          <span>Weight to target · Loss</span>
           <strong id="sheet-loss-preview" class="mono text-amber">0.0g (0.0%)</strong>
         </div>
-        <button type="submit" class="btn-primary w-full">Save Weight Log</button>
+        <p id="sheet-last-weigh-in" class="sheet-meta"></p>
+        <button type="submit" class="btn-primary w-full">Save weigh-in</button>
       </form>
 
       <!-- Action Buttons -->
@@ -148,7 +154,7 @@
 
       <!-- Weight History List -->
       <div class="card-box">
-        <div class="section-kicker">Weight History</div>
+        <div class="section-kicker">Cut history</div>
         <div id="sheet-history-list" class="history-list"></div>
       </div>
 
@@ -887,6 +893,6 @@
     <button id="chamber-sort-direction" type="button" class="btn-secondary"></button>
     <form method="dialog"><button class="btn-primary">Done</button></form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=cut-list-percentage-pill"></script>
+  <script type="module" src="./mobileApp.js?v=cut-inspector-chart"></script>
 </body>
 </html>

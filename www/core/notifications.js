@@ -1,5 +1,5 @@
 import { computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, formatOffsetIsoDate } from './curingMath.js';
-import { bindPhoneReminders } from './phoneReminders.js?v=cut-reminder-icon';
+import { bindPhoneReminders } from './phoneReminders.js?v=inspector-chart';
 
 const rangePattern = /^\s*([-+]?\d+(?:[.,]\d+)?)\s*(?:°\s*[CF]|%)?\s*(?:[–—-]|to)\s*([-+]?\d+(?:[.,]\d+)?)\s*(°\s*[CF]|%\s*(?:RH)?)?\s*$/i;
 
@@ -22,7 +22,7 @@ export function collectNotifications({ cuts, chambers, getReadings, now = new Da
       const { daysRemaining, countdownLabel } = computeFridgeScheduleInfo(cut, today);
       if (daysRemaining !== null && daysRemaining <= 0) {
         alerts.push({ id: `fridge-${cut.id}-${cut.ready_date}`, kind: 'cuts', title: cut.name,
-          detail: `EQ Fridge · ${countdownLabel}`, zone: cut.zone, cutId: cut.id });
+          detail: cut.sheet_status === 'Mid-Cure EQ' ? 'Mid-cure EQ · Return to Curing' : `EQ Fridge · ${countdownLabel}`, zone: cut.zone, cutId: cut.id });
       }
     } else if (cut.zone === 'fermentation') {
       const timing = computeFermentationInfo(cut, now.getTime());

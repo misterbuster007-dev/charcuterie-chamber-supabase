@@ -16,7 +16,7 @@ import {
   completeCut,
   restoreCutToActive,
   createCutBatch,
-} from './core/api.js?v=batch-cuts';
+} from './core/api.js?v=inspector-chart';
 import {
   pad2,
   formatShortSlashedDate,
@@ -28,13 +28,12 @@ import {
   normalizeFridgeStatus,
   normalizeCutSilhouette,
   getLatestCutWeight,
-  isInitialWeightLog,
   computeCutMetrics,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
   getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=card-visual-audit';
+} from './core/curingMath.js?v=inspector-chart';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -44,9 +43,10 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-telemetry-colors';
 import { formatChamberRange } from './core/chamberRanges.js';
+import { renderCutProgress } from './core/cutProgress.js';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';
-import { bindNotifications } from './core/notifications.js?v=clear-alerts';
+import { bindNotifications } from './core/notifications.js?v=inspector-chart';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
 
@@ -710,6 +710,11 @@ function renderInspectorSheet() {
     ? state.cuts.filter((c) => c.status === 'completed')
     : state.cuts.filter((c) => c.status === 'active');
   const weightForm = document.getElementById('sheet-weight-form');
+  const weighButton = document.getElementById('sheet-open-weigh-in');
+  const chart = document.getElementById('sheet-progress-chart');
+  weightForm.classList.add('hidden');
+  weighButton.hidden = true;
+  chart.hidden = true;
   const prepBtn = document.getElementById('btn-sheet-prep-hang');
   const moveBtn = document.getElementById('btn-sheet-move-chamber');
   const pullBtn = document.getElementById('btn-sheet-pull-complete');
@@ -757,7 +762,7 @@ function renderInspectorSheet() {
       <div class="summary-row"><span>Final Weight</span><strong class="mono">${latestW > 0 ? `${latestW}g` : '—'}</strong></div>
       <div class="summary-row"><span>Start Weight</span><span class="mono">${cut.start_weight_g || '—'}g</span></div>
       <div class="summary-row"><span>Total Loss</span><span class="mono">${m.lossPct.toFixed(1)}%</span></div>
-      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${escapeCardName(cut.notes)}</div>` : ''}
     `;
     weightForm.classList.add('hidden');
     prepBtn.classList.add('hidden');
@@ -769,10 +774,11 @@ function renderInspectorSheet() {
     document.getElementById('sheet-metrics-box').innerHTML = `
       <div class="summary-row"><span>Weight</span><strong class="mono">${latestW > 0 ? `${latestW}g` : '—'}</strong></div>
       <div class="summary-row"><span>Start / Target</span><span class="mono">${cut.start_date || '—'} → ${cut.ready_date || '—'}</span></div>
-      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${escapeCardName(cut.notes)}</div>` : ''}
     `;
     weightForm.classList.add('hidden');
     prepBtn.classList.remove('hidden');
+    prepBtn.textContent = cut.sheet_status === 'Mid-Cure EQ' ? 'Return to Curing' : 'Prep & Hang';
     moveBtn.classList.add('hidden');
     pullBtn.textContent = 'Pull / Complete';
   } else if (cut.zone === 'fermentation') {
@@ -783,7 +789,7 @@ function renderInspectorSheet() {
       <div class="summary-row"><span>Target Duration</span><strong class="mono">${currentHours}h</strong></div>
       <div class="summary-row"><span>Timer Start</span><span class="mono">${ferment.startedText}</span></div>
       <div class="summary-row"><span>Target End</span><strong class="mono">${ferment.endDateText}</strong></div>
-      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${escapeCardName(cut.notes)}</div>` : ''}
     `;
 
     weightForm.classList.add('hidden');
@@ -801,13 +807,13 @@ function renderInspectorSheet() {
     document.getElementById('sheet-metrics-box').innerHTML = `
       <div class="summary-row"><span>Target (${m.targetLossPct}%)</span><strong class="mono">${m.targetWeight}g (rem ${m.remainingGrams}g)</strong></div>
       <div class="summary-row"><span>Est. Finish</span><span class="mono">${m.estFinishText}</span></div>
-      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${cut.notes}</div>` : ''}
+      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${escapeCardName(cut.notes)}</div>` : ''}
     `;
 
-    weightForm.classList.remove('hidden');
+    weighButton.hidden = false;
     prepBtn.classList.add('hidden');
     moveBtn.classList.remove('hidden');
-    moveBtn.textContent = 'Move to Ferment';
+    moveBtn.textContent = 'Move chamber';
     pullBtn.textContent = 'Pull / Complete';
 
     const weightInput = document.getElementById('sheet-weight-input');
@@ -818,21 +824,9 @@ function renderInspectorSheet() {
     updateLossPreview(cut);
   }
 
-  const logs = Array.isArray(cut.logs) ? [...cut.logs].reverse() : [];
   const histEl = document.getElementById('sheet-history-list');
-  histEl.innerHTML = logs.length
-    ? logs
-        .map(
-          (l) => `
-          <div class="history-row">
-            <span>${l.logged_date || ''} • <strong>${l.weight_g}g</strong></span>
-            ${isInitialWeightLog(l)
-              ? '<span class="history-start-label">Initial</span>'
-              : `<button type="button" class="mini-btn" data-del-log-id="${l.id}" data-cut-id="${cut.id}">Del</button>`}
-          </div>`
-        )
-        .join('')
-    : `<div class="cut-meta">No weight logs yet.</div>`;
+  const showTarget = isCompletedCut || cut.zone === 'curing' || cut.sheet_status === 'Mid-Cure EQ';
+  renderCutProgress(chart, histEl, cut, computeCutMetrics(cut, cut.logs), showTarget);
 
   histEl.querySelectorAll('[data-del-log-id]').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -961,9 +955,15 @@ function updateLossPreview(cut) {
     if (el) el.textContent = '0.0g (0.0%)';
     return;
   }
+  const metrics = computeCutMetrics(cut, cut.logs);
+  const last = cut.logs?.at(-1);
+  document.getElementById('sheet-last-weigh-in').textContent = last
+    ? 'Since ' + formatShortDate(last.logged_date) + ' weigh-in · ' +
+      (val - Number(last.weight_g) > 0 ? '+' : '') + (val - Number(last.weight_g)).toFixed(1) + ' g'
+    : '';
   const lost = +(start - val).toFixed(1);
   const pct = +((lost / start) * 100).toFixed(1);
-  el.textContent = `${lost.toFixed(1)}g (${pct.toFixed(1)}%)`;
+  el.textContent = `${Math.max(0, val - metrics.targetWeight).toFixed(1)} g · ${pct.toFixed(1)}%`;
 }
 
 function renderAll() {
@@ -2186,6 +2186,19 @@ function bindCutPickers() {
     });
   }
 
+  bindPicker('btn-sheet-move-chamber', 'Move chamber', () => {
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    const options = [{ label: 'EQ Fridge · Mid-cure rest', value: 'fridge' }];
+    if (cut?.zone === 'fermentation') options.push({ label: 'Curing Chamber', value: 'curing' });
+    else options.push({ label: 'Fermentation Chamber', value: 'fermentation' });
+    return [['', options]];
+  }, ({ value }) => {
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    if (!cut) return;
+    if (value === 'fridge') openPullModalForCut(cut, 'eq_mid_cure', { equalizationOnly: true });
+    else openPrepHangModalForCut(cut, value);
+  });
+
   function bindChoicePicker(selectId, heading) {
     const select = document.getElementById(selectId);
     const trigger = document.createElement('button');
@@ -2410,6 +2423,16 @@ function bindUIEvents() {
     updateLossPreview(cut);
   });
 
+  document.getElementById('sheet-open-weigh-in').addEventListener('click', () => {
+    const form = document.getElementById('sheet-weight-form');
+    form.classList.remove('hidden');
+    form.scrollIntoView({ block: 'nearest' });
+    document.getElementById('sheet-weight-input').focus();
+  });
+  document.getElementById('sheet-cancel-weigh-in').addEventListener('click', () => {
+    document.getElementById('sheet-weight-form').classList.add('hidden');
+    document.getElementById('sheet-open-weigh-in').focus();
+  });
   document.getElementById('sheet-weight-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
@@ -2432,12 +2455,6 @@ function bindUIEvents() {
     if (cut) openPrepHangModalForCut(cut, 'curing');
   });
 
-  document.getElementById('btn-sheet-move-chamber').addEventListener('click', () => {
-    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
-    if (!cut) return;
-    const nextZone = cut.zone === 'fermentation' ? 'curing' : 'fermentation';
-    openPrepHangModalForCut(cut, nextZone);
-  });
 
   document.getElementById('btn-sheet-pull-complete').addEventListener('click', async () => {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
@@ -2715,6 +2732,7 @@ function bindUIEvents() {
       pmEl?.classList.add('hidden');
       closeInspectorSheet(false);
 
+      const previousCut = { ...cut };
       cut.stage = 'fridge';
       cut.zone = 'fridge';
       cut.status = 'active';
@@ -2725,7 +2743,7 @@ function bindUIEvents() {
       state.selectedCutId = cut.id;
       renderAll();
 
-      await pullCutToFridge(cut, { mode, days, readyDate, notes }, state.chambers);
+      await pullCutToFridge(previousCut, { mode, days, readyDate, notes }, state.chambers);
       if (dropTargetId) {
         await placeCutAtTargetPosition(cut.id, 'fridge', dropTargetId, dropSide);
       }

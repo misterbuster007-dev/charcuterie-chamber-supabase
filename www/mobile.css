@@ -1626,16 +1626,41 @@ body.is-dragging-cut .edge-guide {
   margin-top: 8px;
 }
 
-#sheet-history-list {
-  --history-row-height: 40px;
-  max-height: calc(3 * var(--history-row-height) + 12px);
-  overflow-y: auto;
+#sheet-history-list { display: flex; flex-direction: row; align-items: flex-start; }
+.cut-log-strip { display: flex; flex: 1; min-width: 0; gap: 7px; overflow-x: auto; padding-bottom: 6px; }
+.cut-log-event, .cut-log-target {
+  display: grid;
+  gap: 4px;
+  flex: 0 0 94px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-card);
+  font-size: 12px;
 }
-
-#sheet-history-list .history-row {
-  flex: 0 0 var(--history-row-height);
-  padding-block: 4px;
+.cut-log-event summary, .cut-log-event > span { display: grid; gap: 4px; cursor: pointer; }
+.cut-log-event small, .cut-log-target small { color: var(--muted); }
+.cut-log-target { border-color: var(--chamber-temperature); color: var(--chamber-temperature); }
+.cut-progress-chart {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg-card);
+  padding: 8px;
 }
+.cut-progress-chart h3 { margin: 4px 8px; font-size: 14px; }
+.cut-progress-chart svg { display: block; width: 100%; }
+.cut-progress-chart svg text { fill: var(--muted); font-size: 11px; }
+.cut-chart-grid { stroke: var(--muted); opacity: .35; }
+.cut-chart-actual, .cut-chart-target, .cut-chart-forecast, .cut-chart-rest { fill: none; stroke-width: 2; }
+.cut-chart-actual, .cut-chart-forecast { stroke: var(--chamber-temperature); }
+.cut-chart-point { fill: var(--chamber-temperature); }
+.cut-chart-target { stroke: var(--muted); stroke-dasharray: 2 4; }
+.cut-chart-forecast, .cut-chart-rest { stroke-dasharray: 6 4; }
+.cut-chart-rest, .cut-chart-return { stroke: var(--sky); }
+.cut-chart-rest-band { fill: var(--sky); opacity: .18; }
+.cut-chart-return { fill: var(--bg-card); stroke-width: 2; }
+.cut-chart-key { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 2px 8px; font-size: 11px; color: var(--muted); }
+.cut-chart-key span:first-child { color: var(--chamber-temperature); }
 
 .history-start-label {
   color: var(--muted);
