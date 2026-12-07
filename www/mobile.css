@@ -185,18 +185,49 @@
 .sensor-history-plot {
   position: relative;
   width: 100%;
-  aspect-ratio: 2 / 1;
+  aspect-ratio: 1.65 / 1;
 }
 
-#sensor-history-chart {
+.sensor-history-plot {
+  overflow-x: auto;
+  overflow-y: hidden;
+  border-radius: 12px;
+  background: var(--bg-card);
+}
+.sensor-history-plot::after {
+  content: "";
   position: absolute;
-  inset: 0;
+  inset: 0 auto auto 0;
+  width: var(--timeline-width, 100%);
+  height: 1px;
+  pointer-events: none;
+}
+#sensor-history-chart {
+  position: sticky;
+  left: 0;
   width: 100%;
   height: 100%;
 }
 
 .sensor-history-plot[aria-busy="true"] canvas { opacity: .4; }
-#sensor-history-status { min-height: 2.8em; margin: 0; }
+#sensor-history.app-dialog {
+  width: min(96vw, 680px);
+  max-width: none;
+  max-height: 92dvh;
+}
+#sensor-history-hint { margin: 0; }
+#sensor-history-status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#sensor-history-status > span {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+#sensor-history-status small { color: var(--muted); font-size: .72rem; }
+#sensor-history-status strong { color: var(--teal); font-size: clamp(.85rem, 3.7vw, 1.1rem); }
+#sensor-history-status > span:nth-child(2) strong { color: var(--sky); }
 .sensor-history-export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .sensor-history-export-actions [hidden] { display: none; }
 

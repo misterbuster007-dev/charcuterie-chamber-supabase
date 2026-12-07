@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=cellar-and-cards" />
+  <link rel="stylesheet" href="./mobile.css?v=chamber-history-scroll" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -785,10 +785,11 @@
       <button type="button" class="btn-secondary" data-history-days="7">7 days</button>
       <button type="button" class="btn-secondary" data-history-days="30">30 days</button>
     </div>
-    <div id="sensor-history-plot" class="sensor-history-plot">
+    <div id="sensor-history-plot" class="sensor-history-plot" tabindex="0" aria-label="Scrollable history chart">
       <canvas id="sensor-history-chart" width="640" height="370" aria-label="Temperature and humidity over time" role="img" hidden></canvas>
     </div>
-    <p id="sensor-history-status" class="sheet-meta" role="status"></p>
+    <p id="sensor-history-hint" class="sheet-meta"></p>
+    <div id="sensor-history-status" role="status"></div>
     <div class="sensor-history-export-actions">
       <button id="sensor-history-export" type="button" class="btn-secondary" disabled>Save CSV</button>
       <button id="sensor-history-share" type="button" class="btn-secondary" disabled hidden>Share CSV</button>
@@ -873,6 +874,6 @@
     <button id="chamber-sort-direction" type="button" class="btn-secondary"></button>
     <form method="dialog"><button class="btn-primary">Done</button></form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=chamber-history-averages"></script>
+  <script type="module" src="./mobileApp.js?v=chamber-history-scroll"></script>
 </body>
 </html>

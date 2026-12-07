@@ -23,6 +23,8 @@ export function bindSensorHistory() {
   let rows = [];
   let request = 0;
   let chamberRanges;
+  let timeline;
+  let frame;
   let readingKey;
   let maxGap = fiveMinutes * 1.5;
   const native = window.Capacitor?.isNativePlatform?.() === true;
@@ -50,7 +52,7 @@ export function bindSensorHistory() {
     }));
   }
 
-  function draw(from, to, series, gap = maxGap) {
+  function draw(from, to, series, gap = maxGap, bounds = {}) {
     const ctx = chart.getContext('2d');
     const colors = getComputedStyle(document.documentElement);
     const { width, height } = chart;
@@ -63,7 +65,7 @@ export function bindSensorHistory() {
     const tracks = Object.entries(series).filter(([, values]) => values.length).map(([metric, values]) => {
       const rawRange = metric === 'temperature' ? chamberRanges?.temp_range : chamberRanges?.humidity_range;
       const range = rawRange?.match(/^\s*(-?\d+(?:\.\d+)?)\s*[-–—]\s*(-?\d+(?:\.\d+)?)/u)?.slice(1).map(Number);
-      const points = values.map(row => row[1]).concat(range ?? []);
+      const points = (bounds[metric] ?? values.map(row => row[1])).concat(range ?? []);
       const center = metric === 'temperature' ? 10 : 80;
       const step = metric === 'temperature' ? 2 : 5;
       const span = Math.max(2 * step, ...points.map(value => Math.ceil(Math.abs(value - center) / (2 * step)) * 2 * step));
@@ -81,12 +83,12 @@ export function bindSensorHistory() {
       ctx.globalAlpha = 1;
     }
 
-    ctx.font = '18px system-ui';
+    ctx.font = '16px system-ui';
     ctx.strokeStyle = style('--border');
     ctx.lineWidth = 1;
-    for (let index = 0; index <= 4; index++) {
-      const row = top + (bottom - top) * index / 4;
-      const column = left + plotWidth * index / 4;
+    for (let index = 0; index <= 8; index++) {
+      const row = top + (bottom - top) * index / 8;
+      const column = left + plotWidth * index / 8;
       ctx.beginPath();
       ctx.moveTo(left, row);
       ctx.lineTo(left + plotWidth, row);
@@ -94,10 +96,10 @@ export function bindSensorHistory() {
       ctx.lineTo(column, bottom);
       ctx.stroke();
       for (const track of tracks) {
-        const tick = track.high - (track.high - track.low) * index / 4;
+        const tick = track.high - (track.high - track.low) * index / 8;
         ctx.fillStyle = track.color;
         ctx.textAlign = track.metric === 'temperature' ? 'right' : 'left';
-        ctx.fillText(`${Number(tick.toFixed(1))}${track.metric === 'temperature' ? '°' : '%'}`,
+        ctx.fillText(track.metric === 'temperature' ? tick.toFixed(1) + '°C' : Number(tick.toFixed(1)) + '%',
           track.metric === 'temperature' ? left - 8 : right + 8, row + 6);
       }
     }
@@ -105,8 +107,10 @@ export function bindSensorHistory() {
     const format = new Intl.DateTimeFormat(undefined, days === 1
       ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' });
     ctx.fillStyle = style('--muted');
-    for (const [ratio, alignment] of [[0, 'left'], [0.5, 'center'], [1, 'right']]) {
-      ctx.textAlign = alignment;
+    ctx.textAlign = 'center';
+    const bottomTicks = days === 7 ? 6 : 4;
+    for (let index = 0; index <= bottomTicks; index++) {
+      const ratio = index / bottomTicks;
       ctx.fillText(format.format(from + (to - from) * ratio), left + plotWidth * ratio, height - 13);
     }
     ctx.textAlign = 'left';
@@ -142,6 +146,23 @@ export function bindSensorHistory() {
     }
   }
 
+  function drawToday() {
+    if (!timeline || days !== 1) return;
+    const { from, to, series, windowSize, bounds } = timeline;
+    const maxScroll = plot.scrollWidth - plot.clientWidth;
+    const offset = maxScroll > 0 ? (to - from - windowSize) * plot.scrollLeft / maxScroll : 0;
+    const start = from + Math.max(0, offset);
+    const end = start + windowSize;
+    const visible = Object.fromEntries(Object.entries(series).map(([metric, values]) =>
+      [metric, values.filter(([time]) => Date.parse(time) >= start && Date.parse(time) <= end)]));
+    draw(start, end, visible, maxGap, bounds);
+  }
+
+  plot.addEventListener('scroll', () => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(drawToday);
+  }, { passive: true });
+
   async function load(background = false) {
     const current = ++request;
     if (!background) {
@@ -171,6 +192,10 @@ export function bindSensorHistory() {
     plot.setAttribute('aria-busy', 'false');
     const series = Object.fromEntries(results.map(([metric, values]) => [metric, values]));
     rows = series[kind];
+    const previousOffset = plot.scrollLeft;
+    const wasAtEnd = plot.scrollWidth - plot.clientWidth - plot.scrollLeft < 4;
+    timeline = null;
+    plot.style.removeProperty('--timeline-width');
     const hasReadings = results.some(([, values]) => values.length);
     chart.hidden = !hasReadings;
     if (!hasReadings) {
@@ -178,14 +203,23 @@ export function bindSensorHistory() {
         ? 'Could not load sensor history.' : 'No readings recorded in this range yet.';
       return;
     }
-    status.textContent = results.map(([metric, points, error]) => {
-      if (error || !points.length) return `${labels[metric].title}: no history`;
+    const rangeLabel = days === 1 ? 'Today’s range' : days + '-day range';
+    status.replaceChildren(...results.map(([metric, points, error]) => {
+      const card = document.createElement('span');
+      const heading = document.createElement('small');
+      heading.textContent = labels[metric].title + ' · ' + rangeLabel;
+      const reading = document.createElement('strong');
       const values = points.map(row => row[1]);
-      return `${labels[metric].title}: ${Math.min(...values)}–${Math.max(...values)}${labels[metric].unit}`;
-    }).join(' · ');
+      reading.textContent = error || !values.length ? 'Unavailable'
+        : Math.min(...values).toFixed(1) + '–' + Math.max(...values).toFixed(1) + labels[metric].unit;
+      card.append(heading, reading);
+      return card;
+    }));
+    const hint = field('sensor-history-hint');
+    const intervalHours = days === 7 ? 1 : days === 30 ? 6 : 0;
+    hint.textContent = intervalHours ? intervalHours + '-hour averages' : 'Swipe the chart to see earlier readings';
     exportButton.disabled = !rows.length;
     shareButton.disabled = !rows.length;
-    const intervalHours = days === 7 ? 1 : days === 30 ? 6 : 0;
     if (intervalHours) {
       const interval = intervalHours * 3600000;
       const averages = Object.fromEntries(Object.entries(series).map(([metric, values]) => {
@@ -200,10 +234,21 @@ export function bindSensorHistory() {
         return [metric, Array.from(buckets, ([start, { sum, count }]) =>
           [new Date(start).toISOString(), sum / count])];
       }));
-      status.textContent = intervalHours + 'h averages · ' + status.textContent;
       draw(since.getTime(), now.getTime(), averages, interval * 1.5);
     } else {
-      draw(since.getTime(), now.getTime(), series);
+      const from = since.getTime();
+      const to = now.getTime();
+      const duration = Math.max(fiveMinutes, to - from);
+      const windowSize = Math.min(4 * 3600000, duration);
+      const bounds = Object.fromEntries(Object.entries(series).map(([metric, readings]) => {
+        const values = readings.map(row => row[1]);
+        return [metric, values.length ? [Math.min(...values), Math.max(...values)] : []];
+      }));
+      timeline = { from, to: from + duration, windowSize, series, bounds };
+      plot.style.setProperty('--timeline-width', (duration / windowSize * 100) + '%');
+      plot.scrollLeft = !background || wasAtEnd ? plot.scrollWidth : previousOffset;
+      if (duration <= windowSize) hint.textContent = 'Individual readings';
+      drawToday();
     }
   }
 
