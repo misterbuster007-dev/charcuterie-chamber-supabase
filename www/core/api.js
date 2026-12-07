@@ -11,7 +11,8 @@ import {
   computeCutMetrics,
   getCutEqRests,
   isInitialWeightLog,
-} from './curingMath.js?v=inspector-polish';
+  hasCuringBaseline,
+} from './curingMath.js?v=inspector-followup';
 
 function fermentationStartTimestamp(date, time) {
   if (!time && date === todayIsoDate()) return nowIsoTimestamp();
@@ -233,7 +234,7 @@ export async function createCut(input, chambers = []) {
   return { ...createdCut, logs: createdLogs };
 }
 
-export async function updateCut(cutId, patch) {
+export async function updateCut(cutId, patch, { expectedUpdatedAt } = {}) {
   const userId = await requireUserId();
   const safePatch = { ...patch };
   const rawFermHours = safePatch.fermentation_target_hours ?? safePatch.fermentationTargetHours;
@@ -247,16 +248,21 @@ export async function updateCut(cutId, patch) {
     }
   }
 
-  const { data, error } = await supabase
+  let query = supabase
     .from('cuts')
     .update({
       ...safePatch,
       updated_at: new Date().toISOString(),
     })
     .eq('id', cutId)
-    .eq('user_id', userId)
-    .select()
-    .single();
+    .eq('user_id', userId);
+  if (expectedUpdatedAt !== undefined) {
+    query = expectedUpdatedAt === null ? query.is('updated_at', null) : query.eq('updated_at', expectedUpdatedAt);
+  }
+  const { data, error } = await query.select().single();
+  if (expectedUpdatedAt !== undefined && error?.code === 'PGRST116') {
+    throw new Error('This cut changed. Reopen its history and try again.');
+  }
   if (error) throw error;
   return data;
 }
@@ -406,9 +412,10 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
   }
 
   const returningFromCuringRest = destZone === 'curing' && normalizeFridgeStatus(cut.sheet_status) === 'Mid-Cure EQ'
-    && cut.eq_rests?.at(-1)?.from_zone !== 'fermentation';
+    && (openRest?.from_zone === 'curing' || (!openRest?.from_zone && hasCuringBaseline(cut)));
+  const resumingCuring = cut.status === 'completed' && destZone === 'curing' && hasCuringBaseline(cut);
   const keepBaseline = Number(cut.start_weight_g) > 0
-    && (returningFromCuringRest || cut.zone === destZone);
+    && (returningFromCuringRest || resumingCuring || (cut.zone === destZone && cut.status !== 'completed'));
   const patch = {
     chamber_id: chamber?.id || null,
     stage: 'chamber',
@@ -417,13 +424,14 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
     sheet_status: isFerment ? 'Fermenting' : 'Curing',
     ...(destZone === 'curing' && cut.eq_rests?.some(rest => !rest.returned) ? {
       eq_rests: getCutEqRests(cut).map(rest => rest.returned ? rest : { ...rest, returned: dateStr }),
+      ...(cut.next_weigh_in_date ? { next_weigh_in_date: null } : {}),
     } : {}),
     start_date: keepBaseline ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
     chamber_start_date: keepBaseline ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
     start_weight_g: keepBaseline ? Number(cut.start_weight_g) : w,
     current_weight_g: w,
-    target_min_pct: Math.min(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
-    target_max_pct: Math.max(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
+    target_min_pct: resumingCuring || returningFromCuringRest ? cut.target_min_pct : Math.min(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
+    target_max_pct: resumingCuring || returningFromCuringRest ? cut.target_max_pct : Math.max(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
     fermentation_target_hours: Math.max(1, Number(fermentationTargetHours ?? cut.fermentation_target_hours) || 48),
     fermentation_started_at: fermIso,
     last_fermentation_started_at: fermIso || cut.last_fermentation_started_at || null,
@@ -446,7 +454,7 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
       .select()
       .single();
     if (logErr) throw logErr;
-    logs = [createdLog];
+    logs.push(createdLog);
   }
 
   return { ...updatedCut, logs };
@@ -493,7 +501,8 @@ export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, rea
     cure_method: 'eq_vacuum',
     ...(mode === 'eq_mid_cure' ? {
       eq_rests: [...(cut.eq_rests ?? []).filter(rest => rest.returned), {
-        started: startStr, scheduled: targetReady, weight: latestW, from_zone: cut.zone,
+        started: startStr, scheduled: targetReady, weight: latestW,
+        from_zone: cut.status === 'completed' && hasCuringBaseline(cut) ? 'curing' : cut.zone,
         remaining_days: remainingDays,
       }],
     } : {}),
@@ -514,7 +523,6 @@ export async function completeCut(cut, notes = '') {
   const latestW = getLatestCutWeight(cut, cut.logs);
   const patch = {
     status: 'completed',
-    sheet_status: 'Completed',
     current_weight_g: latestW > 0 ? latestW : (Number(cut.current_weight_g) || 0),
     green_weight_g: cut.stage === 'fridge' && latestW > 0 ? latestW : (Number(cut.green_weight_g) || 0),
     notes: notes ? String(notes).trim() : (cut.notes || ''),

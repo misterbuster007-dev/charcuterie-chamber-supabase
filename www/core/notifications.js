@@ -1,4 +1,4 @@
-import { computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, formatOffsetIsoDate } from './curingMath.js';
+import { computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, formatOffsetIsoDate, suggestedWeighInDate } from './curingMath.js?v=inspector-followup';
 import { bindPhoneReminders } from './phoneReminders.js?v=inspector-chart';
 
 const rangePattern = /^\s*([-+]?\d+(?:[.,]\d+)?)\s*(?:°\s*[CF]|%)?\s*(?:[–—-]|to)\s*([-+]?\d+(?:[.,]\d+)?)\s*(°\s*[CF]|%\s*(?:RH)?)?\s*$/i;
@@ -32,6 +32,11 @@ export function collectNotifications({ cuts, chambers, getReadings, now = new Da
       }
     } else if (cut.zone === 'curing') {
       const metrics = computeCutMetrics(cut, cut.logs);
+      const weighIn = suggestedWeighInDate(cut, metrics);
+      if (weighIn && weighIn <= today) {
+        alerts.push({ id: `weigh-in-${cut.id}-${weighIn}`, kind: 'cuts', title: cut.name,
+          detail: weighIn === today ? 'Weigh-in due today' : 'Weigh-in overdue', zone: cut.zone, cutId: cut.id });
+      }
       if (metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin) {
         const over = metrics.lossMax > 0 && metrics.lossPct > metrics.lossMax;
         alerts.push({ id: `curing-${cut.id}-${cut.start_date}-${over ? 'over' : 'target'}`, kind: 'cuts',

@@ -300,7 +300,6 @@ export function bindSensorHistory() {
       card.append(icon, copy);
       return card;
     }));
-    const hint = field('sensor-history-hint');
     const intervalHours = days === 7 ? 1 : days === 30 ? 6 : 0;
     const interval = intervalHours * 3600000;
     let chartSeries = series;
@@ -336,8 +335,6 @@ export function bindSensorHistory() {
     };
     plot.style.setProperty('--timeline-width', (duration / windowSize * 100) + '%');
     plot.scrollLeft = !background || wasAtEnd ? plot.scrollWidth : previousOffset;
-    hint.textContent = (intervalHours ? intervalHours + 'h averages' : 'Individual readings') +
-      ' · Dashed guides show period averages' + (duration > windowSize ? ' · Swipe for earlier' : '');
     drawWindow();
   }
 

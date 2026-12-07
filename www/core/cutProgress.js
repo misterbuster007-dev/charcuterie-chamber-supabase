@@ -13,7 +13,8 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
   })).filter(point => Number.isFinite(point.time) && point.value > 0).sort((a, b) => a.time - b.time);
   const baseline = dateValue(cut.chamber_start_date);
   const restEvents = getCutEqRests(cut);
-  const rests = restEvents.map(rest => ({
+  const rests = restEvents.map((rest, index) => ({
+    index,
     start: dateValue(rest.started), end: dateValue(rest.returned || rest.scheduled), value: logged.findLast(point => point.time <= dateValue(rest.started) && point.time >= (baseline ?? -Infinity))?.value || startWeight || Number(rest.weight),
     returned: Boolean(rest.returned),
   })).filter(rest => Number.isFinite(rest.start) && Number.isFinite(rest.end) && rest.end >= rest.start && rest.value > 0);
@@ -35,8 +36,15 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
   const events = logged.map(point => ({ ...point, date: shortDate(point.time), description: weight(point.value) }));
   if (Number.isFinite(baseline) && startWeight > 0 && !baselineLog) events.push({ time: baseline, date: shortDate(baseline), description: weight(startWeight), isBaseline: true });
   for (const rest of rests) {
-    events.push({ time: rest.start, date: shortDate(rest.start), description: 'Entered mid-cure EQ' });
-    events.push({ time: rest.end, date: shortDate(rest.end), description: rest.returned ? 'Returned to curing' : 'Scheduled return' });
+    const restIndex = rest.returned ? rest.index : undefined;
+    events.push({ time: rest.start, date: shortDate(rest.start), description: 'Entered mid-cure EQ', restIndex });
+    events.push({ time: rest.end, date: shortDate(rest.end), description: rest.returned ? 'Returned to curing' : 'Scheduled return', restIndex });
+  }
+  if (!showTarget && cut.zone === 'fridge') {
+    for (const [value, description] of [[cut.start_date, 'Entered EQ'], [cut.ready_date, 'Scheduled next step']]) {
+      const time = dateValue(value);
+      if (Number.isFinite(time)) events.push({ time, date: shortDate(time), description });
+    }
   }
   const fermentation = Date.parse(cut.last_fermentation_started_at);
   if (cut.zone === 'curing' && Number.isFinite(fermentation) && Number.isFinite(baseline) && fermentation < baseline + day) {
@@ -46,12 +54,16 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
   events.sort((a, b) => a.time - b.time);
   const latestLog = logged.at(-1)?.log;
   for (const event of events) {
-    const item = document.createElement(event.log ? 'button' : 'div');
+    const item = document.createElement(event.log || event.restIndex != null ? 'button' : 'div');
     item.className = event.isBaseline ? 'cut-log-event is-baseline' : 'cut-log-event';
     if (event.log) {
       item.type = 'button';
       item.dataset.logId = event.log.id;
       if (event.log === latestLog) item.classList.add('is-latest');
+    }
+    if (event.restIndex != null) {
+      item.type = 'button';
+      item.dataset.restIndex = event.restIndex;
     }
     const date = document.createElement('small');
     date.textContent = event.date;

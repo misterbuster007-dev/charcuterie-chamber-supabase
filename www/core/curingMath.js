@@ -146,6 +146,30 @@ export function currentBaselineLog(cut, logs = []) {
   return start ? logs.findLast(log => log.logged_date === start && isInitialWeightLog(log)) : undefined;
 }
 
+export function hasCuringBaseline(cut) {
+  if (!(Number(cut.start_weight_g) > 0) || cut.zone === 'fermentation') return false;
+  if (cut.zone === 'curing') return Boolean(cut.chamber_start_date || cut.start_date);
+  if (!cut.chamber_start_date) return false;
+  const baseline = currentBaselineLog(cut, cut.logs);
+  if (baseline?.note === 'Initial fermentation weight') return false;
+  if (baseline?.note === 'Initial hang weight' || /^Hung after /.test(baseline?.note || '')) return true;
+  return cut.last_fermentation_started_at?.slice(0, 10) !== cut.chamber_start_date;
+}
+
+export function suggestedWeighInDate(cut, metrics) {
+  if (cut.zone !== 'curing' || metrics.lossPct >= metrics.lossMin) return null;
+  const logged = cut.logs?.at(-1)?.logged_date || cut.chamber_start_date || cut.start_date;
+  const returned = getCutEqRests(cut).map(rest => rest.returned).filter(Boolean).sort().at(-1);
+  if (parseIsoDateOnly(cut.next_weigh_in_date) && (!returned || cut.next_weigh_in_date > returned)) {
+    return cut.next_weigh_in_date;
+  }
+  const anchor = parseIsoDateOnly(returned && (!logged || returned > logged) ? returned : logged);
+  if (!anchor) return null;
+  const trend = metrics.ratePctPerDay > 0 && (cut.logs?.length ?? 0) > 1;
+  const daysToRange = (metrics.lossMin - metrics.lossPct) / metrics.ratePctPerDay;
+  return formatOffsetIsoDate(!trend ? 4 : daysToRange <= 2 ? 1 : daysToRange <= 7 ? 2 : 5, anchor);
+}
+
 export function getLatestCutWeight(cut, logs = []) {
   if (Array.isArray(logs) && logs.length > 0) {
     const sorted = [...logs].sort((a, b) => {
@@ -250,7 +274,9 @@ export function computeCutMetrics(cut, logs = []) {
     estFinishText = expectedFullDateText + ' (~' + estDaysLeft + 'd curing)';
   } else if (ratePctPerDay > 0 && lDate) {
     estDaysLeft = Math.max(1, Math.round(remainingPct / ratePctPerDay));
-    const estDate = new Date(lDate.getFullYear(), lDate.getMonth(), lDate.getDate() + estDaysLeft);
+    const restEnd = parseIsoDateOnly(rests.at(-1)?.returned || rests.at(-1)?.scheduled);
+    const resume = restEnd && restEnd > lDate ? restEnd : lDate;
+    const estDate = new Date(resume.getFullYear(), resume.getMonth(), resume.getDate() + estDaysLeft);
     estFinishDate = estDate;
     const shortDate = formatShortSlashedDate(estDate);
     expectedFullDateText = shortDate;

@@ -14,9 +14,8 @@ import {
   hangFridgeCutInChamber,
   pullCutToFridge,
   completeCut,
-  restoreCutToActive,
   createCutBatch,
-} from './core/api.js?v=inspector-polish';
+} from './core/api.js?v=inspector-followup';
 import {
   pad2,
   formatShortSlashedDate,
@@ -29,6 +28,8 @@ import {
   normalizeCutSilhouette,
   getLatestCutWeight,
   getCutEqRests,
+  hasCuringBaseline,
+  suggestedWeighInDate,
   currentBaselineLog,
   isInitialWeightLog,
   computeCutMetrics,
@@ -36,7 +37,7 @@ import {
   computeFermentationInfo,
   getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=inspector-polish';
+} from './core/curingMath.js?v=inspector-followup';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -44,12 +45,12 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-telemetry-colors';
+import { bindChamberSettings } from './core/chamberSettings.js?v=inspector-followup';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=unified-inspector';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=inspector-followup';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';
-import { bindNotifications } from './core/notifications.js?v=inspector-chart';
+import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
 
@@ -715,6 +716,8 @@ function renderInspectorSheet() {
   const history = byId('sheet-history-list');
   const weigh = byId('sheet-open-weigh-in');
   const next = byId('sheet-next-weigh-in');
+  const adjustWeighIn = byId('sheet-adjust-weigh-in');
+  adjustWeighIn.hidden = true;
   const prep = byId('btn-sheet-prep-hang');
   const move = byId('btn-sheet-move-chamber');
   const pull = byId('btn-sheet-pull-complete');
@@ -745,15 +748,17 @@ function renderInspectorSheet() {
   const latest = getLatestCutWeight(cut, cut.logs);
   const stats = (left, leftLabel, right, rightLabel, over = false) => `<div class="inspector-stats inspector-progress-stats">
     <div><strong>${left}</strong><small>${leftLabel}</small></div>
-    <div><strong class="${over ? 'is-over-target' : ''}">${right}</strong><small>${rightLabel}</small></div></div>`;
+    <div class="${over ? 'is-over-target' : ''}"><strong>${right}</strong><small>${rightLabel}</small></div></div>`;
   const detail = (label, value, caption = '') => `<div class="inspector-estimate"><span>${label}</span><div><strong>${value}</strong>${caption ? `<small>${caption}</small>` : ''}</div></div>`;
   const calendar = date => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const loss = latest > 0 && cut.start_weight_g > 0 ? metrics.lossPct.toFixed(1) + '%' : '—';
   byId('sheet-cut-badge').textContent = completed ? 'Completed' : fridge ? status : ferment ? 'Fermentation' : 'Curing';
-  pull.textContent = completed ? 'Restore cut' : fridge && status === 'Post-Cure EQ' ? 'Complete cut' : 'Pull / Complete';
+  pull.classList.toggle('hidden', completed || mid);
+  pull.textContent = fridge ? 'Complete cut' : 'Pull / Complete';
 
   renderCutProgress(chart, history, cut, metrics, completed || (!ferment && !fridge) || mid);
   if (completed) {
+    move.classList.remove('hidden');
     const completedOn = parseDateFlexible(cut.completed_at);
     metricsBox.innerHTML = stats(latest > 0 ? latest + ' g' : '—', 'Final weight', loss, 'Total loss')
       + detail('Starting weight', cut.start_weight_g > 0 ? cut.start_weight_g + ' g' : '—')
@@ -780,7 +785,7 @@ function renderInspectorSheet() {
     const end = start && new Date(start.getTime() + timing.targetHours * 3600000);
     renderStageTimer(chart, { title: 'Fermentation timer', start, end, startLabel: 'Started', endLabel: 'Check due' });
     metricsBox.innerHTML = stats(start ? timing.elapsedHours.toFixed(1) + ' h' : '—', 'Elapsed',
-      start ? (timing.overdueHours || timing.remainingHours).toFixed(1) + ' h' : '—', timing.overdueHours ? 'Overdue' : 'Until check');
+      start ? (timing.overdueHours || timing.remainingHours).toFixed(1) + ' h' : '—', timing.overdueHours ? 'Overdue' : 'Until check', timing.overdueHours > 0);
     move.classList.remove('hidden');
     move.querySelector('span').textContent = 'Move chamber';
     renderFermentationEditor(cut, timing.targetHours);
@@ -798,12 +803,16 @@ function renderInspectorSheet() {
     weigh.hidden = false;
     move.classList.remove('hidden');
     move.querySelector('span').textContent = 'Move chamber';
-    const latestLog = cut.logs?.at(-1)?.logged_date || cut.chamber_start_date || cut.start_date;
-    const lastDate = parseIsoDateOnly(latestLog);
-    if (lastDate && metrics.remainingGrams > 0) {
-      const suggestion = formatOffsetIsoDate(metrics.progressPct >= 75 ? 4 : 5, lastDate);
-      next.textContent = (suggestion < todayIsoDate() ? 'Weigh-in overdue' : 'Next weigh-in') + ' · ' + calendar(parseIsoDateOnly(suggestion));
+    const suggestion = suggestedWeighInDate(cut, metrics);
+    next.classList.remove('is-overdue');
+    if (metrics.lossPct >= metrics.lossMin) {
+      next.querySelector('span').textContent = 'Review cut';
       next.hidden = false;
+    } else if (suggestion) {
+      next.querySelector('span').textContent = (suggestion < todayIsoDate() ? 'Weigh-in overdue' : 'Next weigh-in') + ' · ' + calendar(parseIsoDateOnly(suggestion));
+      next.classList.toggle('is-overdue', suggestion < todayIsoDate());
+      next.hidden = false;
+      adjustWeighIn.hidden = false;
     }
   }
 }
@@ -828,19 +837,19 @@ function renderFermentationEditor(cut, currentHours) {
       <span>Fermentation Start</span>
       <input type="datetime-local" id="sheet-ferment-start-input" class="input-field mono" value="${localValue(savedStart)}">
     </label>
-    <button type="button" class="btn-secondary" id="btn-ferment-start-now">Start timer now</button>
     <div class="two-col">
       <label class="field-label">
         <span>Duration (hours)</span>
         <input type="number" id="sheet-ferment-hours-input" class="input-field mono" min="1" max="1000" step="1" value="${currentHours}">
       </label>
       <label class="field-label">
-        <span>Target End</span>
-        <input type="datetime-local" id="sheet-ferment-end-input" class="input-field mono">
+        <span>Check due</span>
+        <output id="sheet-ferment-end-input" class="input-field mono"></output>
       </label>
     </div>
     <div class="error-banner hidden" role="status" id="sheet-ferment-error"></div>
-    <button type="button" class="btn-primary w-full" id="btn-save-ferment-hours">Update Timer</button></div>
+    <button type="button" class="btn-primary w-full" id="btn-save-ferment-hours">Save timer changes</button>
+    <button type="button" class="btn-secondary" id="btn-ferment-start-now">Restart timer now</button></div>
   `;
 
   const startInput = editor.querySelector('#sheet-ferment-start-input');
@@ -856,36 +865,26 @@ function renderFermentationEditor(cut, currentHours) {
     const start = parseDateFlexible(startInput.value);
     const hours = hoursInput.valueAsNumber;
     endInput.value = start && Number.isInteger(hours) && hours >= 1 && hours <= 1000
-      ? localValue(new Date(start.getTime() + hours * 3600000))
-      : '';
+      ? new Date(start.getTime() + hours * 3600000).toLocaleString()
+      : '—';
     showError();
   };
   startInput.addEventListener('change', updateEnd);
   hoursInput.addEventListener('input', updateEnd);
-  editor.querySelector('#btn-ferment-start-now').addEventListener('click', () => {
+  editor.querySelector('#btn-ferment-start-now').addEventListener('click', async () => {
+    if (!await openConfirmModal({title: 'Restart fermentation timer?', message: 'Start a new countdown now using the saved duration?', confirmLabel: 'Restart timer'})) return;
     startInput.value = localValue(new Date());
+    hoursInput.value = String(currentHours);
     updateEnd();
+    saveButton.click();
   });
-  const updateDuration = () => {
-    const start = parseDateFlexible(startInput.value);
-    const end = parseDateFlexible(endInput.value);
-    const hours = start && end ? (end - start) / 3600000 : NaN;
-    if (!Number.isInteger(hours) || hours < 1 || hours > 1000) {
-      showError('Choose an end time 1–1,000 whole hours after the start.');
-      return false;
-    }
-    hoursInput.value = String(hours);
-    showError();
-    return true;
-  };
-  endInput.addEventListener('change', updateDuration);
   saveButton.addEventListener('click', async () => {
     if (!startInput.value) {
       showError('Set the fermentation start date and time.');
       return;
     }
-    if (!endInput.value || !updateDuration()) {
-      if (!endInput.value) showError('Enter a duration between 1 and 1,000 whole hours.');
+    if (!Number.isInteger(hoursInput.valueAsNumber) || hoursInput.valueAsNumber < 1 || hoursInput.valueAsNumber > 1000) {
+      showError('Enter a duration between 1 and 1,000 whole hours.');
       return;
     }
     const start = startInput.value === localValue(savedStart)
@@ -1890,25 +1889,12 @@ function bindGlobalDrag() {
       }
 
       if (cut.status === 'completed') {
-        if (cut.zone !== landedTab) {
-          state.selectedCutId = cut.id;
-          if (landedTab === 'fridge') {
-            openPullModalForCut(cut, 'eq_post_cure', { equalizationOnly: true, lockMode: true });
-          } else {
-            openPrepHangModalForCut(cut, landedTab);
-          }
-          return;
-        }
-        const confirmed = await openConfirmModal({
-          title: 'Restore completed cut?',
-          message: 'Restore "' + cut.name + '" to ' + getChamberMeta(landedTab).title + '?',
-          confirmLabel: 'Restore cut',
-        });
-        if (!confirmed) return;
-        await restoreCutToActive(cut, state.chambers);
-        state.activeTab = landedTab;
         state.selectedCutId = cut.id;
-        await refreshWorkspace();
+        if (landedTab === 'fridge') {
+          openPullModalForCut(cut, 'eq_post_cure', { equalizationOnly: true });
+        } else {
+          openPrepHangModalForCut(cut, landedTab);
+        }
         return;
       }
 
@@ -2016,13 +2002,21 @@ function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel
 function openPrepHangModalForCut(cut, presetZone = 'curing') {
   const latestW = getLatestCutWeight(cut, cut.logs);
   document.getElementById('prep-hang-subtitle').textContent = `${cut.name} • ${formatCureMethodName(cut.cure_method)}`;
-  const returning = cut.zone === 'fridge' && normalizeFridgeStatus(cut.sheet_status) === 'Mid-Cure EQ' && presetZone === 'curing';
+  const returning = presetZone === 'curing' && (
+    (cut.zone === 'fridge' && normalizeFridgeStatus(cut.sheet_status) === 'Mid-Cure EQ') ||
+    (cut.status === 'completed' && hasCuringBaseline(cut))
+  );
   const destination = document.getElementById('prep-hang-zone');
   const weight = document.getElementById('prep-hang-weight');
-  destination.closest('label').classList.toggle('hidden', returning);
+  const modal = document.getElementById('prep-hang-modal');
+  destination.closest('label').classList.toggle('hidden', returning || cut.status === 'completed');
   weight.closest('label').classList.toggle('hidden', returning);
   weight.required = !returning;
-  document.getElementById('prep-hang-modal').querySelector('.modal-title').textContent = returning ? 'Return to Curing' : 'Prep & Hang';
+  document.getElementById('prep-hang-min').closest('label').classList.toggle('hidden', returning || presetZone === 'fermentation');
+  modal.querySelector('.modal-title').textContent = returning ? 'Return to Curing'
+    : presetZone === 'fermentation' ? 'Move to Fermentation' : 'Prep & Hang';
+  modal.querySelector('button[type="submit"]').textContent = returning ? 'Return to Curing'
+    : presetZone === 'fermentation' ? 'Start fermentation' : 'Hang Cut';
   destination.value = presetZone;
   syncChoicePicker('prep-hang-zone');
   document.getElementById('prep-hang-weight').value = latestW > 0 ? String(latestW) : '';
@@ -2174,8 +2168,8 @@ function bindCutPickers() {
   bindPicker('btn-sheet-move-chamber', 'Move chamber', () => {
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
     const options = [{ label: 'Mid-cure EQ', value: 'eq_mid_cure' }, { label: 'Post-cure EQ', value: 'eq_post_cure' }];
-    if (cut?.zone === 'fermentation') options.push({ label: 'Curing Chamber', value: 'curing' });
-    else options.push({ label: 'Fermentation Chamber', value: 'fermentation' });
+    if (cut?.status === 'completed' || cut?.zone === 'fermentation') options.push({ label: 'Curing Chamber', value: 'curing' });
+    if (cut?.status === 'completed' || cut?.zone !== 'fermentation') options.push({ label: 'Fermentation Chamber', value: 'fermentation' });
     return [['', options]];
   }, ({ value }) => {
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
@@ -2427,9 +2421,24 @@ function bindUIEvents() {
     input.placeholder = String(getLatestCutWeight(cut, cut.logs) || '0.0');
     date.value = log?.logged_date || todayIsoDate();
     note.value = initial ? 'Change the starting weight in Edit cut.' : log?.note || '';
-    for (const field of [input, date, note]) field.disabled = initial || readOnly;
-    logSave.hidden = initial || readOnly;
-    logDelete.hidden = !log || initial || readOnly;
+    const viewing = initial || readOnly;
+    const details = document.getElementById('sheet-weigh-details');
+    details.hidden = !viewing;
+    details.replaceChildren();
+    if (viewing) {
+      for (const value of [input.value + ' g', parseIsoDateOnly(date.value)?.toLocaleDateString(), log?.note,
+        initial ? 'Change the starting weight in Edit cut.' : '']) {
+        if (!value) continue;
+        const line = document.createElement('div');
+        line.textContent = value;
+        details.append(line);
+      }
+    }
+    document.getElementById('sheet-weigh-fields').hidden = viewing;
+    for (const field of [input, date, note]) field.disabled = viewing;
+    logSave.hidden = viewing;
+    logDelete.hidden = !log || viewing;
+    document.getElementById('sheet-cancel-weigh-in').textContent = viewing ? 'Close' : 'Cancel';
     updateLossPreview(cut);
     weighDialog.showModal();
     if (!initial && !readOnly) input.focus();
@@ -2438,13 +2447,108 @@ function bindUIEvents() {
   document.getElementById('sheet-open-weigh-in').addEventListener('click', () =>
     openWeighIn(state.cuts.find(item => item.id === state.selectedCutId)));
   document.getElementById('sheet-next-weigh-in').addEventListener('click', () =>
-    openWeighIn(state.cuts.find(item => item.id === state.selectedCutId)));
+    {
+      const cut = state.cuts.find(item => item.id === state.selectedCutId);
+      if (!cut) return;
+      const metrics = computeCutMetrics(cut, cut.logs);
+      if (metrics.lossPct >= metrics.lossMin) openPullModalForCut(cut, 'finish_complete');
+      else openWeighIn(cut);
+    });
   const historyList = document.getElementById('sheet-history-list');
+  const reminderDialog = document.getElementById('weigh-reminder-dialog');
+  const reminderDate = document.getElementById('weigh-reminder-date');
+  const reminderError = document.getElementById('weigh-reminder-error');
+  bindDialogBackdrop(reminderDialog);
+  document.getElementById('sheet-adjust-weigh-in').onclick = () => {
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    if (!cut) return;
+    reminderDate.value = suggestedWeighInDate(cut, computeCutMetrics(cut, cut.logs)) || todayIsoDate();
+    reminderError.textContent = '';
+    reminderDialog.showModal();
+  };
+  document.getElementById('weigh-reminder-close').onclick = () => reminderDialog.close();
+  async function saveWeighReminder(date) {
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    if (!cut) return;
+    const buttons = [...reminderDialog.querySelectorAll('button')];
+    buttons.forEach(button => { button.disabled = true; });
+    try {
+      await updateCut(cut.id, { next_weigh_in_date: date });
+      reminderDialog.close();
+      await refreshWorkspace();
+    } catch (error) {
+      reminderError.textContent = error.message || 'Could not save the weigh-in date.';
+    } finally {
+      buttons.forEach(button => { button.disabled = false; });
+    }
+  }
+  document.getElementById('weigh-reminder-form').onsubmit = event => {
+    event.preventDefault();
+    saveWeighReminder(reminderDate.value);
+  };
+  document.getElementById('weigh-reminder-reset').onclick = () => saveWeighReminder(null);
+  const restDialog = document.getElementById('eq-rest-dialog');
+  const restFields = document.getElementById('eq-rest-fields');
+  const restStart = document.getElementById('eq-rest-start');
+  const restReturn = document.getElementById('eq-rest-return');
+  let restSelection;
+  bindDialogBackdrop(restDialog);
+  document.getElementById('eq-rest-close').onclick = () => restDialog.close();
+  async function saveRest(remove) {
+    const { cut, index } = restSelection;
+    const rests = cut.eq_rests;
+    const { value: started } = restStart;
+    const { value: returned } = restReturn;
+    if (!remove && (!started || !returned || started > returned || returned > todayIsoDate() ||
+      rests.some((rest, other) => other !== index && started < (rest.returned || todayIsoDate()) && returned > rest.started))) {
+      showToast('Choose ordered dates that do not overlap another EQ rest.');
+      return;
+    }
+    if (remove) {
+      restDialog.close();
+      if (!await openConfirmModal({title: 'Delete EQ rest?', message: 'Remove both EQ markers from the chart and history?', confirmLabel: 'Delete EQ rest'})) return;
+    }
+    restFields.disabled = true;
+    try {
+      const updated = remove ? rests.filter((_, position) => position !== index)
+        : rests.map((rest, position) => position === index ? { ...rest, started, returned, remaining_days: null } : rest)
+          .sort((a, b) => a.started.localeCompare(b.started));
+      await updateCut(cut.id, { eq_rests: updated }, { expectedUpdatedAt: cut.updated_at ?? null });
+      if (restDialog.open) restDialog.close();
+      await refreshWorkspace();
+    } catch (error) {
+      showToast(error.message || 'Could not save the EQ rest.');
+    } finally {
+      restFields.disabled = false;
+    }
+  }
+  document.getElementById('eq-rest-form').onsubmit = event => {
+    event.preventDefault();
+    saveRest(false);
+  };
+  document.getElementById('eq-rest-delete').onclick = () => saveRest(true);
   let press;
   let suppressTimelineClickUntil = 0;
   function showHistoryLog(target, readOnly) {
-    const id = target.closest('[data-log-id]')?.dataset.logId;
+    const item = target.closest('[data-log-id], [data-rest-index]');
+    const id = item?.dataset.logId;
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    const index = Number(item?.dataset.restIndex);
+    const rest = cut?.eq_rests?.[index];
+    if (rest?.returned && !restDialog.open) {
+      restSelection = { cut, index };
+      restStart.value = rest.started;
+      restReturn.value = rest.returned;
+      document.getElementById('eq-rest-title').textContent = readOnly ? 'Mid-cure EQ' : 'Edit mid-cure EQ';
+      const details = document.getElementById('eq-rest-details');
+      details.textContent = 'Entered ' + parseIsoDateOnly(rest.started)?.toLocaleDateString()
+        + ' · Returned ' + parseIsoDateOnly(rest.returned)?.toLocaleDateString();
+      details.hidden = !readOnly;
+      restFields.hidden = readOnly;
+      restFields.disabled = readOnly;
+      restDialog.showModal();
+      return;
+    }
     const log = id && cut?.logs.find(item => item.id === id);
     if (log && !weighDialog.open) openWeighIn(cut, log, readOnly);
   }
@@ -2453,7 +2557,7 @@ function bindUIEvents() {
     press = null;
   }
   historyList.addEventListener('pointerdown', event => {
-    const item = event.target.closest('[data-log-id]');
+    const item = event.target.closest('[data-log-id], [data-rest-index]');
     if (!item || event.button !== 0 || !event.isPrimary) return;
     cancelHistoryPress();
     const timer = setTimeout(() => {
@@ -2471,7 +2575,7 @@ function bindUIEvents() {
     if (press?.id === event.pointerId) cancelHistoryPress();
   });
   historyList.addEventListener('contextmenu', event => {
-    if (!event.target.closest('[data-log-id]')) return;
+    if (!event.target.closest('[data-log-id], [data-rest-index]')) return;
     event.preventDefault();
     if (event.button === 2) showHistoryLog(event.target, false);
   });
@@ -2527,18 +2631,9 @@ function bindUIEvents() {
 
   document.getElementById('btn-sheet-pull-complete').addEventListener('click', async () => {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
-    if (!cut) return;
-    if (cut.status === 'completed') {
-      await restoreCutToActive(cut, state.chambers);
-      state.activeTab = cut.zone || 'curing';
-      closeInspectorSheet(false);
-      await refreshWorkspace();
-      return;
-    }
+    if (!cut || cut.status === 'completed') return;
     if (cut.zone === 'fridge') {
-      await completeCut(cut);
-      closeInspectorSheet(false);
-      await refreshWorkspace();
+      openPullModalForCut(cut, 'finish_complete', { completeOnly: true });
     } else {
       openPullModalForCut(cut, 'finish_complete');
     }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=unified-inspector" />
+  <link rel="stylesheet" href="./mobile.css?v=inspector-release" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -119,6 +119,11 @@
 
       <div id="sheet-progress-chart" class="cut-progress-chart" hidden></div>
       <div id="sheet-metrics-box" class="metrics-box"></div>
+      <button id="sheet-next-weigh-in" type="button" class="btn-secondary inspector-next" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14l2 10H3zM7 10a5 5 0 0 1 10 0m-5-3 2-2"/></svg>
+        <span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+      <button id="sheet-adjust-weigh-in" type="button" class="btn-secondary" hidden>Change weigh-in date</button>
       <button id="sheet-recipe-snapshot" type="button" class="btn-secondary" hidden>Recipe used</button>
 
 
@@ -126,8 +131,9 @@
       <div class="action-grid inspector-primary">
         <button id="sheet-open-weigh-in" type="button" class="btn-primary" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14l2 10H3zM7 10a5 5 0 0 1 10 0m-5-3 2-2"/></svg><span>Log weigh-in</span></button>
         <button id="btn-sheet-move-chamber" type="button" class="btn-secondary hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"/></svg><span>Move chamber</span></button>
+        <button id="btn-sheet-prep-hang" type="button" class="btn-sky hidden">Prep &amp; Hang</button>
+        <button id="btn-sheet-pull-complete" type="button" class="btn-emerald">Pull / Complete</button>
       </div>
-      <button id="sheet-next-weigh-in" type="button" class="btn-secondary inspector-next" hidden></button>
       <!-- Weight History List -->
       <div class="card-box">
         <div class="section-kicker">Cut history</div>
@@ -135,16 +141,6 @@
       </div>
 
       <p id="inspector-cut-note" class="sheet-meta" hidden></p>
-      <!-- Action Buttons -->
-      <div class="action-grid">
-        <button id="btn-sheet-prep-hang" type="button" class="btn-sky hidden">Prep &amp; Hang</button>
-
-
-        <button id="btn-sheet-pull-complete" type="button" class="btn-emerald">Pull / Complete</button>
-
-      </div>
-
-
       <!-- Pulled / Completed Cuts Accordion -->
       <div class="card-box">
         <button id="btn-toggle-completed" type="button" class="completed-toggle">
@@ -794,7 +790,6 @@
       <canvas id="sensor-history-chart" width="640" height="370" aria-label="Temperature and humidity over time" role="img" hidden></canvas>
     </div>
     <div id="sensor-history-targets" aria-label="Chamber targets"></div>
-    <p id="sensor-history-hint" class="sheet-meta"></p>
     <div id="sensor-history-status" role="status"></div>
     <div class="sensor-history-export-actions">
       <button id="sensor-history-export" type="button" class="btn-secondary" disabled>Save CSV</button>
@@ -886,6 +881,8 @@
           <h3 id="sheet-weigh-title" class="modal-title">Log weigh-in</h3>
           <button id="sheet-cancel-weigh-in" type="button" class="icon-btn-muted">Cancel</button>
         </div>
+        <div id="sheet-weigh-details" class="stack-gap" hidden></div>
+        <div id="sheet-weigh-fields" class="stack-gap">
         <div class="two-col">
           <label class="field-label">
             <span>Weight (g)</span>
@@ -902,10 +899,38 @@
         </label>
         <div class="inspector-stats"><div><small>To target</small><strong id="sheet-target-preview">—</strong></div><div><small>Loss from start</small><strong id="sheet-loss-preview">—</strong></div></div>
         <p id="sheet-last-weigh-in" class="sheet-meta"></p>
+        </div>
         <button id="sheet-save-weigh-in" type="submit" class="btn-primary w-full">Save weigh-in</button>
         <button id="sheet-delete-weigh-in" type="button" class="btn-danger" hidden>Delete weigh-in</button>
       </form>
 </dialog>
-  <script type="module" src="./mobileApp.js?v=unified-inspector"></script>
+  <dialog id="eq-rest-dialog" class="app-dialog" aria-labelledby="eq-rest-title">
+    <form id="eq-rest-form" class="stack-gap">
+      <div class="modal-head">
+        <h3 id="eq-rest-title" class="modal-title">Mid-cure EQ</h3>
+        <button id="eq-rest-close" type="button" class="icon-btn-muted">Close</button>
+      </div>
+      <div id="eq-rest-details" class="sheet-meta"></div>
+      <fieldset id="eq-rest-fields" class="stack-gap">
+        <label class="field-label">Entered EQ<input id="eq-rest-start" class="input-field" type="date" required></label>
+        <label class="field-label">Returned to curing<input id="eq-rest-return" class="input-field" type="date" required></label>
+        <button class="btn-primary">Save EQ rest</button>
+        <button id="eq-rest-delete" type="button" class="btn-danger">Delete EQ rest</button>
+      </fieldset>
+    </form>
+  </dialog>
+  <dialog id="weigh-reminder-dialog" class="app-dialog" aria-labelledby="weigh-reminder-title">
+    <form id="weigh-reminder-form" class="stack-gap">
+      <div class="modal-head">
+        <h3 id="weigh-reminder-title" class="modal-title">Next weigh-in</h3>
+        <button id="weigh-reminder-close" type="button" class="icon-btn-muted">Cancel</button>
+      </div>
+      <label class="field-label">Date<input id="weigh-reminder-date" required type="date" class="input-field"></label>
+      <button class="btn-primary">Save date</button>
+      <button id="weigh-reminder-reset" type="button" class="btn-secondary">Use suggested date</button>
+      <div id="weigh-reminder-error" role="status"></div>
+    </form>
+  </dialog>
+  <script type="module" src="./mobileApp.js?v=inspector-followup"></script>
 </body>
 </html>

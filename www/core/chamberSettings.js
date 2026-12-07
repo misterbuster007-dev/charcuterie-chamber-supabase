@@ -1,7 +1,7 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
-import { bindSensorHistory } from './sensorHistory.js?v=chamber-telemetry-colors';
+import { bindSensorHistory } from './sensorHistory.js?v=inspector-followup';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
