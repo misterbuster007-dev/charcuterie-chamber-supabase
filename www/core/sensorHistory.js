@@ -23,6 +23,8 @@ export function bindSensorHistory() {
   let rows = [];
   let request = 0;
   let chamberRanges;
+  let readingKey;
+  let maxGap = fiveMinutes * 1.5;
   const native = window.Capacitor?.isNativePlatform?.() === true;
   const files = window.Capacitor?.Plugins?.ChamberFiles;
   const canShareFile = !native && typeof navigator.share === 'function' &&
@@ -114,7 +116,7 @@ export function bindSensorHistory() {
       let previous;
       for (const [bucket, value] of track.values) {
         const time = Math.max(from, Date.parse(bucket));
-        if (previous != null && time - previous <= fiveMinutes * 1.5) ctx.lineTo(x(time), track.y(value));
+        if (previous != null && time - previous <= maxGap) ctx.lineTo(x(time), track.y(value));
         else ctx.moveTo(x(time), track.y(value));
         previous = time;
       }
@@ -124,7 +126,7 @@ export function bindSensorHistory() {
         const time = Date.parse(bucket);
         const before = Date.parse(track.values[index - 1]?.[0]);
         const after = Date.parse(track.values[index + 1]?.[0]);
-        if (track.values.length > 60 && (time - before <= fiveMinutes * 1.5 || after - time <= fiveMinutes * 1.5)) continue;
+        if (track.values.length > 60 && (time - before <= maxGap || after - time <= maxGap)) continue;
         ctx.beginPath();
         ctx.arc(x(Math.max(from, time)), track.y(value), 2.8, 0, Math.PI * 2);
         ctx.fill();
@@ -132,17 +134,19 @@ export function bindSensorHistory() {
     }
   }
 
-  async function load() {
+  async function load(background = false) {
     const current = ++request;
-    rows = [];
-    exportButton.disabled = true;
-    shareButton.disabled = true;
-    exportStatus.textContent = '';
-    exportFallback.hidden = true;
-    exportFallback.open = false;
-    exportText.value = '';
-    plot.setAttribute('aria-busy', 'true');
-    status.textContent = 'Loading history…';
+    if (!background) {
+      rows = [];
+      exportButton.disabled = true;
+      shareButton.disabled = true;
+      exportStatus.textContent = '';
+      exportFallback.hidden = true;
+      exportFallback.open = false;
+      exportText.value = '';
+      plot.setAttribute('aria-busy', 'true');
+      status.textContent = 'Loading history…';
+    }
     const now = new Date();
     const since = new Date(now);
     if (days === 1) since.setHours(0, 0, 0, 0);
@@ -155,6 +159,7 @@ export function bindSensorHistory() {
       return [metric, values, error];
     }));
     if (current !== request || !dialog.open) return;
+    if (background && results.some(([, , error]) => error)) return;
     plot.setAttribute('aria-busy', 'false');
     const series = Object.fromEntries(results.map(([metric, values]) => [metric, values]));
     rows = series[kind];
@@ -259,7 +264,20 @@ export function bindSensorHistory() {
   dialog.addEventListener('close', () => { request += 1; });
   dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
   return {
+    refresh(getReadings) {
+      if (!dialog.open) return;
+      const readings = getReadings(zone);
+      renderReadings(readings);
+      const latest = readings?.temperature?.measuredAt ?? readings?.humidity?.measuredAt;
+      if (latest && latest !== readingKey) {
+        readingKey = latest;
+        maxGap = readings.interval * 1.5;
+        load(true);
+      }
+    },
     open(chamber, metric, readings, ranges) {
+      readingKey = readings?.temperature?.measuredAt ?? readings?.humidity?.measuredAt;
+      maxGap = (readings?.interval ?? fiveMinutes) * 1.5;
       zone = chamber;
       kind = metric;
       days = 7;

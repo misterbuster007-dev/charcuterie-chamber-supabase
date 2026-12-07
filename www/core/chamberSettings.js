@@ -1,6 +1,6 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
-import { bindSensorHistory } from './sensorHistory.js?v=cellar-and-cards';
+import { bindSensorHistory } from './sensorHistory.js?v=cellar-live-minute';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
@@ -40,6 +40,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     return {
       ...readings,
       selectable: Boolean(choice),
+      interval: bridge?.provider === 'ewelink' ? 60000 : 300000,
       isStale(kind) {
         const freshness = Date.now() - Date.parse(bridge ? bridge.published_at : readings[kind]?.measuredAt);
         return !Number.isFinite(freshness) || freshness >= 300000;
@@ -110,6 +111,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     if (!results[1].error) choices = results[1].data || [];
     if (!results[2].error) previousLinks = results[2].data || [];
     render();
+    history.refresh(getReadings);
     if (dialog.open) {
       renderLink(!sourceCount);
       if (sources.length > sourceCount && !pairingCode.hidden) {
