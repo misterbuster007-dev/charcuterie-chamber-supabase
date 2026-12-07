@@ -82,13 +82,14 @@ export function bindSensorHistory() {
       ctx.fillStyle = track.color;
       const upper = track.y(track.range[1]);
       const lower = track.y(track.range[0]);
-      const edge = track.metric === 'temperature' ? left + 3 : right - 3;
-      const inward = track.metric === 'temperature' ? 8 : -8;
-      ctx.globalAlpha = 0.12;
+      const humidity = track.metric === 'humidity';
+      const edge = humidity ? right - 3 : left + 3;
+      const inward = humidity ? -13 : 8;
+      ctx.globalAlpha = humidity ? 0.24 : 0.12;
       ctx.fillRect(left, upper, plotWidth, lower - upper);
-      ctx.globalAlpha = 0.75;
+      ctx.globalAlpha = humidity ? 1 : 0.75;
       ctx.strokeStyle = track.color;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = humidity ? 3 : 2;
       ctx.beginPath();
       ctx.moveTo(edge + inward, upper);
       ctx.lineTo(edge, upper);
@@ -189,7 +190,7 @@ export function bindSensorHistory() {
     const badges = tracks.filter(track => Number.isFinite(means[track.metric])).map(track => ({
       color: track.color,
       inRange: track.range && means[track.metric] >= track.range[0] && means[track.metric] <= track.range[1],
-      y: Math.min(bottom - 11, Math.max(top + 11, track.y(means[track.metric]) - 14)),
+      y: Math.min(bottom - 11, Math.max(top + 11, track.y(means[track.metric]))),
       text: 'Avg ' + means[track.metric].toFixed(1) + labels[track.metric].unit,
     })).sort((a, b) => a.y - b.y);
     if (badges.length === 2 && badges[1].y - badges[0].y < 23) {
