@@ -50,7 +50,7 @@ export function bindSensorHistory() {
     }));
   }
 
-  function draw(from, to, series) {
+  function draw(from, to, series, gap = maxGap) {
     const ctx = chart.getContext('2d');
     const colors = getComputedStyle(document.documentElement);
     const { width, height } = chart;
@@ -120,7 +120,7 @@ export function bindSensorHistory() {
       for (const [bucket, value] of track.values) {
         const time = Math.max(from, Date.parse(bucket));
         const point = { time, x: x(time), y: track.y(value) };
-        if (previous && time - previous.time <= maxGap) {
+        if (previous && time - previous.time <= gap) {
           const midpoint = (previous.x + point.x) / 2;
           ctx.bezierCurveTo(midpoint, previous.y, midpoint, point.y, point.x, point.y);
         } else {
@@ -134,7 +134,7 @@ export function bindSensorHistory() {
         const time = Date.parse(bucket);
         const before = Date.parse(track.values[index - 1]?.[0]);
         const after = Date.parse(track.values[index + 1]?.[0]);
-        if (track.values.length > 60 && (time - before <= maxGap || after - time <= maxGap)) continue;
+        if (track.values.length > 60 && (time - before <= gap || after - time <= gap)) continue;
         ctx.beginPath();
         ctx.arc(x(Math.max(from, time)), track.y(value), 2.8, 0, Math.PI * 2);
         ctx.fill();
@@ -185,7 +185,26 @@ export function bindSensorHistory() {
     }).join(' · ');
     exportButton.disabled = !rows.length;
     shareButton.disabled = !rows.length;
-    draw(since.getTime(), now.getTime(), series);
+    const intervalHours = days === 7 ? 1 : days === 30 ? 6 : 0;
+    if (intervalHours) {
+      const interval = intervalHours * 3600000;
+      const averages = Object.fromEntries(Object.entries(series).map(([metric, values]) => {
+        const buckets = new Map();
+        for (const [timestamp, value] of values) {
+          const start = Math.floor(Date.parse(timestamp) / interval) * interval;
+          const bucket = buckets.get(start) ?? { sum: 0, count: 0 };
+          bucket.sum += value;
+          bucket.count++;
+          buckets.set(start, bucket);
+        }
+        return [metric, Array.from(buckets, ([start, { sum, count }]) =>
+          [new Date(start).toISOString(), sum / count])];
+      }));
+      status.textContent = intervalHours + 'h averages · ' + status.textContent;
+      draw(since.getTime(), now.getTime(), averages, interval * 1.5);
+    } else {
+      draw(since.getTime(), now.getTime(), series);
+    }
   }
 
   const controls = [...dialog.querySelectorAll('[data-history-days]')];
