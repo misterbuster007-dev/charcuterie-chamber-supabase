@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=weight-chart-callouts" />
+  <link rel="stylesheet" href="./mobile.css?v=inspector-timeline-polish" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -133,6 +133,7 @@
         <div id="sheet-history-list" class="history-list"></div>
       </div>
 
+      <p id="inspector-cut-note" class="sheet-meta" hidden></p>
       <!-- Action Buttons -->
       <div class="action-grid">
         <button id="btn-sheet-prep-hang" type="button" class="btn-sky hidden">Prep &amp; Hang</button>
@@ -900,9 +901,10 @@
         </label>
         <div class="inspector-stats"><div><small>To target</small><strong id="sheet-target-preview">—</strong></div><div><small>Loss from start</small><strong id="sheet-loss-preview">—</strong></div></div>
         <p id="sheet-last-weigh-in" class="sheet-meta"></p>
-        <button type="submit" class="btn-primary w-full">Save weigh-in</button>
+        <button id="sheet-save-weigh-in" type="submit" class="btn-primary w-full">Save weigh-in</button>
+        <button id="sheet-delete-weigh-in" type="button" class="btn-danger" hidden>Delete weigh-in</button>
       </form>
 </dialog>
-  <script type="module" src="./mobileApp.js?v=weight-chart-callouts"></script>
+  <script type="module" src="./mobileApp.js?v=inspector-timeline-polish"></script>
 </body>
 </html>

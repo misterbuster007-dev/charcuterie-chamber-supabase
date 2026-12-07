@@ -11,7 +11,7 @@ import {
   computeCutMetrics,
   getCutEqRests,
   isInitialWeightLog,
-} from './curingMath.js?v=eq-edit-dates';
+} from './curingMath.js?v=inspector-polish';
 
 function fermentationStartTimestamp(date, time) {
   if (!time && date === todayIsoDate()) return nowIsoTimestamp();

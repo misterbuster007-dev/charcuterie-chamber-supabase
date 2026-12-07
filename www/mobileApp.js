@@ -9,13 +9,14 @@ import {
   updateCut,
   deleteCut,
   addWeightLog,
+  updateWeightLog,
   deleteWeightLog,
   hangFridgeCutInChamber,
   pullCutToFridge,
   completeCut,
   restoreCutToActive,
   createCutBatch,
-} from './core/api.js?v=eq-edit-dates';
+} from './core/api.js?v=inspector-polish';
 import {
   pad2,
   formatShortSlashedDate,
@@ -28,12 +29,14 @@ import {
   normalizeCutSilhouette,
   getLatestCutWeight,
   getCutEqRests,
+  currentBaselineLog,
+  isInitialWeightLog,
   computeCutMetrics,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
   getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=eq-edit-dates';
+} from './core/curingMath.js?v=inspector-polish';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -43,7 +46,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-telemetry-colors';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress } from './core/cutProgress.js?v=weight-chart-callouts';
+import { renderCutProgress } from './core/cutProgress.js?v=inspector-polish';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';
 import { bindNotifications } from './core/notifications.js?v=inspector-chart';
@@ -746,6 +749,9 @@ function renderInspectorSheet() {
   }
 
   const isFridge = !isCompletedCut && cut.zone === 'fridge';
+  const cutNote = document.getElementById('inspector-cut-note');
+  cutNote.hidden = cut.zone !== 'curing' || !cut.notes;
+  cutNote.textContent = cut.notes || '';
   const latestW = getLatestCutWeight(cut, cut.logs) || Number(cut.start_weight_g) || 0;
   document.getElementById('sheet-cut-name').textContent = cut.name;
   document.getElementById('sheet-cut-badge').textContent = isCompletedCut
@@ -802,9 +808,9 @@ function renderInspectorSheet() {
     const m = computeCutMetrics(cut, cut.logs);
     document.getElementById('sheet-cut-meta').textContent = `${latestW} g current · ${cut.start_weight_g} g at first hang`;
     document.getElementById('sheet-metrics-box').innerHTML = `
-      <div class="inspector-stats"><div><small>Weight to target</small><strong>${m.remainingGrams} g</strong></div><div><small>Loss from start</small><strong>${m.lossPct.toFixed(1)}%</strong></div></div>
-      <div class="inspector-estimate"><span>Estimated finish</span><strong>${m.estFinishText}</strong></div>
-      ${cut.notes ? `<div class="cut-meta" style="margin-top:6px">${escapeCardName(cut.notes)}</div>` : ''}
+      <div class="inspector-stats inspector-progress-stats"><div><strong>${m.remainingGrams} g</strong><small>Weight to target</small></div><div><strong class="${m.lossPct > m.lossMax ? 'is-over-target' : ''}">${m.lossPct.toFixed(1)}%</strong><small>Loss from start</small></div></div>
+      <div class="inspector-estimate"><span>Estimated finish</span><strong>${m.lossPct > m.lossMax ? 'Over target' : m.estFinishText}</strong></div>
+
     `;
 
     weighButton.hidden = false;
@@ -819,24 +825,6 @@ function renderInspectorSheet() {
   const showTarget = isCompletedCut || cut.zone === 'curing' || cut.sheet_status === 'Mid-Cure EQ';
   renderCutProgress(chart, histEl, cut, computeCutMetrics(cut, cut.logs), showTarget);
 
-  histEl.querySelectorAll('[data-del-log-id]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const logId = btn.getAttribute('data-del-log-id');
-      const targetCutId = btn.getAttribute('data-cut-id');
-      const confirmed = await openConfirmModal({
-        title: 'Delete Weight Log',
-        message: 'Delete this weight log entry?',
-        confirmLabel: 'Delete',
-      });
-      if (!confirmed) return;
-      try {
-        await deleteWeightLog(logId, targetCutId);
-        await refreshWorkspace();
-      } catch (error) {
-        showToast(error.message || 'Could not delete the weight log.');
-      }
-    });
-  });
 }
 
 function renderFermentationEditor(cut, currentHours) {
@@ -949,7 +937,9 @@ function updateLossPreview(cut) {
     return;
   }
   const metrics = computeCutMetrics(cut, cut.logs);
-  const last = cut.logs?.at(-1);
+  const editingId = document.getElementById('sheet-weigh-dialog').dataset.logId;
+  const editingIndex = editingId ? cut.logs?.findIndex(log => log.id === editingId) ?? -1 : -1;
+  const last = editingId ? (editingIndex > 0 ? cut.logs[editingIndex - 1] : null) : cut.logs?.at(-1);
   document.getElementById('sheet-last-weigh-in').textContent = last
     ? 'Since ' + formatShortDate(last.logged_date) + ' weigh-in · ' +
       (val - Number(last.weight_g) > 0 ? '+' : '') + (val - Number(last.weight_g)).toFixed(1) + ' g'
@@ -2436,39 +2426,72 @@ function bindUIEvents() {
   });
 
   const weighDialog = document.getElementById('sheet-weigh-dialog');
+  const logSave = document.getElementById('sheet-save-weigh-in');
+  const logDelete = document.getElementById('sheet-delete-weigh-in');
+  let editingLog;
   bindDialogBackdrop(weighDialog);
-  document.getElementById('sheet-open-weigh-in').addEventListener('click', () => {
-    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+
+  function openWeighIn(cut, log) {
     if (!cut) return;
+    editingLog = log;
+    weighDialog.dataset.logId = log?.id || '';
+    const initial = isInitialWeightLog(log);
     const input = document.getElementById('sheet-weight-input');
-    input.value = '';
+    const date = document.getElementById('sheet-log-date');
+    const note = document.getElementById('sheet-log-note');
+    document.getElementById('sheet-weigh-title').textContent = initial ? 'Starting weigh-in' : log ? 'Edit weigh-in' : 'Log weigh-in';
+    input.value = log ? String(log === currentBaselineLog(cut, cut.logs) ? cut.start_weight_g : log.weight_g) : '';
     input.placeholder = String(getLatestCutWeight(cut, cut.logs) || '0.0');
-    document.getElementById('sheet-log-date').value = todayIsoDate();
-    document.getElementById('sheet-log-note').value = '';
+    date.value = log?.logged_date || todayIsoDate();
+    note.value = initial ? 'Change the starting weight in Edit cut.' : log?.note || '';
+    for (const field of [input, date, note]) field.disabled = initial;
+    logSave.hidden = initial;
+    logDelete.hidden = !log || initial;
     updateLossPreview(cut);
     weighDialog.showModal();
-    input.focus();
+    if (!initial) input.focus();
+  }
+
+  document.getElementById('sheet-open-weigh-in').addEventListener('click', () =>
+    openWeighIn(state.cuts.find(item => item.id === state.selectedCutId)));
+  document.getElementById('sheet-history-list').addEventListener('click', event => {
+    const id = event.target.closest('[data-log-id]')?.dataset.logId;
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    const log = id && cut?.logs.find(item => item.id === id);
+    if (log) openWeighIn(cut, log);
   });
   document.getElementById('sheet-cancel-weigh-in').addEventListener('click', () => weighDialog.close());
-  document.getElementById('sheet-weight-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const cut = state.cuts.find((c) => c.id === state.selectedCutId);
-    if (!cut) return;
-    const weightG = parseFloat(document.getElementById('sheet-weight-input').value);
-    const loggedDate = document.getElementById('sheet-log-date').value || todayIsoDate();
-    const note = document.getElementById('sheet-log-note').value.trim();
-    const save = e.currentTarget.querySelector('[type=submit]');
-    if (save.disabled) return;
-    save.disabled = true;
+  logDelete.addEventListener('click', async () => {
+    const log = editingLog;
+    if (!log || isInitialWeightLog(log) || logSave.disabled) return;
+    weighDialog.close();
+    if (!await openConfirmModal({ title: 'Delete weigh-in?', message: 'Remove this entry from the cut history?', confirmLabel: 'Delete weigh-in' })) return;
     try {
-      await addWeightLog(cut.id, { weightG, loggedDate, note });
-      document.getElementById('sheet-log-note').value = '';
+      await deleteWeightLog(log.id, log.cut_id);
+      await refreshWorkspace();
+    } catch (error) {
+      showToast(error.message || 'Could not delete the weigh-in.');
+    }
+  });
+  document.getElementById('sheet-weight-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    if (!cut || isInitialWeightLog(editingLog) || logSave.disabled) return;
+    const entry = {
+      weightG: document.getElementById('sheet-weight-input').valueAsNumber,
+      loggedDate: document.getElementById('sheet-log-date').value || todayIsoDate(),
+      note: document.getElementById('sheet-log-note').value.trim(),
+    };
+    logSave.disabled = true;
+    try {
+      if (editingLog) await updateWeightLog(editingLog.id, entry);
+      else await addWeightLog(cut.id, entry);
       weighDialog.close();
       await refreshWorkspace();
-    } catch (err) {
-      showToast(err.message);
+    } catch (error) {
+      showToast(error.message || 'Could not save the weigh-in.');
     } finally {
-      save.disabled = false;
+      logSave.disabled = false;
     }
   });
 

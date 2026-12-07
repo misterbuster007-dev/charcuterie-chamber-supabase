@@ -1636,17 +1636,24 @@ body.is-dragging-cut .edge-guide {
 }
 
 #sheet-history-list { display: flex; flex-direction: row; align-items: flex-start; }
-.cut-log-strip { display: flex; flex: 1; min-width: 0; overflow-x: auto; padding: 2px 0 8px; }
-.cut-log-event { position: relative; flex: 0 0 90px; font-size: 12px; text-align: center; }
-.cut-log-event > summary, .cut-log-event > span { position: relative; display: grid; gap: 5px; padding: 17px 4px 4px; }
-.cut-log-event > summary { cursor: pointer; list-style: none; }
-.cut-log-event > summary::-webkit-details-marker { display: none; }
-.cut-log-event > :is(summary, span)::before { content: ''; position: absolute; top: 6px; left: 0; right: 0; height: 1px; background: var(--muted); }
-.cut-log-event > :is(summary, span)::after { content: ''; position: absolute; top: 3px; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%; background: var(--chamber-temperature); }
-.cut-log-event > span::after { background: var(--sky); }
-.cut-log-event small, .cut-log-target small, .inspector-stats small { color: var(--muted); }
-.cut-log-event .mini-btn { margin: 4px auto; }
-.cut-log-target { display: grid; gap: 4px; flex: 0 0 82px; padding: 7px; border-inline-start: 1px solid var(--border); color: var(--chamber-temperature); text-align: center; font-size: 12px; }
+.cut-log-strip { display: flex; flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; }
+.cut-log-event, .cut-log-target {
+  display: grid; grid-template-rows: 15px 20px 20px auto; align-items: center;
+  flex: 0 0 87px; min-width: 0; text-align: center; padding: 4px 0;
+  color: var(--ink); background: transparent; border: 0; font: inherit; font-size: 11px;
+}
+.cut-log-event { flex-basis: max(75px, calc(100% / 3)); scroll-snap-align: start; }
+button.cut-log-event { cursor: pointer; }
+.cut-log-event strong, .cut-log-target strong { font-size: 12px; }
+.cut-log-event small, .cut-log-target small, .inspector-stats small { color: var(--muted); font-size: 10px; white-space: nowrap; }
+.cut-log-target { border-inline-start: 1px solid var(--border); color: var(--chamber-temperature); }
+.cut-log-marker { position: relative; display: block; width: 100%; height: 20px; color: var(--chamber-temperature); }
+.cut-log-marker::before { content: ''; position: absolute; top: 9px; inset-inline: 0; height: 1px; background: var(--muted); }
+.cut-log-marker::after { content: ''; position: absolute; top: 4px; left: calc(50% - 6px); width: 12px; height: 12px; border: 1px solid currentColor; border-radius: 50%; background: var(--bg-card); }
+.cut-log-event.is-latest .cut-log-marker::after { background: currentColor; }
+.cut-log-event:not(button, .is-baseline) .cut-log-marker { color: var(--sky); }
+.cut-log-event:not(button) strong { font-size: 10px; }
+.cut-log-target .cut-log-marker::after { border-style: dashed; }
 .inspector-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 10px 0; }
 .inspector-stats > div { display: grid; gap: 4px; }
 .inspector-stats > div:last-child { text-align: right; }
@@ -1654,6 +1661,11 @@ body.is-dragging-cut .edge-guide {
 .inspector-estimate span { color: var(--muted); }
 .inspector-stats strong { font-size: 1.15rem; }
 .inspector-stats > div:last-child strong { color: var(--chamber-temperature); }
+.inspector-progress-stats > div, .inspector-progress-stats > div:last-child { text-align: center; }
+.inspector-progress-stats strong { font-size: clamp(24px, 8vw, 36px); line-height: 1.1; }
+.inspector-progress-stats > div:last-child strong.is-over-target { color: var(--rose); }
+.inspector-progress-stats > div + div { border-inline-start: 1px solid var(--border); }
+.cut-chart-leader { fill: none; stroke: currentColor; stroke-width: .8; }
 .inspector-primary:has(> [hidden] + .hidden) { display: none; }
 .cut-progress-chart {
   border: 1px solid var(--border);

@@ -141,6 +141,11 @@ export function isInitialWeightLog(log) {
     || /^Hung after (eq_vacuum|dry_cure|wet_brine|EQ cure)$/.test(note || '');
 }
 
+export function currentBaselineLog(cut, logs = []) {
+  const start = cut?.chamber_start_date || (cut?.zone !== 'fridge' ? cut?.start_date : null);
+  return start ? logs.findLast(log => log.logged_date === start && isInitialWeightLog(log)) : undefined;
+}
+
 export function getLatestCutWeight(cut, logs = []) {
   if (Array.isArray(logs) && logs.length > 0) {
     const sorted = [...logs].sort((a, b) => {
@@ -148,7 +153,11 @@ export function getLatestCutWeight(cut, logs = []) {
       if (da !== 0) return da;
       return String(a.created_at || '').localeCompare(String(b.created_at || ''));
     });
-    const lastW = Number(sorted[sorted.length - 1].weight_g ?? sorted[sorted.length - 1].weightGrams);
+    const latest = sorted.at(-1);
+    const baseline = currentBaselineLog(cut, sorted);
+    const storedStart = Number(cut?.start_weight_g);
+    const lastW = latest === baseline && storedStart > 0
+      ? storedStart : Number(latest.weight_g ?? latest.weightGrams);
     if (!isNaN(lastW) && lastW > 0) return lastW;
   }
 
