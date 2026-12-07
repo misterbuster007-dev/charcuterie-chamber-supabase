@@ -156,6 +156,14 @@ export function hasCuringBaseline(cut) {
   return cut.last_fermentation_started_at?.slice(0, 10) !== cut.chamber_start_date;
 }
 
+export function isCuringReturn(cut) {
+  if (cut.zone !== 'fridge' && cut.status !== 'completed') return false;
+  const rest = getCutEqRests(cut).find(entry => !entry.returned);
+  if (rest?.from_zone === 'curing') return Number(cut.start_weight_g) > 0;
+  if (rest?.from_zone === 'fermentation') return false;
+  return hasCuringBaseline(cut);
+}
+
 export function suggestedWeighInDate(cut, metrics) {
   if (cut.zone !== 'curing' || metrics.lossPct >= metrics.lossMin) return null;
   const logged = cut.logs?.at(-1)?.logged_date || cut.chamber_start_date || cut.start_date;

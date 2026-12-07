@@ -15,7 +15,7 @@ import {
   pullCutToFridge,
   completeCut,
   createCutBatch,
-} from './core/api.js?v=inspector-followup';
+} from './core/api.js?v=eq-return';
 import {
   pad2,
   formatShortSlashedDate,
@@ -28,7 +28,7 @@ import {
   normalizeCutSilhouette,
   getLatestCutWeight,
   getCutEqRests,
-  hasCuringBaseline,
+  isCuringReturn,
   suggestedWeighInDate,
   currentBaselineLog,
   isInitialWeightLog,
@@ -37,7 +37,7 @@ import {
   computeFermentationInfo,
   getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=inspector-followup';
+} from './core/curingMath.js?v=eq-return';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -2002,10 +2002,7 @@ function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel
 function openPrepHangModalForCut(cut, presetZone = 'curing') {
   const latestW = getLatestCutWeight(cut, cut.logs);
   document.getElementById('prep-hang-subtitle').textContent = `${cut.name} • ${formatCureMethodName(cut.cure_method)}`;
-  const returning = presetZone === 'curing' && (
-    (cut.zone === 'fridge' && normalizeFridgeStatus(cut.sheet_status) === 'Mid-Cure EQ') ||
-    (cut.status === 'completed' && hasCuringBaseline(cut))
-  );
+  const returning = presetZone === 'curing' && isCuringReturn(cut);
   const destination = document.getElementById('prep-hang-zone');
   const weight = document.getElementById('prep-hang-weight');
   const modal = document.getElementById('prep-hang-modal');

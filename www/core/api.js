@@ -12,7 +12,8 @@ import {
   getCutEqRests,
   isInitialWeightLog,
   hasCuringBaseline,
-} from './curingMath.js?v=inspector-followup';
+  isCuringReturn,
+} from './curingMath.js?v=eq-return';
 
 function fermentationStartTimestamp(date, time) {
   if (!time && date === todayIsoDate()) return nowIsoTimestamp();
@@ -411,11 +412,9 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
     throw new Error('Return date must be on or after the EQ entry date.');
   }
 
-  const returningFromCuringRest = destZone === 'curing' && normalizeFridgeStatus(cut.sheet_status) === 'Mid-Cure EQ'
-    && (openRest?.from_zone === 'curing' || (!openRest?.from_zone && hasCuringBaseline(cut)));
-  const resumingCuring = cut.status === 'completed' && destZone === 'curing' && hasCuringBaseline(cut);
+  const resumingCuring = destZone === 'curing' && isCuringReturn(cut);
   const keepBaseline = Number(cut.start_weight_g) > 0
-    && (returningFromCuringRest || resumingCuring || (cut.zone === destZone && cut.status !== 'completed'));
+    && (resumingCuring || (cut.zone === destZone && cut.status !== 'completed'));
   const patch = {
     chamber_id: chamber?.id || null,
     stage: 'chamber',
@@ -430,8 +429,8 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
     chamber_start_date: keepBaseline ? (cut.chamber_start_date || cut.start_date || dateStr) : dateStr,
     start_weight_g: keepBaseline ? Number(cut.start_weight_g) : w,
     current_weight_g: w,
-    target_min_pct: resumingCuring || returningFromCuringRest ? cut.target_min_pct : Math.min(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
-    target_max_pct: resumingCuring || returningFromCuringRest ? cut.target_max_pct : Math.max(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
+    target_min_pct: resumingCuring ? cut.target_min_pct : Math.min(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
+    target_max_pct: resumingCuring ? cut.target_max_pct : Math.max(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
     fermentation_target_hours: Math.max(1, Number(fermentationTargetHours ?? cut.fermentation_target_hours) || 48),
     fermentation_started_at: fermIso,
     last_fermentation_started_at: fermIso || cut.last_fermentation_started_at || null,
