@@ -188,7 +188,8 @@ export function bindSensorHistory() {
     }
     const badges = tracks.filter(track => Number.isFinite(means[track.metric])).map(track => ({
       color: track.color,
-      y: Math.min(bottom - 11, Math.max(top + 11, track.y(means[track.metric]))),
+      inRange: track.range && means[track.metric] >= track.range[0] && means[track.metric] <= track.range[1],
+      y: Math.min(bottom - 11, Math.max(top + 11, track.y(means[track.metric]) - 14)),
       text: 'Avg ' + means[track.metric].toFixed(1) + labels[track.metric].unit,
     })).sort((a, b) => a.y - b.y);
     if (badges.length === 2 && badges[1].y - badges[0].y < 23) {
@@ -196,13 +197,23 @@ export function bindSensorHistory() {
       badges[0].y = badges[1].y - 23;
     }
     ctx.font = '600 16px system-ui';
-    ctx.textAlign = 'right';
+    ctx.textAlign = 'center';
+    const centerX = (left + right) / 2;
     for (const badge of badges) {
-      const badgeWidth = ctx.measureText(badge.text).width + 12;
-      ctx.fillStyle = style('--bg-card');
-      ctx.fillRect(right - badgeWidth - 3, badge.y - 10, badgeWidth, 20);
+      if (badge.inRange) {
+        const badgeWidth = ctx.measureText(badge.text).width + 14;
+        ctx.fillStyle = style('--emerald');
+        ctx.globalAlpha = 0.18;
+        ctx.beginPath();
+        ctx.roundRect(centerX - badgeWidth / 2, badge.y - 10, badgeWidth, 20, 5);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.strokeStyle = style('--bg-card');
+      ctx.lineWidth = 3;
+      ctx.strokeText(badge.text, centerX, badge.y + 5);
       ctx.fillStyle = badge.color;
-      ctx.fillText(badge.text, right - 9, badge.y + 5);
+      ctx.fillText(badge.text, centerX, badge.y + 5);
     }
   }
 
