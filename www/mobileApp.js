@@ -55,7 +55,7 @@ let notifications;
 let chamberView;
 let recipeTools;
 
-const CHAMBERS_ORDER = ['fridge', 'curing', 'fermentation', 'completed'];
+const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing', 'completed'];
 
 const RING_COLORS = {
   sky: '#fb8a32',
@@ -1373,7 +1373,6 @@ function bindSheetSwipeToClose() {
 }
 
 /* Left/Right Edge Drag to Switch Chamber Tabs, Reorder in Chamber, Scroll, and Trash Delete */
-const DRAG_CHAMBER_SEQUENCE = ['fridge', 'curing', 'fermentation', 'completed'];
 
 function chamberDisplayLabel(tabKey) {
   if (tabKey === 'completed') return 'Completed';
@@ -1473,9 +1472,9 @@ function setEdgeGuideTargetTheme(el, targetTab, isHot) {
 
 function getActiveEdgeTargetTab() {
   if (!state.edgeDir) return null;
-  const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
-  const nextIdx = (curIdx + state.edgeDir + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length;
-  return DRAG_CHAMBER_SEQUENCE[nextIdx] || null;
+  const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
+  const nextIdx = (curIdx + state.edgeDir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
+  return CHAMBERS_ORDER[nextIdx] || null;
 }
 
 function abortRunawayDrag() {
@@ -1499,9 +1498,9 @@ function stepChamberFromEdge(dir) {
     clearEdgeState();
     return;
   }
-  const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
-  const nextIdx = (curIdx + dir + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length;
-  const targetTab = DRAG_CHAMBER_SEQUENCE[nextIdx];
+  const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
+  const nextIdx = (curIdx + dir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
+  const targetTab = CHAMBERS_ORDER[nextIdx];
   const activeDragCutId = state.drag?.cutId || null;
   switchToTabWithDirection(targetTab, dir);
   if (state.drag && activeDragCutId) {
@@ -1517,9 +1516,9 @@ function stepChamberFromEdge(dir) {
 
 function updateEdgeGuideLabels(activeDir = 0) {
   syncEdgeGuidesToCabinet();
-  const curIdx = Math.max(0, DRAG_CHAMBER_SEQUENCE.indexOf(state.activeTab));
-  const prevTab = DRAG_CHAMBER_SEQUENCE[(curIdx - 1 + DRAG_CHAMBER_SEQUENCE.length) % DRAG_CHAMBER_SEQUENCE.length];
-  const nextTab = DRAG_CHAMBER_SEQUENCE[(curIdx + 1) % DRAG_CHAMBER_SEQUENCE.length];
+  const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
+  const prevTab = CHAMBERS_ORDER[(curIdx - 1 + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length];
+  const nextTab = CHAMBERS_ORDER[(curIdx + 1) % CHAMBERS_ORDER.length];
 
   const leftEl = document.getElementById('edge-guide-left');
   const rightEl = document.getElementById('edge-guide-right');
