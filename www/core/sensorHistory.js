@@ -182,6 +182,24 @@ export function bindSensorHistory() {
         ctx.fill();
       }
     }
+    const badges = tracks.filter(track => Number.isFinite(means[track.metric])).map(track => ({
+      color: track.color,
+      y: Math.min(bottom - 11, Math.max(top + 11, track.y(means[track.metric]))),
+      text: 'Avg ' + means[track.metric].toFixed(1) + labels[track.metric].unit,
+    })).sort((a, b) => a.y - b.y);
+    if (badges.length === 2 && badges[1].y - badges[0].y < 23) {
+      badges[1].y = Math.min(bottom - 11, badges[0].y + 23);
+      badges[0].y = badges[1].y - 23;
+    }
+    ctx.font = '600 16px system-ui';
+    ctx.textAlign = 'right';
+    for (const badge of badges) {
+      const badgeWidth = ctx.measureText(badge.text).width + 12;
+      ctx.fillStyle = style('--bg-card');
+      ctx.fillRect(right - badgeWidth - 3, badge.y - 10, badgeWidth, 20);
+      ctx.fillStyle = badge.color;
+      ctx.fillText(badge.text, right - 9, badge.y + 5);
+    }
   }
 
   function drawWindow() {
