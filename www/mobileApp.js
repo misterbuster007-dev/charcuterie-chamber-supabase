@@ -617,9 +617,7 @@ function renderCutsGrid() {
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
           <div class="cut-card-top">
             <span>${formatShortDate(cut.start_date)}</span>
-            ${view === 'list' && !ferment
-              ? `<span class="cut-list-progress" role="img" aria-label="${m.lossPct.toFixed(1)}% weight loss">${renderProgressRing(completionPct, tone, `${m.lossPct.toFixed(1)}%`)}</span>`
-              : `<span class="pill-badge ${tone}">${ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`}</span>`}
+            ${`<span class="pill-badge ${tone}">${ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`}</span>`}
           </div>
           ${view === 'list' ? renderListThumbnail(cut) : renderHangingStage(cut, completionPct, tone)}
           <div class="cut-card-info">
