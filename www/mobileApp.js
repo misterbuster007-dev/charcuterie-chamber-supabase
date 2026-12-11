@@ -1,3 +1,4 @@
+import { supabase } from './core/supabaseClient.js';
 import {
   getSession,
   onAuthStateChange,
@@ -45,14 +46,14 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=inspector-followup';
+import { bindChamberSettings } from './core/chamberSettings.js?v=bridge-pairing';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=inspector-followup';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=chamber-batch';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
-import { bindChamberView } from './core/chamberView.js?v=chamber-redesign';
+import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
-import { bindRecipeTools } from './core/recipes.js?v=full-recipe-catalog';
+import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
 
 let chamberSettings;
 let notifications;
@@ -663,7 +664,6 @@ function clearHoldTimer() {
 /* Tap = Open Log Sheet | Hold = Wiggle (and arm drag) */
 function bindCardPressGestures(card, cutId) {
   card.addEventListener('pointerdown', (e) => {
-    if (chamberView.get().sort !== 'manual') return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     clearHoldTimer();
 
@@ -722,6 +722,18 @@ function renderInspectorSheet() {
   const move = byId('btn-sheet-move-chamber');
   const pull = byId('btn-sheet-pull-complete');
   const note = byId('inspector-cut-note');
+  const ferment = !completed && cut?.zone === 'fermentation';
+  byId('btn-sheet-log-ph').classList.toggle('hidden', !ferment);
+  byId('btn-sheet-edit-timer').classList.toggle('hidden', !ferment);
+  const phReadings = ferment && Array.isArray(cut.fermentation_ph) ? cut.fermentation_ph : [];
+  byId('sheet-ph-history').classList.toggle('hidden', !phReadings.length);
+  const phText = reading => `pH ${Number(reading.value).toFixed(2)} · ${new Date(reading.at).toLocaleString()}`;
+  if (phReadings.length) byId('sheet-ph-summary').textContent = phText(phReadings.at(-1));
+  byId('sheet-ph-readings').replaceChildren(...phReadings.slice().reverse().map(reading => {
+    const item = document.createElement('li');
+    item.textContent = phText(reading);
+    return item;
+  }));
   byId('sheet-ferment-hours-box')?.classList.add('hidden');
   byId('sheet-recipe-snapshot').hidden = !cut?.recipe_snapshot;
   byId('sheet-cut-name').textContent = cut?.name || 'No cut selected';
@@ -741,10 +753,12 @@ function renderInspectorSheet() {
   }
 
   const fridge = !completed && cut.zone === 'fridge';
-  const ferment = !completed && cut.zone === 'fermentation';
   const status = normalizeFridgeStatus(cut.sheet_status);
   const mid = fridge && status === 'Mid-Cure EQ';
   const metrics = computeCutMetrics(cut, cut.logs);
+  const fermentationStart = ferment ? getFermentationStart(cut) : null;
+  const fermentationTiming = ferment ? computeFermentationInfo(cut) : null;
+  const fermentationEnd = fermentationStart && new Date(fermentationStart.getTime() + fermentationTiming.targetHours * 3600000);
   const latest = getLatestCutWeight(cut, cut.logs);
   const stats = (left, leftLabel, right, rightLabel, over = false) => `<div class="inspector-stats inspector-progress-stats">
     <div><strong>${left}</strong><small>${leftLabel}</small></div>
@@ -756,7 +770,8 @@ function renderInspectorSheet() {
   pull.classList.toggle('hidden', completed || mid);
   pull.textContent = fridge ? 'Complete cut' : 'Pull / Complete';
 
-  renderCutProgress(chart, history, cut, metrics, completed || (!ferment && !fridge) || mid);
+  renderCutProgress(chart, history, cut, metrics, completed || !fridge || mid,
+    fermentationEnd ? { start: fermentationStart, end: fermentationEnd } : null);
   if (completed) {
     move.classList.remove('hidden');
     const completedOn = parseDateFlexible(cut.completed_at);
@@ -780,12 +795,15 @@ function renderInspectorSheet() {
       prep.textContent = action;
     }
   } else if (ferment) {
-    const timing = computeFermentationInfo(cut);
-    const start = getFermentationStart(cut);
-    const end = start && new Date(start.getTime() + timing.targetHours * 3600000);
-    renderStageTimer(chart, { title: 'Fermentation timer', start, end, startLabel: 'Started', endLabel: 'Check due' });
+    const timing = fermentationTiming;
+    const start = fermentationStart;
+    const end = fermentationEnd;
+    if (!start || chart.hidden) renderStageTimer(chart, { title: 'Fermentation timer', start, end, startLabel: 'Started', endLabel: 'Check due' });
     metricsBox.innerHTML = stats(start ? timing.elapsedHours.toFixed(1) + ' h' : '—', 'Elapsed',
-      start ? (timing.overdueHours || timing.remainingHours).toFixed(1) + ' h' : '—', timing.overdueHours ? 'Overdue' : 'Until check', timing.overdueHours > 0);
+      start ? (timing.overdueHours || timing.remainingHours).toFixed(1) + ' h' : '—', timing.overdueHours ? 'Overdue' : 'Until check', timing.overdueHours > 0)
+      + (end ? detail('Check due', end.toLocaleString(undefined, {
+        month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+      })) : '');
     move.classList.remove('hidden');
     move.querySelector('span').textContent = 'Move chamber';
     renderFermentationEditor(cut, timing.targetHours);
@@ -1649,13 +1667,12 @@ function findNearestCutCard(clientX, clientY, excludeCutId = null, maxDist = 96)
 }
 
 async function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, draggedCutId = null) {
-  if (chamberView.get().sort !== 'manual') return false;
   const targetCutId = hoverTargetId || state.drag?.hoverTargetId;
   const sourceCutId = draggedCutId || state.drag?.cutId;
   const side = hoverSide || state.drag?.hoverSide || 'after';
   if (!targetCutId || !sourceCutId || targetCutId === sourceCutId) return false;
 
-  const tabCuts = cutsForTab(state.activeTab);
+  const tabCuts = chamberView.sort(cutsForTab(state.activeTab));
   const fromIdx = tabCuts.findIndex((c) => c.id === sourceCutId);
   const targetIdx = tabCuts.findIndex((c) => c.id === targetCutId);
   if (fromIdx === -1 || targetIdx === -1) return false;
@@ -1671,13 +1688,13 @@ async function commitHoverReorderIfAny(hoverTargetId = null, hoverSide = null, d
     if (insertIdx === fromIdx) return false;
     reordered.splice(insertIdx, 0, moved);
   }
-  for (const [index, item] of reordered.entries()) {
-    const order = index + 1;
-    if (Number(item.sort_order) !== order) {
-      await updateCut(item.id, { sort_order: order });
-      item.sort_order = order;
-    }
-  }
+  const tab = state.activeTab;
+  const { error } = await supabase.rpc('reorder_chamber_cuts', {
+    chamber_tab: tab, ordered_ids: reordered.map(item => item.id),
+  });
+  if (error) throw error;
+  reordered.forEach((item, index) => { item.sort_order = index + 1; });
+  if (chamberView.get(tab).sort !== 'manual') chamberView.useManual(tab);
   return true;
 }
 
@@ -2637,6 +2654,41 @@ function bindUIEvents() {
   });
 
   const cutActions = document.getElementById('inspector-cut-actions');
+  const phDialog = document.getElementById('fermentation-ph-dialog');
+  const phForm = document.getElementById('fermentation-ph-form');
+  const phInput = document.getElementById('fermentation-ph-value');
+  const phError = document.getElementById('fermentation-ph-error');
+  bindDialogBackdrop(phDialog);
+  document.getElementById('btn-sheet-edit-timer').onclick = () => {
+    cutActions.open = false;
+    const timer = document.getElementById('sheet-ferment-hours-box');
+    if (timer) { timer.open = true; timer.scrollIntoView({ block: 'nearest' }); }
+  };
+  document.getElementById('btn-sheet-log-ph').onclick = () => {
+    cutActions.open = false;
+    phForm.reset();
+    phError.textContent = '';
+    phDialog.showModal();
+  };
+  document.getElementById('fermentation-ph-close').onclick = () => phDialog.close();
+  phForm.onsubmit = async event => {
+    event.preventDefault();
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    const value = phInput.valueAsNumber;
+    if (cut?.zone !== 'fermentation' || cut.status !== 'active' || !Number.isFinite(value) || value < 0 || value > 14) return;
+    const save = phForm.querySelector('.btn-primary');
+    save.disabled = true;
+    try {
+      await updateCut(cut.id, { fermentation_ph: [...(cut.fermentation_ph || []), { value, at: new Date().toISOString() }] },
+        { expectedUpdatedAt: cut.updated_at ?? null });
+      phDialog.close();
+      await refreshWorkspace();
+    } catch (error) {
+      phError.textContent = error.message || 'Could not save pH.';
+    } finally {
+      save.disabled = false;
+    }
+  };
   cutActions.closest('.sheet-panel').addEventListener('click', event => {
     if (!cutActions.contains(event.target)) cutActions.open = false;
   });
@@ -2739,7 +2791,7 @@ function bindUIEvents() {
       addField('new-cure-method').value = recipe.cure_method;
       if (recipe.target_min_pct != null) addField('new-target-min').value = recipe.target_min_pct;
       if (recipe.target_max_pct != null) addField('new-target-max').value = recipe.target_max_pct;
-      if (recipe.fermentation_hours != null) addField('new-ferment-hours').value = recipe.fermentation_hours;
+      if (recipe.fermentation_hours > 0) addField('new-ferment-hours').value = recipe.fermentation_hours;
       const start = parseIsoDateOnly(addField('new-fridge-start').value) || new Date();
       if (zone === 'fridge' && recipe.eq_days) {
         addField('new-fridge-ready').value = formatOffsetIsoDate(recipe.eq_days, start);
@@ -2822,11 +2874,14 @@ function bindUIEvents() {
       state.selectedCutId = created.id;
       await refreshWorkspace();
     } catch (err) {
+      const msg = err?.message || err?.error_description || String(err) || 'Could not create cut.';
+      console.error("[add-cut-form submit error]", err);
       if (pendingBatch) {
-        saveStatus.textContent = `${err.message} Tap Retry batch to finish saving these same pieces.`;
+        saveStatus.hidden = false;
+        saveStatus.textContent = `${msg} Tap Retry batch to finish saving these same pieces.`;
         saveCut.textContent = 'Retry batch';
       } else {
-        showToast(err.message);
+        showToast(msg);
       }
     } finally {
       delete addForm.dataset.saving;
@@ -3047,6 +3102,7 @@ async function syncAuthScreen(session) {
   } catch (err) {
     showToast(`Load error: ${err.message}`);
   }
+  chamberSettings?.openPairingLink();
 }
 
 document.addEventListener('DOMContentLoaded', async () => {

@@ -67,11 +67,12 @@ export function bindSensorHistory() {
       const rawRange = metric === 'temperature' ? chamberRanges?.temp_range : chamberRanges?.humidity_range;
       const range = parseChamberRange(rawRange);
       const readings = bounds[metric] ?? values.map(row => row[1]);
-      const center = metric === 'temperature' ? 10 : 80;
-      const step = metric === 'temperature' ? 2 : 5;
-      const targetExtent = Math.max(0, ...(range ?? []).map(value => Math.abs(value - center)));
+      const temperature = metric === 'temperature';
+      const center = (temperature ? range?.[0] : range?.[1]) ?? (temperature ? 10 : 80);
+      const step = temperature ? 1 : 2;
+      const targetExtent = Math.max(step, ...(range ?? []).map(value => Math.abs(value - center)));
       const readingExtent = readings.reduce((extent, value) => Math.max(extent, Math.abs(value - center)), 0);
-      const span = Math.ceil(Math.max(2 * step, targetExtent + step, readingExtent) / step) * step;
+      const span = Math.ceil(Math.max(targetExtent + step * .5, readingExtent + step * .25) / step) * step;
       const low = center - span;
       const high = center + span;
       const y = value => bottom - (value - low) / (high - low) * (bottom - top);

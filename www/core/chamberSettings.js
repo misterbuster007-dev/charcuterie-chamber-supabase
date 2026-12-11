@@ -1,7 +1,7 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
-import { bindSensorHistory } from './sensorHistory.js?v=inspector-followup';
+import { bindSensorHistory } from './sensorHistory.js?v=chamber-batch';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
@@ -12,7 +12,12 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   ]));
   const code = field('chamber-settings-code');
   const pairingCode = field('chamber-settings-pairing-code');
+  const pairButton = field('chamber-settings-pair');
+  const pairName = field('chamber-settings-pair-name');
   const source = field('chamber-settings-source');
+  const rename = field('chamber-settings-rename');
+  const sourceName = field('chamber-settings-source-name');
+  const saveName = field('chamber-settings-save-name');
   const temperatureSensor = field('chamber-settings-temperature-sensor');
   const humiditySensor = field('chamber-settings-humidity-sensor');
   const status = field('chamber-settings-status');
@@ -27,6 +32,8 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   let previousLinks = [];
   let poll;
   let generation = 0;
+  let pairingRequest = 0;
+  let sourcesBeforePairing = null;
 
   function getReadings(chamber) {
     const choice = choices.find(item => item.zone === chamber);
@@ -79,9 +86,21 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   }
 
   function renderSensors(choice) {
-    setOptions(source, sources.map((item, index) => [item.id, item.provider === "ewelink" ? `eWeLink · ${item.display_name}` : `Home Assistant ${index + 1}`]),
-      'Choose a sensor connection', choice?.source_id);
-    const sensors = sources.find(item => item.id === source.value)?.sensors || [];
+    let homeAssistantIndex = 0;
+    setOptions(source, sources.map(item => {
+      if (item.provider === 'ewelink') return [item.id, `eWeLink · ${item.display_name}`];
+      homeAssistantIndex += 1;
+      return [item.id, item.display_name || `Home Assistant ${homeAssistantIndex}`];
+    }), 'Choose a sensor connection', choice?.source_id);
+    const selected = sources.find(item => item.id === source.value);
+    const sensors = selected?.sensors || [];
+    rename.hidden = !selected || selected.provider === 'ewelink';
+    const selectedId = selected?.id || '';
+    if (rename.dataset.sourceId !== selectedId) {
+      rename.dataset.sourceId = selectedId;
+      rename.open = false;
+      sourceName.value = selected?.display_name || '';
+    }
     removeConnection.hidden = !source.value;
     const options = kind => sensors.filter(item => item.kind === kind).map(item => [item.id, `${item.name} · ${item.id}`]);
     setOptions(temperatureSensor, options('temperature'), 'Choose a temperature sensor', choice?.temperature_id);
@@ -116,9 +135,12 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     history.refresh(getReadings);
     if (dialog.open) {
       renderLink(!sourceCount);
-      if (sources.length > sourceCount && !pairingCode.hidden) {
+      if (sourcesBeforePairing && !pairingCode.hidden &&
+          sources.some(item => item.provider !== 'ewelink' && !sourcesBeforePairing.has(item.id))) {
+        sourcesBeforePairing = null;
         pairingCode.hidden = true;
         code.value = '';
+        pairName.value = '';
         status.textContent = 'Home Assistant connected. Choose your sensors below.';
       }
     }
@@ -175,17 +197,56 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     }
   });
 
-  field('chamber-settings-pair').addEventListener('click', async () => {
+  pairButton.addEventListener('click', async () => {
     const requestGeneration = generation;
-    const { data, error } = await supabase.rpc('create_home_assistant_pairing');
-    if (requestGeneration !== generation || !dialog.open) return;
-    if (error || !data) {
-      status.textContent = error?.message || 'Could not start Home Assistant pairing.';
-      return;
+    const request = ++pairingRequest;
+    pairButton.disabled = true;
+    try {
+      const name = pairName.value.trim();
+      const { data, error } = name
+        ? await supabase.rpc('create_named_home_assistant_pairing', { source_name: name })
+        : await supabase.rpc('create_home_assistant_pairing');
+      if (requestGeneration !== generation || request !== pairingRequest || !dialog.open) return;
+      if (error || !data) throw error || new Error('Could not start Home Assistant pairing.');
+      sourcesBeforePairing = new Set(sources.map(item => item.id));
+      code.value = data;
+      pairingCode.hidden = false;
+      code.focus();
+      code.select();
+      status.textContent = 'Pairing code ready for 10 minutes.';
+    } catch (error) {
+      if (requestGeneration === generation && request === pairingRequest && dialog.open) {
+        status.textContent = error.message || 'Could not start Home Assistant pairing.';
+      }
+    } finally {
+      if (request === pairingRequest) pairButton.disabled = false;
     }
-    code.value = data;
-    pairingCode.hidden = false;
-    status.textContent = 'Pairing code ready for 10 minutes.';
+  });
+
+  saveName.addEventListener('click', async () => {
+    const bridgeId = source.value;
+    if (!bridgeId || rename.hidden) return;
+    const name = sourceName.value.trim();
+    const requestGeneration = generation;
+    saveName.disabled = true;
+    try {
+      const { data, error } = await supabase.rpc('rename_home_assistant_connection', {
+        bridge_id: bridgeId, source_name: name,
+      });
+      if (requestGeneration !== generation || !dialog.open) return;
+      if (error || !data) throw error || new Error('Could not save this connection name.');
+      await refresh();
+      if (requestGeneration !== generation || !dialog.open) return;
+      if (source.value === bridgeId) {
+        rename.open = false;
+        sourceName.value = name;
+      }
+      status.textContent = name ? 'Connection name saved.' : 'Connection name cleared.';
+    } catch (error) {
+      if (requestGeneration === generation && dialog.open) status.textContent = error.message || 'Could not save this connection name.';
+    } finally {
+      saveName.disabled = false;
+    }
   });
 
   const ewelink = field('chamber-settings-ewelink');
@@ -208,9 +269,17 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       await navigator.clipboard.writeText(code.value);
       status.textContent = 'Pairing code copied.';
     } catch {
+      code.focus();
       code.select();
-      status.textContent = 'Select Copy to copy the code.';
+      status.textContent = 'The code is selected. Use your device’s Copy command.';
     }
+  });
+
+  field('chamber-settings-history').addEventListener('click', () => {
+    const chamberZone = zone.value;
+    dialog.close();
+    history.open(chamberZone, 'temperature', getReadings(chamberZone),
+      getChambers().find(chamber => chamber.zone_key === chamberZone));
   });
 
   field('chamber-settings-pairing').addEventListener('submit', async event => {
@@ -286,19 +355,42 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     }
   });
 
+  function openSettings() {
+    if (dialog.open) return;
+    const current = getZone();
+    zone.value = current === 'completed' ? 'curing' : current;
+    loadZone();
+    dialog.showModal();
+    refresh();
+  }
+
+  function openPairingLink() {
+    if (!userId) return;
+    const url = new URL(window.location.href);
+    const hashMatch = url.hash === '#pair-home-assistant';
+    const queryMatch = url.searchParams.get('pair') === 'home-assistant';
+    if (!hashMatch && !queryMatch) return;
+    if (hashMatch) url.hash = '';
+    if (queryMatch) url.searchParams.delete('pair');
+    window.history.replaceState(window.history.state, '', url.href);
+    openSettings();
+    pairName.focus();
+  }
+
+  window.addEventListener('hashchange', openPairingLink);
   dialog.addEventListener('close', () => {
+    pairingRequest += 1;
+    sourcesBeforePairing = null;
+    pairButton.disabled = false;
     code.value = '';
+    pairName.value = '';
     pairingCode.hidden = true;
+    rename.open = false;
   });
   return {
     dialog,
-    open() {
-      const current = getZone();
-      zone.value = current === 'completed' ? 'curing' : current;
-      loadZone();
-      dialog.showModal();
-      refresh();
-    },
+    open: openSettings,
+    openPairingLink,
     render,
     getReadings,
     setUser(id) {

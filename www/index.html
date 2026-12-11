@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=inspector-release" />
+  <link rel="stylesheet" href="./mobile.css?v=chamber-batch" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -103,6 +103,8 @@
         <details id="inspector-cut-actions" class="inspector-cut-actions">
           <summary class="icon-btn-muted" aria-label="Cut actions">⋯</summary>
           <div class="inspector-popover">
+            <button id="btn-sheet-log-ph" type="button" class="btn-secondary hidden">Log pH</button>
+            <button id="btn-sheet-edit-timer" type="button" class="btn-secondary hidden">Edit timer</button>
             <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit cut</button>
             <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete cut</button>
           </div>
@@ -119,6 +121,10 @@
 
       <div id="sheet-progress-chart" class="cut-progress-chart" hidden></div>
       <div id="sheet-metrics-box" class="metrics-box"></div>
+      <details id="sheet-ph-history" class="card-box hidden">
+        <summary id="sheet-ph-summary">pH history</summary>
+        <ul id="sheet-ph-readings"></ul>
+      </details>
       <button id="sheet-next-weigh-in" type="button" class="btn-secondary inspector-next" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14l2 10H3zM7 10a5 5 0 0 1 10 0m-5-3 2-2"/></svg>
         <span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
@@ -608,7 +614,7 @@
         </label>
       </div>
       <div class="two-col">
-        <label class="field-label">EQ duration (days)
+        <label class="field-label">Time in EQ (days)
           <input name="eq_days" type="number" min="1" max="365" value="7" class="input-field" required>
         </label>
         <label class="field-label">Fermentation duration (h)
@@ -719,6 +725,7 @@
       <h2 id="chamber-settings-title" class="modal-title">Chamber settings</h2>
       <form method="dialog"><button class="icon-btn-muted" aria-label="Close chamber settings">✕</button></form>
     </div>
+    <button id="chamber-settings-history" type="button" class="btn-secondary">View sensor history</button>
     <label class="field-label">Chamber
       <select id="chamber-settings-zone" class="input-field">
         <option value="curing">Curing Chamber</option>
@@ -749,19 +756,29 @@
     </form>
     <form id="chamber-settings-pairing" class="stack-gap">
       <p id="chamber-settings-connection" class="sheet-meta"></p>
+      <label class="field-label">New Home Assistant connection name (optional)
+        <input id="chamber-settings-pair-name" class="input-field" type="text" maxlength="60" placeholder="e.g. Basement">
+      </label>
       <button id="chamber-settings-pair" type="button" class="btn-secondary">Connect Home Assistant</button>
       <button id="chamber-settings-ewelink" type="button" class="btn-secondary">Connect eWeLink</button>
       <div id="chamber-settings-pairing-code" class="stack-gap" hidden>
         <label class="field-label">One-time pairing code
-          <input id="chamber-settings-code" class="input-field mono" readonly>
+          <input id="chamber-settings-code" class="input-field mono" type="text" readonly autocomplete="off" spellcheck="false">
         </label>
         <button id="chamber-settings-copy" type="button" class="btn-secondary">Copy code</button>
         <p class="sheet-meta">Enter this code in the bridge’s Open Web UI in Home Assistant. For the standalone bridge, open setup on the computer running it.</p>
         <a class="btn-secondary" href="http://127.0.0.1:8124/" target="_blank" rel="noopener noreferrer">Open local bridge setup</a>
       </div>
-      <label class="field-label">Home Assistant connection
+      <label class="field-label">Sensor connection
         <select id="chamber-settings-source" class="input-field" required></select>
       </label>
+      <details id="chamber-settings-rename" hidden>
+        <summary>Rename Home Assistant connection</summary>
+        <label class="field-label">Connection name
+          <input id="chamber-settings-source-name" class="input-field" type="text" maxlength="60">
+        </label>
+        <button id="chamber-settings-save-name" type="button" class="btn-secondary">Save name</button>
+      </details>
       <label class="field-label">Temperature sensor
         <select id="chamber-settings-temperature-sensor" class="input-field" required></select>
       </label>
@@ -931,6 +948,19 @@
       <div id="weigh-reminder-error" role="status"></div>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=eq-return"></script>
+  <dialog id="fermentation-ph-dialog" class="app-dialog" aria-labelledby="fermentation-ph-title">
+    <form id="fermentation-ph-form" class="stack-gap">
+      <div class="modal-head">
+        <h3 id="fermentation-ph-title" class="modal-title">Log pH</h3>
+        <button id="fermentation-ph-close" type="button" class="icon-btn-muted">Cancel</button>
+      </div>
+      <label class="field-label">Measured pH
+        <input id="fermentation-ph-value" type="number" inputmode="decimal" min="0" max="14" step="0.01" required class="input-field">
+      </label>
+      <p id="fermentation-ph-error" class="sheet-meta" role="status"></p>
+      <button class="btn-primary">Save reading</button>
+    </form>
+  </dialog>
+  <script type="module" src="./mobileApp.js?v=chamber-batch"></script>
 </body>
 </html>

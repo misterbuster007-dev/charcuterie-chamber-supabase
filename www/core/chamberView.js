@@ -43,8 +43,8 @@ export function bindChamberView({ getZone, onChange }) {
     };
   }
 
-  function save(changes) {
-    settings = { ...settings, [getZone()]: { ...get(), ...changes } };
+  function save(changes, zone = getZone()) {
+    settings = { ...settings, [zone]: { ...get(zone), ...changes } };
     try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* Keep it for this session. */ }
     onChange();
   }
@@ -73,6 +73,7 @@ export function bindChamberView({ getZone, onChange }) {
   return {
     dialog,
     get,
+    useManual: zone => save({ sort: 'manual', direction: 1 }, zone),
     sort(cuts) {
       const { sort, direction: order } = get();
       if (sort === 'manual') return cuts;

@@ -5,7 +5,7 @@ const dateValue = value => parseIsoDateOnly(value)?.getTime();
 const shortDate = time => new Date(time).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const weight = value => Number(value.toFixed(1)) + ' g';
 
-export function renderCutProgress(chart, history, cut, metrics, showTarget) {
+export function renderCutProgress(chart, history, cut, metrics, showTarget, fermentation) {
   const startWeight = Number(cut.start_weight_g);
   const baselineLog = currentBaselineLog(cut, cut.logs);
   const logged = (cut.logs ?? []).map(log => ({
@@ -25,9 +25,16 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
   if (Number.isFinite(baseline) && startWeight > 0 && !baselineLog) {
     graphLogs.unshift({ time: baseline, value: startWeight });
   }
+  if (fermentation && graphLogs.length) {
+    const stageStart = fermentation.start.getTime();
+    graphLogs[0] = { ...graphLogs[0], time: stageStart };
+    for (let index = 1; index < graphLogs.length; index++) {
+      graphLogs[index] = { ...graphLogs[index], time: Math.max(stageStart, graphLogs[index].time) };
+    }
+  }
   const showChart = showTarget && graphLogs.length > 0;
   chart.hidden = !showChart;
-  if (showChart) drawChart(chart, graphLogs, graphRests, metrics, cut.status !== 'completed');
+  if (showChart) drawChart(chart, graphLogs, graphRests, metrics, cut.status !== 'completed', fermentation);
 
   const strip = document.createElement('div');
   strip.className = 'cut-log-strip';
@@ -46,9 +53,9 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
       if (Number.isFinite(time)) events.push({ time, date: shortDate(time), description });
     }
   }
-  const fermentation = Date.parse(cut.last_fermentation_started_at);
-  if (cut.zone === 'curing' && Number.isFinite(fermentation) && Number.isFinite(baseline) && fermentation < baseline + day) {
-    events.push({ time: fermentation, date: shortDate(fermentation), description: 'Entered fermentation' });
+  const fermentationStart = Date.parse(cut.last_fermentation_started_at);
+  if (cut.zone === 'curing' && Number.isFinite(fermentationStart) && Number.isFinite(baseline) && fermentationStart < baseline + day) {
+    events.push({ time: fermentationStart, date: shortDate(fermentationStart), description: 'Entered fermentation' });
     events.push({ time: baseline, date: shortDate(baseline), description: 'Moved to Curing' });
   }
   events.sort((a, b) => a.time - b.time);
@@ -88,7 +95,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget) {
     const target = document.createElement('div');
     target.className = 'cut-log-target';
     const title = document.createElement('small');
-    title.textContent = 'Target';
+    title.textContent = fermentation ? 'Planned target' : 'Target';
     const marker = document.createElement('span');
     marker.className = 'cut-log-marker';
     marker.setAttribute('aria-hidden', 'true');
@@ -119,26 +126,32 @@ export function renderStageTimer(chart, { title, start, end, startLabel, endLabe
   const valid = start instanceof Date && end instanceof Date && end >= start;
   const progress = valid ? Math.max(0, Math.min(1, (Date.now() - start) / Math.max(day / 1440, end - start))) : 0;
   const nowX = 25 + progress * 310;
+  const nowY = 22 + progress * 54;
   const fmt = date => valid ? date.toLocaleString(undefined, dateOnly
     ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '—';
   chart.innerHTML = `<h3>${title}</h3>
-    <svg viewBox="0 0 360 68" role="img" aria-label="Timer progress ${Math.round(progress * 100)} percent">
-      <path class="cut-chart-grid" d="M25 42H335 M25 29V53 M102.5 29V53 M180 29V53 M257.5 29V53 M335 29V53"/>
-      <path class="cut-chart-actual" d="M25 42H${nowX}"/>
-      <circle class="cut-chart-point" cx="${nowX}" cy="42" r="5"/>
-      ${valid ? `<text x="${nowX}" y="22" text-anchor="middle">${progress === 1 ? 'Due' : 'Now'}</text>` : ''}
+    <svg viewBox="0 0 360 96" role="img" aria-label="Timer progress ${Math.round(progress * 100)} percent">
+      <path class="cut-chart-grid" d="M25 22H335 M25 49H335 M25 76H335 M25 22V76 M102.5 22V76 M180 22V76 M257.5 22V76 M335 22V76"/>
+      ${valid ? `<path class="cut-chart-forecast" d="M${nowX} ${nowY}L335 76"/>
+      <path class="cut-chart-actual" d="M25 22L${nowX} ${nowY}"/>
+      <circle class="cut-chart-point" cx="${nowX}" cy="${nowY}" r="5"/>
+      <text x="${nowX}" y="${nowY - 9}" text-anchor="middle">${progress === 1 ? 'Due' : 'Now'}</text>` : ''}
     </svg>
     <div class="inspector-timer-dates"><div><small>${startLabel}</small><strong>${fmt(start)}</strong></div><div><small>${endLabel}</small><strong>${fmt(end)}</strong></div></div>`;
 }
 
-function drawChart(container, logged, rests, metrics, showForecast) {
+function drawChart(container, logged, rests, metrics, showForecast, fermentation) {
   const latest = logged.at(-1);
   const lastRest = rests.at(-1);
   const origin = lastRest && lastRest.end >= latest.time
     ? { time: lastRest.end, value: lastRest.value } : latest;
-  const finish = showForecast && metrics.remainingGrams > 0 ? metrics.estFinishDate?.getTime() : null;
-  const firstTime = Math.min(logged[0].time, ...rests.map(rest => rest.start));
-  const lastTime = Math.max(firstTime + day, latest.time, finish || 0, ...rests.map(rest => rest.end));
+  const stageStart = fermentation?.start?.getTime();
+  const stageEnd = fermentation?.end?.getTime();
+  const hasStage = Number.isFinite(stageStart) && stageEnd > stageStart;
+  const finish = !hasStage && showForecast && metrics.remainingGrams > 0 ? metrics.estFinishDate?.getTime() : null;
+  const firstTime = Math.min(logged[0].time, hasStage ? stageStart : Infinity, ...rests.map(rest => rest.start));
+  const lastTime = Math.max(firstTime + day, latest.time, finish || 0,
+    hasStage ? stageEnd + (stageEnd - stageStart) * .65 : 0, ...rests.map(rest => rest.end));
   const span = lastTime - firstTime;
   const from = firstTime - span * .04;
   const to = lastTime + span * .07;
@@ -165,18 +178,24 @@ function drawChart(container, logged, rests, metrics, showForecast) {
   const pauses = rests.map(rest => `<rect class="cut-chart-rest-band" x="${x(rest.start)}" y="12" width="${Math.max(1, x(rest.end) - x(rest.start))}" height="163"/>${x(rest.end) - x(rest.start) >= 55 ? `<text class="cut-chart-eq-label" x="${(x(rest.start) + x(rest.end)) / 2}" y="38" text-anchor="middle">EQ rest</text>` : ''}
     <path class="cut-chart-rest" d="M${x(rest.start)} ${y(rest.value)}H${x(rest.end)}"/><circle class="cut-chart-return" cx="${x(rest.end)}" cy="${y(rest.value)}" r="4"><title>${rest.returned ? 'Returned' : 'Scheduled return'} · ${shortDate(rest.end)}</title></circle>`).join('');
   const forecast = finish > origin.time ? `<path class="cut-chart-forecast" d="M${x(origin.time)} ${y(origin.value)}L${x(finish)} ${y(metrics.targetWeight)}"/>` : '';
-  const ticks = Array.from({ length: Math.min(5, Math.max(2, Math.floor((to - from) / day) + 1)) }, (_, i) => i);
-  const dates = ticks.map((_, i) => {
-    const time = firstTime + span * i / (ticks.length - 1);
-    const anchor = i === 0 ? 'start' : i === ticks.length - 1 ? 'end' : 'middle';
-    return `<path class="cut-chart-grid" d="M${x(time)} 12V175"/><text x="${x(time)}" y="194" text-anchor="${anchor}">${shortDate(time)}</text>`;
+  const stage = hasStage ? `<path class="cut-chart-fermentation" d="M${x(stageStart)} ${y(logged[0].value)}H${x(stageEnd)}"/>
+    <path class="cut-chart-provisional cut-chart-forecast" d="M${x(stageEnd)} ${y(logged[0].value)}L340 ${y(metrics.targetWeight)}"/>
+    <circle class="cut-chart-fermentation-check" cx="${x(stageEnd)}" cy="${y(logged[0].value)}" r="4"><title>Check due · ${new Date(stageEnd).toLocaleString()}</title></circle>` : '';
+  const dateSpan = hasStage ? stageEnd - firstTime : span;
+  const tickCount = Math.min(hasStage ? 3 : 5, Math.max(2, Math.floor(dateSpan / day) + 1));
+  const dates = Array.from({ length: tickCount }, (_, i) => {
+    const time = firstTime + dateSpan * i / (tickCount - 1);
+    const anchor = hasStage ? 'middle' : i === 0 ? 'start' : i === tickCount - 1 ? 'end' : 'middle';
+    const tickLabel = hasStage && stageEnd - stageStart < day
+      ? new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : shortDate(time);
+    return `<path class="cut-chart-grid" d="M${x(time)} 12V175"/><text x="${x(time)}" y="194" text-anchor="${anchor}">${tickLabel}</text>`;
   }).join('');
   const first = logged[0];
   const callouts = [
     { time: first.time, value: first.value, label: shortDate(first.time), kind: 'start' },
     ...(latest === first ? [] : [{ time: latest.time, value: latest.value, label: shortDate(latest.time), kind: 'latest' }]),
     { time: finish > origin.time ? finish : null, value: metrics.targetWeight,
-      label: finish > origin.time ? 'Target · ' + shortDate(finish) : 'Target', kind: 'target' },
+      label: hasStage ? 'Provisional target' : finish > origin.time ? 'Target · ' + shortDate(finish) : 'Target', kind: 'target' },
   ];
   const placed = [];
   const labels = [callouts.at(-1), ...callouts.slice(0, -1)].map(point => {
@@ -220,9 +239,9 @@ function drawChart(container, logged, rests, metrics, showForecast) {
       <text x="${spot.left + width / 2}" y="${spot.top + 23}" text-anchor="middle">${point.label}</text>
     </g>`;
   }).join('');
-  container.innerHTML = `<h3>Weight history</h3><svg viewBox="0 0 360 212" role="img" aria-label="Weight in grams, with target and available EQ rests and forecast">
+  container.innerHTML = `<h3>${hasStage ? 'Fermentation &amp; weight target' : 'Weight history'}</h3><svg viewBox="0 0 360 212" role="img" aria-label="${hasStage ? 'Starting weight, scheduled fermentation check, and provisional target weight' : 'Weight in grams, with target and available EQ rests and forecast'}">
     ${grid}${pauses}<path class="cut-chart-target" d="M52 ${y(metrics.targetWeight)}H347"/>
-    <path class="cut-chart-actual" d="${actual}"/>${forecast}
+    ${stage}<path class="cut-chart-actual" d="${actual}"/>${forecast}
     ${logged.map(point => `<circle class="cut-chart-point" cx="${x(point.time)}" cy="${y(point.value)}" r="3"><title>${shortDate(point.time)}: ${weight(point.value)}</title></circle>`).join('')}
     ${dates}${labels}
   </svg>`;

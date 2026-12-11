@@ -230,6 +230,17 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     return row;
   }
 
+  function updateDurationFields() {
+    const zone = recipeForm.elements.namedItem('starting_zone').value;
+    for (const [name, requiredZone] of [['eq_days', 'fridge'], ['fermentation_hours', 'fermentation']]) {
+      const input = recipeForm.elements.namedItem(name);
+      input.disabled = zone !== requiredZone;
+      input.required = !input.disabled;
+      input.closest('label').classList.toggle('hidden', input.disabled);
+    }
+  }
+  field('recipe-zone').addEventListener('change', updateDurationFields);
+
   function openEditor(recipe) {
     editing = recipe?.id || null;
     deleting = false;
@@ -248,6 +259,7 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
       for (const ingredient of recipe.ingredients) addIngredient(ingredient);
     }
     for (const id of ['recipe-artwork', 'recipe-zone', 'recipe-cure-method']) syncPicker(id);
+    updateDurationFields();
     editor.showModal();
   }
 
@@ -267,7 +279,7 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     const row = {
       user_id: userId, name: text('name'), cut_type: text('cut_type'), starting_zone: text('starting_zone'),
       cure_method: text('cure_method'), base_weight_g: value('base_weight_g'), target_min_pct: value('target_min_pct'),
-      target_max_pct: value('target_max_pct'), eq_days: value('eq_days'), fermentation_hours: value('fermentation_hours'),
+      target_max_pct: value('target_max_pct'), eq_days: value('eq_days') || 7, fermentation_hours: value('fermentation_hours'),
       method: text('method'), updated_at: new Date().toISOString(),
       ingredients: [...ingredientRows.children].map(element => ({
         name: element.querySelector('[name="ingredientName"]').value.trim(),

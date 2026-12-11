@@ -8,13 +8,14 @@ import secrets
 import sqlite3
 import threading
 import time
+import urllib.error
 import urllib.request
 import uuid
 from contextlib import closing
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 
 ROOT = Path("/config")
@@ -34,15 +35,22 @@ def call(settings, name, data):
         return json.load(response)
 
 
-def pair(settings, code):
+def private_write(destination, content):
+    destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = destination.with_name("." + destination.name + "-" + uuid.uuid4().hex)
+    try:
+        with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as stream:
+            stream.write(content)
+        temporary.replace(destination)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def pair(settings, code, writer_path=None):
     writer = call(settings, "register_home_assistant_bridge", {"code": str(uuid.UUID(code.strip()))})
     if not writer:
         raise ValueError("That code has expired or was already used.")
-    PAIRING_DIR.mkdir(mode=0o700, exist_ok=True)
-    temporary = PAIRING_DIR / (".writer-" + uuid.uuid4().hex)
-    with os.fdopen(os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as stream:
-        stream.write(writer)
-    temporary.replace(WRITER)
+    private_write(writer_path or WRITER, writer)
 
 
 def inventory(db):
@@ -98,23 +106,74 @@ def supervisor_inventory():
     )
     with urllib.request.urlopen(request, timeout=10) as response:
         states = json.load(response)
+    return state_inventory(states)
+
+
+def state_inventory(states):
+    if not isinstance(states, list):
+        raise ValueError("Unexpected Home Assistant sensor response.")
     rows = []
     for state in states:
         entity = state.get("entity_id", "")
         attributes = state.get("attributes") or {}
         if entity.startswith("sensor.") and attributes.get("device_class") in ("temperature", "humidity"):
             updated = state.get("last_updated")
-            timestamp = datetime.fromisoformat(updated).timestamp() if updated else None
+            timestamp = datetime.fromisoformat(updated.replace("Z", "+00:00")).timestamp() if updated else None
             rows.append((entity, state["state"], timestamp, attributes))
     return normalize_sensors(sorted(rows, key=lambda row: row[0])[:64])
 
 
-def publish(settings, get_inventory=local_inventory):
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, request, response, code, message, headers, new_url):
+        return None
+
+
+class ApiInventory:
+    def __init__(self, path):
+        self.path = path
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+
+    @staticmethod
+    def validate(address, token):
+        address = address.strip().rstrip("/")
+        endpoint = urlsplit(address)
+        if (endpoint.scheme not in ("http", "https") or not endpoint.hostname or endpoint.username is not None
+                or endpoint.query or endpoint.fragment or not token or any(char.isspace() for char in token)):
+            raise ValueError("Enter a Home Assistant HTTP(S) address and a long-lived access token.")
+        return {"address": address, "token": token}
+
+    def fetch(self, config):
+        request = urllib.request.Request(
+            config["address"] + "/api/states",
+            headers={"Authorization": "Bearer " + config["token"], "Accept": "application/json"},
+        )
+        with self.opener.open(request, timeout=5) as response:
+            return state_inventory(json.load(response))
+
+    def save(self, address, token):
+        config = self.validate(address, token.strip())
+        sensors = self.fetch(config)
+        private_write(self.path, json.dumps(config))
+        return sensors
+
+    def __call__(self):
+        if not self.path.is_file():
+            return []
+        return self.fetch(json.loads(self.path.read_text(encoding="utf-8")))
+
+
+def native_state_dir():
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "CuringChamberBridge"
+    return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "curing-chamber-bridge"
+
+
+def publish(settings, get_inventory=local_inventory, writer_path=None):
     previous = None
     last_publish = 0
     while True:
         try:
-            writer_file = WRITER if WRITER.is_file() else LEGACY_WRITER
+            writer_file = writer_path or (WRITER if WRITER.is_file() else LEGACY_WRITER)
             if writer_file.is_file():
                 writer = writer_file.read_text().strip()
                 sample = get_inventory()
@@ -128,11 +187,17 @@ def publish(settings, get_inventory=local_inventory):
         time.sleep(10)
 
 
-def setup_page(settings, get_inventory=local_inventory, ingress=False, standalone=False):
+def setup_page(settings, get_inventory=local_inventory, ingress=False, standalone=False, api=None, writer_path=None):
     allowed_hosts = {"127.0.0.1:8124", "localhost:8124"}
     allowed_origins = {None, "null", *(f"http://{host}" for host in allowed_hosts)}
     csrf = secrets.token_urlsafe(32)
     pair_lock = threading.Lock()
+
+    def paired():
+        return writer_path.is_file() if writer_path else WRITER.is_file() or LEGACY_WRITER.is_file()
+
+    def counts(sensors):
+        return f"Found {sum(sensor['kind'] == 'temperature' for sensor in sensors)} temperature and {sum(sensor['kind'] == 'humidity' for sensor in sensors)} humidity sensors."
 
     class SetupHandler(BaseHTTPRequestHandler):
         def trusted_request(self):
@@ -140,23 +205,34 @@ def setup_page(settings, get_inventory=local_inventory, ingress=False, standalon
                 return self.client_address[0] == "172.30.32.2"
             return self.headers.get("Host") in allowed_hosts
 
-        def show(self, message="", error=False):
+        def show(self, message="", error=False, sensors=None):
             if not self.trusted_request() or self.path != "/":
                 self.send_error(404)
                 return
-            try:
-                sensors = get_inventory()
-            except (OSError, sqlite3.Error, ValueError):
-                sensors = []
-            counts = {kind: sum(sensor["kind"] == kind for sensor in sensors) for kind in ("temperature", "humidity")}
-            connected = WRITER.is_file() or LEGACY_WRITER.is_file()
+            if sensors is None:
+                try:
+                    sensors = get_inventory()
+                except (OSError, sqlite3.Error, ValueError):
+                    sensors = []
+            connected = paired()
+            configured = api is None or api.path.is_file()
             feedback = f'<p class="feedback" role="status">{html.escape(message)}</p>' if message else ""
-            form = "" if connected and not error else f"""
+            form = "" if connected or not configured else f"""
                 <form method="post">
                   <input type="hidden" name="csrf" value="{csrf}">
                   <label for="code">One-time pairing code</label>
                   <input id="code" name="code" required maxlength="36" autocomplete="off" spellcheck="false">
                   <button>Pair Home Assistant</button>
+                </form>"""
+            api_form = "" if api is None else f"""
+                <form method="post">
+                  <input type="hidden" name="csrf" value="{csrf}">
+                  <label for="address">Home Assistant address</label>
+                  <input id="address" name="address" type="url" required maxlength="2000"
+                    placeholder="http://homeassistant.local:8123">
+                  <label for="token">Long-lived access token</label>
+                  <input id="token" name="token" type="password" required maxlength="4000" autocomplete="off">
+                  <button>Test and save connection</button>
                 </form>"""
             description = (
                 "Home Assistant is paired. Return to Curing Chamber to choose the sensors for each chamber."
@@ -182,11 +258,12 @@ def setup_page(settings, get_inventory=local_inventory, ingress=False, standalon
                 </style>
               </head><body><main>
                 <h1>Connect Home Assistant</h1>
+                {api_form}
                 <p>{description}</p>
-                <p>Found {counts['temperature']} temperature and {counts['humidity']} humidity sensors.</p>
+                <p>{counts(sensors)}</p>
                 {feedback}
                 {form}
-                <a href="https://charcuterie-chamber-supabase.onrender.com/">Open Curing Chamber</a>
+                <a href="https://charcuterie-chamber-supabase.onrender.com/{'#pair-home-assistant' if not connected else ''}">Open Curing Chamber</a>
               </main></body></html>""".encode()
             self.send_response(400 if error else 200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -209,18 +286,36 @@ def setup_page(settings, get_inventory=local_inventory, ingress=False, standalon
                 return
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                if not 0 < length <= 512:
+                if not 0 < length <= (24000 if api else 512):
                     self.send_error(400)
                     return
-                data = parse_qs(self.rfile.read(length).decode(), max_num_fields=2)
+                data = parse_qs(self.rfile.read(length).decode(), max_num_fields=3 if api else 2)
                 if not secrets.compare_digest(data.get("csrf", [""])[0], csrf):
                     self.show("The setup page was restarted. Enter your code again on this page.", error=True)
                     return
+                if api is not None and "address" in data:
+                    try:
+                        sensors = api.save(data["address"][0], data.get("token", [""])[0])
+                    except urllib.error.HTTPError as error:
+                        message = ("Home Assistant rejected the token. Check it and try again."
+                                   if error.code in (401, 403) else
+                                   "Home Assistant returned an error. Check the address and try again.")
+                        self.show(message, error=True)
+                    except ValueError:
+                        self.show("Enter a valid Home Assistant address and token. The address must serve the Home Assistant API.", error=True)
+                    except OSError:
+                        self.show("Could not reach Home Assistant. Check the address and try again.", error=True)
+                    else:
+                        self.show("Home Assistant connection saved.", sensors=sensors)
+                    return
                 with pair_lock:
-                    if WRITER.is_file() or LEGACY_WRITER.is_file():
+                    if paired():
                         self.show("This Home Assistant is already paired.")
                         return
-                    pair(settings, data.get("code", [""])[0])
+                    if api is not None and not api.path.is_file():
+                        self.show("Test and save the Home Assistant connection first.", error=True)
+                        return
+                    pair(settings, data.get("code", [""])[0], writer_path)
             except ValueError:
                 self.show("Check the pairing code. It may have expired or already been used.", error=True)
                 return
@@ -243,8 +338,9 @@ if __name__ == "__main__":
     mode.add_argument("--setup", action="store_true")
     mode.add_argument("--addon", action="store_true")
     mode.add_argument("--standalone", action="store_true")
+    mode.add_argument("--api", action="store_true", help="Run the native Home Assistant API bridge")
     args = parser.parse_args()
-    settings_path = Path(__file__).with_name("project.json") if args.addon or args.standalone else SETTINGS
+    settings_path = Path(__file__).with_name("project.json") if args.addon or args.standalone or args.api else SETTINGS
     settings = json.loads(settings_path.read_text())
     if args.pair:
         try:
@@ -260,5 +356,12 @@ if __name__ == "__main__":
     elif args.standalone:
         threading.Thread(target=publish, args=(settings,), daemon=True).start()
         setup_page(settings, standalone=True)
+    elif args.api:
+        state_dir = native_state_dir()
+        api = ApiInventory(state_dir / "home-assistant.json")
+        writer_path = state_dir / "writer"
+        threading.Thread(target=publish, args=(settings, api, writer_path), daemon=True).start()
+        print("Open http://127.0.0.1:8124/ to set up the bridge.", flush=True)
+        setup_page(settings, api, api=api, writer_path=writer_path)
     else:
         publish(settings)

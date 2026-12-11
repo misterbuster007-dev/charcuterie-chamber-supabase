@@ -1716,6 +1716,9 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-rest, .cut-chart-return { stroke: var(--sky); }
 .cut-progress-chart svg .cut-chart-eq-label { fill: var(--sky); }
 .cut-chart-rest-band { fill: var(--sky); opacity: .18; }
+.cut-chart-fermentation, .cut-chart-fermentation-check { stroke: var(--amber); stroke-width: 2; fill: none; }
+.cut-chart-fermentation-check { fill: var(--bg-card); }
+.cut-chart-provisional { stroke: var(--sky); }
 .cut-chart-return { fill: var(--bg-card); stroke-width: 2; }
 .cut-chart-key { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 2px 8px; font-size: 11px; color: var(--muted); }
 .cut-chart-key span:first-child { color: var(--chamber-temperature); }

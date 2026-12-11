@@ -1,0 +1,121 @@
+import json
+import re
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.parse
+import urllib.request
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+import bridge
+
+
+@contextmanager
+def running(server):
+    with server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield "http://127.0.0.1:" + str(server.server_port)
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+class HomeAssistant(BaseHTTPRequestHandler):
+    requests = []
+
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        token = self.headers.get("Authorization")
+        self.requests.append((self.path, token))
+        if self.path == "/redirect/api/states":
+            self.send_response(302)
+            self.send_header("Location", "/untrusted")
+            self.end_headers()
+            return
+        if self.path != "/api/states" or token != "Bearer local-token":
+            self.send_error(401)
+            return
+        states = [
+            {"entity_id": "sensor.room_temp", "state": "68", "last_updated": "2026-01-01T10:00:00Z",
+             "attributes": {"device_class": "temperature", "unit_of_measurement": "°F", "friendly_name": "Room"}},
+            {"entity_id": "sensor.room_humidity", "state": "unavailable",
+             "attributes": {"device_class": "humidity", "unit_of_measurement": "%"}},
+            {"entity_id": "sensor.room_battery", "state": "80",
+             "attributes": {"device_class": "battery", "unit_of_measurement": "%"}},
+        ]
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(states).encode())
+
+
+class ApiBridgeTest(unittest.TestCase):
+    def test_saves_and_reloads_readings_without_following_redirects(self):
+        with tempfile.TemporaryDirectory() as folder, running(ThreadingHTTPServer(("127.0.0.1", 0), HomeAssistant)) as url:
+            config = Path(folder) / "api.json"
+            api = bridge.ApiInventory(config)
+            HomeAssistant.requests.clear()
+            with self.assertRaises(urllib.error.HTTPError) as response:
+                api.save(url + "/redirect", "local-token")
+            response.exception.close()
+            self.assertEqual(HomeAssistant.requests, [("/redirect/api/states", "Bearer local-token")])
+            self.assertFalse(config.exists())
+            sensors = api.save(url + "/", "local-token")
+            self.assertEqual(bridge.ApiInventory(config)(), sensors)
+            self.assertEqual([sensor["id"] for sensor in sensors], ["sensor.room_humidity", "sensor.room_temp"])
+            self.assertIsNone(sensors[0]["value"])
+            self.assertEqual(sensors[1]["value"], 20)
+            with self.assertRaises(urllib.error.HTTPError) as response:
+                api.save(url, "bad-token")
+            response.exception.close()
+            self.assertEqual(api(), sensors)
+
+    def test_setup_tests_connection_then_pairs_and_never_renders_token(self):
+        with tempfile.TemporaryDirectory() as folder, running(ThreadingHTTPServer(("127.0.0.1", 0), HomeAssistant)) as ha_url:
+            config = Path(folder) / "api.json"
+            writer = Path(folder) / "writer"
+            api = bridge.ApiInventory(config)
+            server = None
+
+            def capture(_, handler):
+                nonlocal server
+                server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+                return server
+
+            with patch.object(bridge, "ThreadingHTTPServer", capture), patch.object(ThreadingHTTPServer, "serve_forever"):
+                bridge.setup_page({}, api, api=api, writer_path=writer)
+
+            def submit(url, **values):
+                request = urllib.request.Request(url, data=urllib.parse.urlencode(values).encode(), headers=headers)
+                return urllib.request.urlopen(request).read().decode()
+
+            with running(server) as url, patch.object(bridge, "call", return_value="paired-writer") as call:
+                url += "/"
+                headers = {"Host": "127.0.0.1:8124"}
+                initial = urllib.request.urlopen(urllib.request.Request(url, headers=headers)).read().decode()
+                csrf = re.search(r'name="csrf" value="([^"]+)', initial)[1]
+                code = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+                self.assertNotIn('name="code"', initial)
+                with self.assertRaises(urllib.error.HTTPError) as response:
+                    submit(url, csrf=csrf, code=code)
+                self.assertEqual(response.exception.code, 400)
+                response.exception.close()
+                self.assertFalse(writer.exists())
+                configured = submit(url, csrf=csrf, address=ha_url, token="local-token")
+                self.assertIn("Found 1 temperature and 1 humidity sensors", configured)
+                self.assertNotIn("local-token", configured)
+                self.assertIn('name="code"', configured)
+                self.assertIn("Paired successfully", submit(url, csrf=csrf, code=code))
+                self.assertEqual(writer.read_text(), "paired-writer")
+                call.assert_called_once_with({}, "register_home_assistant_bridge", {"code": code})
+
+
+if __name__ == "__main__":
+    unittest.main()
