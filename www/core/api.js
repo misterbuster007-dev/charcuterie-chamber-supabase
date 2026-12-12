@@ -181,6 +181,7 @@ function newCutRow(input, chambers, userId) {
     fermentation_target_hours: isFerment ? (Math.max(1, Number(input.fermentationTargetHours) || 48)) : (Number(input.fermentationTargetHours) || 48),
     notes: String(input.notes || '').trim(),
     ...(input.recipeSnapshot ? { recipe_snapshot: input.recipeSnapshot } : {}),
+    ...(isFridge && input.eqOnly ? { eq_only: true } : {}),
     sort_order: Number(input.sortOrder) || 0,
   };
 }
@@ -396,6 +397,7 @@ export async function deleteWeightLog(logId, cutId) {
 }
 
 export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, fermentationTargetHours = 48, fermentationStartTime, notes = '' }, chambers = []) {
+  if (cut.eq_only) throw new Error('Edit this cut and turn off EQ only before moving it to drying or fermentation.');
   const userId = await requireUserId();
   const destZone = zone === 'fermentation' ? 'fermentation' : 'curing';
   const isFerment = destZone === 'fermentation';

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=chamber-batch" />
+  <link rel="stylesheet" href="./mobile.css?v=eq-history" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -203,6 +203,7 @@
 
         <!-- EQ Fridge Fields -->
         <div id="new-fridge-fields" class="stack-gap">
+          <label><input id="new-eq-only" type="checkbox"> EQ only · no drying target</label>
           <div class="two-col">
             <label class="field-label">
               <span>Method</span>
@@ -440,6 +441,7 @@
             </div>
           </label>
         </div>
+        <label id="edit-eq-only-field" class="hidden"><input id="edit-eq-only" type="checkbox"> EQ only · no drying target</label>
         <div id="edit-fridge-fields" class="two-col hidden">
           <label class="field-label">
             <span>Meat Weight (g)</span>
@@ -961,6 +963,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=chamber-batch"></script>
+  <script type="module" src="./mobileApp.js?v=eq-history"></script>
 </body>
 </html>

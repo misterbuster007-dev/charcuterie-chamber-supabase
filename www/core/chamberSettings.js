@@ -1,7 +1,7 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
-import { bindSensorHistory } from './sensorHistory.js?v=chamber-batch';
+import { bindSensorHistory } from './sensorHistory.js?v=eq-history';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
@@ -169,7 +169,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   for (const key of ['temperature', 'humidity']) {
     field(`active-chamber-${key}`).addEventListener('click', () => {
       const zone = getZone();
-      history.open(zone, key, getReadings(zone), getChambers().find(chamber => chamber.zone_key === zone));
+      history.open(zone, getReadings(zone), getChambers().find(chamber => chamber.zone_key === zone));
     });
   }
   source.addEventListener('change', () => renderSensors({ source_id: source.value, temperature_id: '', humidity_id: '' }));
@@ -278,7 +278,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   field('chamber-settings-history').addEventListener('click', () => {
     const chamberZone = zone.value;
     dialog.close();
-    history.open(chamberZone, 'temperature', getReadings(chamberZone),
+    history.open(chamberZone, getReadings(chamberZone),
       getChambers().find(chamber => chamber.zone_key === chamberZone));
   });
 

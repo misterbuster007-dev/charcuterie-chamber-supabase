@@ -221,8 +221,7 @@
   max-width: none;
   max-height: 92dvh;
 }
-#sensor-history-targets { display: flex; justify-content: space-between; gap: 6px 14px; font-size: .75rem; }
-.history-target-humidity { margin-inline-start: auto; text-align: end; }
+#sensor-history-targets { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px 18px; font-size: .75rem; text-align: center; }
 #sheet-weigh-details, #eq-rest-details { user-select: none; -webkit-user-select: none; }
 #sheet-weigh-details[hidden], #sheet-weigh-fields[hidden], #eq-rest-fields[hidden],
 #sheet-open-weigh-in[hidden], #sheet-next-weigh-in[hidden],
@@ -1692,6 +1691,8 @@ button.cut-log-event { cursor: pointer; }
 .inspector-progress-stats > .is-over-target :is(strong, small) { color: var(--rose); }
 .inspector-progress-stats > div + div { border-inline-start: 1px solid var(--border); }
 .cut-chart-leader { fill: none; stroke: currentColor; stroke-width: .8; }
+.cut-chart-callout:not(.cut-chart-callout--target) .cut-chart-leader { stroke-dasharray: 2 2; }
+.cut-chart-bubble-tail { fill: var(--bg-card); stroke: currentColor; }
 .inspector-primary:not(:has(> button:not([hidden]):not(.hidden))) { display: none; }
 .cut-progress-chart {
   border: 1px solid var(--border);
@@ -1719,6 +1720,7 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-fermentation, .cut-chart-fermentation-check { stroke: var(--amber); stroke-width: 2; fill: none; }
 .cut-chart-fermentation-check { fill: var(--bg-card); }
 .cut-chart-provisional { stroke: var(--sky); }
+.cut-chart-eq-stage { stroke: var(--sky); }
 .cut-chart-return { fill: var(--bg-card); stroke-width: 2; }
 .cut-chart-key { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 2px 8px; font-size: 11px; color: var(--muted); }
 .cut-chart-key span:first-child { color: var(--chamber-temperature); }

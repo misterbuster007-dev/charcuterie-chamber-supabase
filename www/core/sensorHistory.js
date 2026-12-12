@@ -19,7 +19,6 @@ export function bindSensorHistory() {
   const exportFallback = field('sensor-history-export-fallback');
   const exportText = field('sensor-history-export-text');
   let zone;
-  let kind;
   let days = 1;
   let rows = [];
   let request = 0;
@@ -265,7 +264,8 @@ export function bindSensorHistory() {
     if (background && results.some(([, , error]) => error)) return;
     plot.setAttribute('aria-busy', 'false');
     const series = Object.fromEntries(results.map(([metric, values]) => [metric, values]));
-    rows = series[kind];
+    rows = Object.entries(series).flatMap(([metric, readings]) =>
+      readings.map(reading => [metric, ...reading])).sort((a, b) => Date.parse(a[1]) - Date.parse(b[1]));
     const previousOffset = plot.scrollLeft;
     const wasAtEnd = plot.scrollWidth - plot.clientWidth - plot.scrollLeft < 4;
     timeline = null;
@@ -348,11 +348,18 @@ export function bindSensorHistory() {
     });
   }
   function makeExport() {
-    const csv = [`interval_start_utc,measured_at_utc,${kind}`, ...rows.map(([bucket, value, measured]) =>
-      `${new Date(bucket).toISOString()},${new Date(measured).toISOString()},${value}`
-    )].join('\r\n');
+    const groups = new Map();
+    for (const [metric, bucket, value, measured] of rows) {
+      const key = new Date(bucket).toISOString();
+      const samples = groups.get(key) ?? {};
+      samples[metric] = [value, new Date(measured).toISOString()];
+      groups.set(key, samples);
+    }
+    const csv = ['interval_start_utc,temperature_c,temperature_measured_at_utc,humidity_rh_pct,humidity_measured_at_utc',
+      ...Array.from(groups, ([bucket, samples]) =>
+        [bucket, ...(samples.temperature ?? ['', '']), ...(samples.humidity ?? ['', ''])].join(','))].join('\r\n');
     const stamp = new Date().toISOString().slice(0, 19).replace('T', '_').replaceAll(':', '-');
-    return { name: `${zone}-${kind}-${stamp}Z.csv`, csv };
+    return { name: `${zone}-sensor-history-${stamp}Z.csv`, csv };
   }
 
   shareButton.addEventListener('click', async () => {
@@ -434,11 +441,10 @@ export function bindSensorHistory() {
         load(true);
       }
     },
-    open(chamber, metric, readings, ranges) {
+    open(chamber, readings, ranges) {
       readingKey = readings?.temperature?.measuredAt ?? readings?.humidity?.measuredAt;
       maxGap = (readings?.interval ?? fiveMinutes) * 1.5;
       zone = chamber;
-      kind = metric;
       days = 7;
       chamberRanges = ranges;
       renderReadings(readings);

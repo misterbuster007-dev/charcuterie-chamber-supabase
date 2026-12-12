@@ -16,7 +16,7 @@ import {
   pullCutToFridge,
   completeCut,
   createCutBatch,
-} from './core/api.js?v=eq-return';
+} from './core/api.js?v=eq-history';
 import {
   pad2,
   formatShortSlashedDate,
@@ -46,9 +46,9 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=bridge-pairing';
+import { bindChamberSettings } from './core/chamberSettings.js?v=eq-history';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=chamber-batch';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-history';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
@@ -770,8 +770,14 @@ function renderInspectorSheet() {
   pull.classList.toggle('hidden', completed || mid);
   pull.textContent = fridge ? 'Complete cut' : 'Pull / Complete';
 
-  renderCutProgress(chart, history, cut, metrics, completed || !fridge || mid,
-    fermentationEnd ? { start: fermentationStart, end: fermentationEnd } : null);
+  const initialEq = fridge && status === 'Fridge Curing';
+  const eqStart = initialEq ? parseIsoDateOnly(cut.start_date) : null;
+  const eqEnd = initialEq ? parseIsoDateOnly(cut.ready_date) : null;
+  const chartStage = fermentationEnd ? { start: fermentationStart, end: fermentationEnd }
+    : eqStart && eqEnd ? { start: eqStart, end: eqEnd, eq: true } : null;
+  const chartMetrics = initialEq && Number(cut.green_weight_g) > 0
+    ? computeCutMetrics({ ...cut, start_weight_g: Number(cut.green_weight_g) }, cut.logs) : metrics;
+  renderCutProgress(chart, history, cut, chartMetrics, true, chartStage);
   if (completed) {
     move.classList.remove('hidden');
     const completedOn = parseDateFlexible(cut.completed_at);
@@ -782,7 +788,7 @@ function renderInspectorSheet() {
     const start = parseIsoDateOnly(cut.start_date);
     const end = parseIsoDateOnly(cut.ready_date);
     const schedule = computeFridgeScheduleInfo(cut);
-    if (!mid || chart.hidden) renderStageTimer(chart, {
+    if (chart.hidden) renderStageTimer(chart, {
       title: 'EQ schedule', start, end, startLabel: 'Entered EQ', endLabel: mid ? 'Scheduled return' : 'Target date', dateOnly: true,
     });
     const date = end ? calendar(end) : '—';
@@ -790,7 +796,7 @@ function renderInspectorSheet() {
     metricsBox.innerHTML = stats(schedule.daysRemaining == null ? '—' : Math.abs(schedule.daysRemaining) + ' d',
       schedule.daysRemaining < 0 ? 'Past target' : 'Time remaining', date, mid ? 'Scheduled return' : 'Target date')
       + (mid && metrics.estFinishDate && metrics.remainingGrams > 0 ? detail('Estimated finish', calendar(metrics.estFinishDate)) : '');
-    if (status !== 'Post-Cure EQ') {
+    if (status !== 'Post-Cure EQ' && !cut.eq_only) {
       prep.classList.remove('hidden');
       prep.textContent = action;
     }
@@ -2017,6 +2023,10 @@ function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel
 }
 
 function openPrepHangModalForCut(cut, presetZone = 'curing') {
+  if (cut.eq_only) {
+    showToast('Edit this cut and turn off EQ only before moving it to drying or fermentation.');
+    return;
+  }
   const latestW = getLatestCutWeight(cut, cut.logs);
   document.getElementById('prep-hang-subtitle').textContent = `${cut.name} • ${formatCureMethodName(cut.cure_method)}`;
   const returning = presetZone === 'curing' && isCuringReturn(cut);
@@ -2085,6 +2095,9 @@ function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {})
 
 function openEditModalForCut(cut) {
   const isFridge = cut.zone === 'fridge';
+  document.getElementById('edit-eq-only').checked = Boolean(cut.eq_only);
+  document.getElementById('edit-eq-only-field').classList.toggle('hidden',
+    !isFridge || normalizeFridgeStatus(cut.sheet_status) !== 'Fridge Curing');
   document.getElementById('edit-cut-name').value = cut.name || '';
   const category = normalizeCutSilhouette(cut.cut_type, cut.name);
   const { artwork } = getCutArtwork(category, cut.name, cut.cut_type);
@@ -2773,6 +2786,7 @@ function bindUIEvents() {
       targetMaxPct: Number(addField('new-target-max').value),
       fermentationHours: Number(addField('new-ferment-hours').value),
       readyDate: zone === 'fridge' ? addField('new-fridge-ready').value : null,
+      eqOnly: zone === 'fridge' && addField('new-eq-only').checked,
     };
   };
   recipeTools = bindRecipeTools({
@@ -2832,6 +2846,7 @@ function bindUIEvents() {
             ? document.getElementById('new-fridge-start').value
             : document.getElementById('new-chamber-start').value,
           readyDate: document.getElementById('new-fridge-ready').value,
+          eqOnly: zone === 'fridge' && addField('new-eq-only').checked,
           startWeightG: document.getElementById('new-start-weight').value,
           targetMinPct: document.getElementById('new-target-min').value,
           targetMaxPct: document.getElementById('new-target-max').value,
@@ -2998,6 +3013,9 @@ function bindUIEvents() {
 
     try {
       if (isFridge) {
+        if (normalizeFridgeStatus(cut.sheet_status) === 'Fridge Curing') {
+          patch.eq_only = document.getElementById('edit-eq-only').checked;
+        }
         const rawGw = document.getElementById('edit-cut-green-weight').value;
         const gw = rawGw === '' ? 0 : parseFloat(rawGw);
         if (isNaN(gw) || gw < 0) throw new Error('Weight must be 0g or greater.');
