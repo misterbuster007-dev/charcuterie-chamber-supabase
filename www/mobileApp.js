@@ -38,6 +38,7 @@ import {
   getInitialCuringForecast,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
+  getProgressTone,
   getFermentationStart,
 } from './core/curingMath.js?v=first-hang-forecast';
 import {
@@ -49,10 +50,10 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=eq-history';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=chamber-card-progress';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=chamber-colors';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=chamber-card-progress';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=chamber-colors';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -68,6 +69,7 @@ const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing', 'completed'];
 
 const RING_COLORS = {
   sky: 'var(--sky)',
+  teal: 'var(--teal)',
   amber: 'var(--amber)',
   lime: 'var(--chamber-temperature)',
   emerald: 'var(--emerald)',
@@ -120,9 +122,12 @@ function renderCutArtwork(artwork, width, height, className = '') {
   return `<img class="cut-artwork ${className}" src="${cutArtworkUrl(artwork)}" width="${width}" height="${height}" alt="" draggable="false">`;
 }
 
-function renderListThumbnail(cut) {
-  const { artwork } = computeVisualDimensions(cut);
-  return `<div class="cut-list-thumbnail">${renderCutArtwork(artwork, 44, 44)}</div>`;
+function renderListThumbnail(cuts) {
+  const visible = cuts.slice(0, 3);
+  return `<div class="cut-list-thumbnail${visible.length > 1 ? ' cut-list-thumbnail--stack' : ''}">${visible.map((cut, index) => {
+    const { artwork } = computeVisualDimensions(cut);
+    return `<span class="cut-list-thumb-layer" style="--thumb-offset:${index - (visible.length - 1) / 2}">${renderCutArtwork(artwork, 44, 44)}</span>`;
+  }).join('')}</div>`;
 }
 
 function formatShortDate(isoStr) {
@@ -141,12 +146,12 @@ function fridgePillTone(cut) {
 }
 
 function getCutStageTone(cut, m, ferment = null) {
-  if (ferment) return ferment.overdueHours > 0 ? 'rose' : 'amber';
+  if (ferment) return ferment.overdueHours > 0 ? 'rose' : ferment.tone;
   const maxPct = m.lossMax > 0 ? m.lossMax : Number(cut?.target_max_pct) || 35;
   const loss = Number(m?.lossPct) || 0;
 
   if (loss > maxPct) return 'rose';
-  return 'lime';
+  return getProgressTone(computeCompletionPct(cut, m));
 }
 
 function computeCompletionPct(cut, m, ferment = null) {
@@ -195,7 +200,7 @@ function renderHangingStage(cut, ring = '') {
 }
 
 function renderCardArtwork(cuts, zone, view, percent, tone) {
-  if (view === 'list') return renderListThumbnail(cuts[0]);
+  if (view === 'list') return renderListThumbnail(cuts);
   const ring = percent == null ? '' : renderProgressRing(percent, tone, `${Math.round(percent)}%`);
   const visible = cuts.slice(0, 3);
   return `<div class="cut-card-art ${cuts.length > 1 ? 'cut-card-art--stack' : ''}">
@@ -572,7 +577,7 @@ function getBatchCardSummary(cuts, zone) {
     const percent = Math.max(0, Math.min(100, minLoss ? loss / minLoss * 100 : 100));
     const grams = value => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value);
     return {
-      date, compactDate, percent: zone === 'completed' ? null : percent, tone: loss > maxLoss ? 'rose' : 'lime',
+      date, compactDate, percent: zone === 'completed' ? null : percent, tone: loss > maxLoss ? 'rose' : getProgressTone(percent),
       value: `${(loss / start * 100).toFixed(1)}%`,
       detail: `${grams(current)} / ${grams(start)} g`,
     };
@@ -592,7 +597,7 @@ function getBatchCardSummary(cuts, zone) {
     const checkDate = nextDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const checkTime = nextDate.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s(?=[ap]m$)/i, '');
     return {
-      date, compactDate, percent: next.timing.progressPct, tone: due ? 'rose' : 'amber',
+      date, compactDate, percent: next.timing.progressPct, tone: due ? 'rose' : next.timing.tone,
       value: due ? `${due} due` : formatCompactFermentationTiming(next.timing.remainingHours),
       detail: `Check ${checkDate} ${checkTime}`,
     };
@@ -624,6 +629,12 @@ function renderCutsGrid() {
   });
   const meta = getChamberMeta(state.activeTab);
   grid.classList.toggle('cuts-grid--list', view === 'list');
+  const isList = view === 'list';
+  const cardHeading = (name, date, label = '') => `<div class="cut-batch-heading">
+    <span class="cut-name">${name}</span><span class="cut-card-date" title="Start date">${date}</span>
+    ${label ? `<span class="cut-meta">${label}</span>` : ''}
+  </div>`;
+  const singleDetails = (name, pill) => isList ? `<div class="cut-name">${name}</div>` : `<div class="cut-batch-summary">${pill}</div>`;
 
   const renderBatchCard = (cut, members) => {
     const zone = state.activeTab;
@@ -632,25 +643,22 @@ function renderCutsGrid() {
     const label = `${count} ${count === 1 ? 'piece' : 'pieces'}`;
     const summary = getBatchCardSummary(members, zone);
     const pill = summary.value ? `<span class="pill-badge ${summary.tone}">${summary.value}</span>` : '';
-    const dateAndPill = `<span title="${escapeCardName(summary.date).replaceAll('"', '&quot;')}">${escapeCardName((view === 'list' ? summary.date : summary.compactDate) || '—')}</span>${pill}`;
+    const dateAndPill = `<span title="Start date">${escapeCardName(summary.date || '—')}</span>${pill}`;
     const artwork = renderCardArtwork(members, zone, view, summary.percent, summary.tone);
     return `
       <div class="cut-card cut-card--${zone} cut-card--batch" data-cut-id="${cut.id}" data-batch-id="${cut.batch_id}" role="button" tabindex="0">
-        ${view === 'list' ? `<div class="cut-card-top">${dateAndPill}</div>`
-          : `<div class="cut-batch-heading"><span class="cut-name">${name}</span><span class="cut-meta">${label}</span></div>`}
+        ${isList ? `<div class="cut-card-top">${dateAndPill}</div>`
+          : cardHeading(name, escapeCardName(summary.compactDate || '—'), label)}
         ${artwork}
         <div class="cut-card-info cut-batch-info">
           ${view === 'list' ? `<div class="cut-name">${name}</div><div class="cut-meta">${label}</div>`
-            : `<div class="cut-batch-summary">${dateAndPill}</div>`}
+            : `<div class="cut-batch-summary">${pill}</div>`}
           ${summary.detail ? `<div class="cut-meta">${summary.detail}</div>` : ''}
           ${view === 'list' ? renderListProgress(summary.percent, summary.tone, zone) : ''}
         </div>
       </div>
     `;
   };
-  const isList = view === 'list';
-  const singleHeading = name => isList ? '' : `<div class="cut-batch-heading"><span class="cut-name">${name}</span></div>`;
-  const singleDetails = (name, status) => isList ? `<div class="cut-name">${name}</div>` : `<div class="cut-batch-summary">${status}</div>`;
 
   let cabinet = grid.closest('.fridge-cabinet-shell');
   if (!cabinet) {
@@ -706,14 +714,14 @@ function renderCutsGrid() {
         const doneDate = completedAt ? formatShortSlashedDate(completedAt) : '—';
         const doneLabel = completedAt ? 'Completion date' : 'Completion date unknown';
         const name = escapeCardName(cut.name);
-        const dateAndPill = `<span title="Start date">${formatShortDate(originalCutStart(cut)) || '—'}</span>
-          <span class="pill-badge emerald" title="${doneLabel}" aria-label="${doneLabel}: ${doneDate}">${doneDate}</span>`;
+        const date = formatShortDate(originalCutStart(cut)) || '—';
+        const pill = `<span class="pill-badge emerald" title="${doneLabel}" aria-label="${doneLabel}: ${doneDate}">${doneDate}</span>`;
         return `
           <div class="cut-card cut-card--completed ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
-            ${isList ? `<div class="cut-card-top">${dateAndPill}</div>` : singleHeading(name)}
-            ${view === 'list' ? renderListThumbnail(cut) : renderCompletedStage(cut)}
+            ${isList ? `<div class="cut-card-top"><span title="Start date">${date}</span>${pill}</div>` : cardHeading(name, date)}
+            ${isList ? renderListThumbnail([cut]) : renderCompletedStage(cut)}
             <div class="cut-card-info">
-              ${singleDetails(name, dateAndPill)}
+              ${singleDetails(name, pill)}
               <div class="cut-weight">
                 <span class="cut-weight-reference" title="Starting weight">${startWeight > 0 ? `${startWeight}g` : '—'}</span>
                 <span class="cut-weight-reference" aria-hidden="true">→</span>
@@ -747,11 +755,11 @@ function renderCutsGrid() {
           ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date))
           : '';
         const tone = sched.daysRemaining < 0 ? 'rose' : 'sky';
-        const status = `<span title="Start date">${date}</span><span class="pill-badge ${sched.daysRemaining < 0 ? 'rose' : fridgePillTone(cut)}">${statusLabel}</span>`;
+        const status = `<span class="pill-badge ${sched.daysRemaining < 0 ? 'rose' : fridgePillTone(cut)}">${statusLabel}</span>`;
         const percent = fridgeProgress(cut);
         return `
           <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
-            ${isList ? `<div class="cut-card-top">${status}</div>` : singleHeading(name)}
+            ${isList ? `<div class="cut-card-top"><span title="Start date">${date}</span>${status}</div>` : cardHeading(name, date)}
             ${renderCardArtwork([cut], 'fridge', view, percent, tone)}
             <div class="cut-card-info">
               ${singleDetails(name, status)}
@@ -770,11 +778,11 @@ function renderCutsGrid() {
       const completionPct = ferment?.remainingHours === null ? null : computeCompletionPct(cut, m, ferment);
       const startWeight = Number(cut.start_weight_g);
       const stageValue = ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`;
-      const status = `<span title="Start date">${date}</span><span class="pill-badge ${tone}">${stageValue}</span>`;
+      const status = `<span class="pill-badge ${tone}">${stageValue}</span>`;
 
       return `
         <div class="cut-card cut-card--${state.activeTab} ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
-          ${isList ? `<div class="cut-card-top">${status}</div>` : singleHeading(name)}
+          ${isList ? `<div class="cut-card-top"><span title="Start date">${date}</span>${status}</div>` : cardHeading(name, date)}
           ${renderCardArtwork([cut], state.activeTab, view, completionPct, tone)}
           <div class="cut-card-info">
             ${singleDetails(name, status)}

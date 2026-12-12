@@ -1,5 +1,5 @@
 import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=chamber-card-progress';
-import { canEnterPostCureEq, formatOffsetIsoDate, formatShortSlashedDate, getLatestCutWeight, isCuringReturn, parseIsoDateOnly, todayIsoDate } from './curingMath.js?v=batch-mode';
+import { canEnterPostCureEq, formatOffsetIsoDate, getLatestCutWeight, isCuringReturn, todayIsoDate } from './curingMath.js?v=batch-mode';
 
 const chambers = { fridge: 'EQ Fridge', fermentation: 'Fermentation', curing: 'Curing', completed: 'Completed' };
 const zoneOf = cut => cut.status === 'completed' ? 'completed' : cut.zone;
@@ -103,11 +103,13 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     const date = field('Weigh-in date', 'date', todayIsoDate());
     body.append(date.wrapper);
     const weights = members(id, zone).filter(cut => zoneOf(cut) === 'curing').map(cut => {
-      const start = parseIsoDateOnly(cut.chamber_start_date || cut.start_date);
-      const dateLabel = start ? formatShortSlashedDate(start) : '';
       const grams = Number(cut.start_weight_g);
-      const heading = [batchPieceLabel(cut), dateLabel, grams > 0 ? `Start ${grams} g` : ''].filter(Boolean).join(' · ');
-      const { wrapper, input } = field(heading, 'number');
+      const last = getLatestCutWeight(cut, cut.logs);
+      const { wrapper, input } = field(batchPieceLabel(cut), 'number');
+      const reference = document.createElement('small');
+      reference.className = 'sheet-meta';
+      reference.textContent = [grams > 0 ? `Start ${grams} g` : '', last > 0 ? `Last ${last} g` : ''].filter(Boolean).join(' · ');
+      if (reference.textContent) wrapper.insertBefore(reference, input);
       input.min = '0.1';
       input.step = '0.1';
       input.placeholder = 'Weight in g';

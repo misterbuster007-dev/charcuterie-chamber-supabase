@@ -93,7 +93,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
   for (const rest of rests) {
     const restIndex = rest.returned ? rest.index : undefined;
     events.push({ time: rest.start, date: shortDate(rest.start), description: 'Entered mid-cure EQ', restIndex });
-    events.push({ time: rest.end, date: shortDate(rest.end), description: rest.returned ? 'Returned to curing' : 'Scheduled return', restIndex });
+    events.push({ time: rest.end, date: shortDate(rest.end), description: rest.returned ? 'Returned to curing' : 'Scheduled return', restIndex, curing: rest.returned });
   }
   if (postCure) {
     events.push({ time: postCure.start, date: shortDate(postCure.start), description: 'Entered Post-cure EQ' });
@@ -110,10 +110,10 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
   }
   if (prior.length && hasFirstHang && prior.at(-1).end === baseline) {
     const time = prior.at(-1).end;
-    events.push({ time, date: shortDate(time), description: 'Moved to Curing', order: -1 });
+    events.push({ time, date: shortDate(time), description: 'Moved to Curing', curing: true, order: -1 });
   } else if (!prior.length && cut.zone === 'curing' && Number.isFinite(fermentationStart) && Number.isFinite(baseline) && fermentationStart < baseline + day) {
-    events.push({ time: fermentationStart, date: shortDate(fermentationStart), description: 'Entered fermentation', order: -2 });
-    events.push({ time: baseline, date: shortDate(baseline), description: 'Moved to Curing', order: -1 });
+    events.push({ time: fermentationStart, date: shortDate(fermentationStart), description: 'Entered fermentation', fermentation: true, order: -2 });
+    events.push({ time: baseline, date: shortDate(baseline), description: 'Moved to Curing', curing: true, order: -1 });
   }
   events.sort((a, b) => a.time - b.time || (a.order ?? 0) - (b.order ?? 0));
   const latestLog = historyLogs.at(-1)?.log;
@@ -121,6 +121,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
     const item = document.createElement(event.log || event.restIndex != null ? 'button' : 'div');
     item.className = event.isBaseline ? 'cut-log-event is-baseline' : 'cut-log-event';
     item.classList.toggle('is-fermentation', Boolean(event.fermentation));
+    item.classList.toggle('is-curing', Boolean(event.curing));
     if (event.log) {
       item.type = 'button';
       item.dataset.logId = event.log.id;
@@ -226,9 +227,9 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const x = time => 52 + (time - from) / (to - from) * 295;
   const y = value => 175 - (value - low) / (high - low) * 163;
   const firstRadius = 4.8;
-  const firstTone = hasStage ? (fermentation.eq ? 'eq' : 'fermentation')
-    : prior.length && (hasFirstHang ? prior.at(-1) : prior[0]).eq ? 'eq'
-    : prior.length && !hasFirstHang ? 'fermentation' : '';
+  const firstStage = hasStage ? fermentation : hasFirstHang ? prior.at(-1) : prior[0];
+  const firstTone = !firstStage ? '' : firstStage.eq ? 'eq' : hasFirstHang ? 'fermentation-hang' : 'fermentation';
+  const firstMarker = firstStage && !hasFirstHang ? 'is-stage-entry' : 'is-start';
   function drawWeightMarker(time, value, marker, tone, radius, center, description) {
     const at = `cx="${x(time)}" cy="${y(value)}"`;
     return `<g class="cut-chart-weigh-marker${tone ? ` is-${tone}` : ''}">
@@ -388,11 +389,11 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     ${labels}
     ${prior.filter((item, index) => !logged.some(point => point.time === item.start && point.value === item.weight)
       && !prior.slice(index + 1).some(later => later.start === item.start && later.weight === item.weight))
-      .map(stage => drawWeightMarker(stage.start, stage.weight, 'is-start', stage.eq ? 'eq' : 'fermentation',
+      .map(stage => drawWeightMarker(stage.start, stage.weight, 'is-stage-entry', stage.eq ? 'eq' : 'fermentation',
         firstRadius, 2.4, `${stage.eq ? 'Entered EQ' : 'Entered fermentation'} · ${shortDate(stage.start)}`)).join('')}
     ${logged.map((point, index) => {
       const current = point === latest;
-      const marker = index === 0 ? 'is-start' : current ? 'is-current' : 'is-intermediate';
+      const marker = index === 0 ? firstMarker : current ? 'is-current' : 'is-intermediate';
       return drawWeightMarker(point.time, point.value, marker, index ? '' : firstTone,
         index ? current ? 5.8 : 3.8 : firstRadius, index ? current ? 3.2 : 1.65 : firstTone ? 2.4 : 0,
         `${shortDate(point.time)}: ${weight(point.value)}`);
