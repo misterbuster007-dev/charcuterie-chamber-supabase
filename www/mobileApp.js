@@ -34,11 +34,12 @@ import {
   currentBaselineLog,
   isInitialWeightLog,
   computeCutMetrics,
+  getInitialCuringForecast,
   computeFridgeScheduleInfo,
   computeFermentationInfo,
   getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=eq-return';
+} from './core/curingMath.js?v=first-hang-forecast';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -48,7 +49,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=eq-history';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=inspector-stage-history';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=first-hang-forecast';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
@@ -760,9 +761,9 @@ function renderInspectorSheet() {
   const fermentationTiming = ferment ? computeFermentationInfo(cut) : null;
   const fermentationEnd = fermentationStart && new Date(fermentationStart.getTime() + fermentationTiming.targetHours * 3600000);
   const latest = getLatestCutWeight(cut, cut.logs);
-  const stats = (left, leftLabel, right, rightLabel, target = '') => `<div class="inspector-stats inspector-progress-stats">
-    <div><strong>${left}</strong><small>${leftLabel}</small></div>
-    <div><strong>${right}</strong><small>${rightLabel}</small>${target ? `<small>${target}</small>` : ''}</div></div>`;
+  const stats = (left, leftLabel, right, rightLabel, rightTarget = '', leftTarget = '') => `<div class="inspector-stats inspector-progress-stats">
+    <div><strong>${left}</strong><small>${leftLabel}</small>${leftTarget ? `<small>${leftTarget}</small>` : ''}</div>
+    <div><strong>${right}</strong><small>${rightLabel}</small>${rightTarget ? `<small>${rightTarget}</small>` : ''}</div></div>`;
   const detail = (label, value, caption = '') => `<div class="inspector-estimate"><span>${label}</span><div><strong>${value}</strong>${caption ? `<small>${caption}</small>` : ''}</div></div>`;
   const calendar = date => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const loss = latest > 0 && cut.start_weight_g > 0 ? metrics.lossPct.toFixed(1) + '%' : '—';
@@ -780,6 +781,9 @@ function renderInspectorSheet() {
   const eqEnd = initialEq ? parseIsoDateOnly(cut.ready_date) : null;
   const chartStage = fermentationEnd ? { start: fermentationStart, end: fermentationEnd }
     : eqStart && eqEnd ? { start: eqStart, end: eqEnd, eq: true } : null;
+  const stageForecast = chartStage && getInitialCuringForecast(cut, chartStage.end);
+  if (chartStage) chartStage.forecastDate = stageForecast;
+  const roughStageFinish = stageForecast ? detail('Estimated finish', calendar(stageForecast), 'Rough estimate') : '';
   const chartMetrics = initialEq && Number(cut.green_weight_g) > 0
     ? computeCutMetrics({ ...cut, start_weight_g: Number(cut.green_weight_g) }, cut.logs) : metrics;
   renderCutProgress(chart, history, cut, chartMetrics, true, chartStage);
@@ -800,7 +804,7 @@ function renderInspectorSheet() {
     const action = mid ? 'Return to Curing' : status === 'Post-Cure EQ' ? 'Complete cut' : 'Prep & Hang';
     metricsBox.innerHTML = stats(schedule.daysRemaining == null ? '—' : Math.abs(schedule.daysRemaining) + ' d',
       schedule.daysRemaining < 0 ? 'Past target' : 'Time remaining', date, mid ? 'Scheduled return' : 'Target date')
-      + (mid && metrics.estFinishDate && metrics.remainingGrams > 0 ? detail('Estimated finish', calendar(metrics.estFinishDate)) : '');
+      + (mid && metrics.estFinishDate && metrics.remainingGrams > 0 ? detail('Estimated finish', calendar(metrics.estFinishDate)) : roughStageFinish);
     if (status !== 'Post-Cure EQ' && !cut.eq_only) {
       prep.classList.remove('hidden');
       prep.textContent = action;
@@ -814,7 +818,7 @@ function renderInspectorSheet() {
       start ? (timing.overdueHours || timing.remainingHours).toFixed(1) + ' h' : '—', timing.overdueHours ? 'Overdue' : 'Until check')
       + (end ? detail('Check due', end.toLocaleString(undefined, {
         month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-      })) : '');
+      })) : '') + roughStageFinish;
     move.classList.remove('hidden');
     move.querySelector('span').textContent = 'Move chamber';
     renderFermentationEditor(cut, timing.targetHours);
@@ -826,9 +830,12 @@ function renderInspectorSheet() {
     const estimateDays = metrics.estFinishDate
       ? Math.round((metrics.estFinishDate - parseIsoDateOnly(todayIsoDate())) / 86400000) : null;
     const daysLeft = reached || estimateDays == null ? ''
+      : metrics.estimateIsRough ? 'Rough estimate'
       : estimateDays > 0 ? 'About ' + estimateDays + ' days at recent pace'
       : estimateDays < 0 ? 'Estimate passed · log a new weight' : 'Estimated for today';
-    metricsBox.innerHTML = stats(metrics.remainingGrams + ' g', 'Weight to target', loss, 'Loss from start', `Target ${targetRange}`)
+    const remainingToRange = Math.max(0, Number((latest - metrics.weightAtMinLoss).toFixed(1)));
+    metricsBox.innerHTML = stats(reached ? (over ? 'Over target' : 'In range') : remainingToRange + ' g',
+      reached ? 'Weight status' : 'Weight to target range', loss, 'Loss from start', `Target ${targetRange}`, `Target ${metrics.targetWeight} g`)
       + detail('Estimated finish', finish, daysLeft);
     weigh.hidden = false;
     move.classList.remove('hidden');

@@ -223,6 +223,17 @@ export function getCutEqRests(cut) {
   });
 }
 
+export function getInitialCuringForecast(cut, scheduledStart = null) {
+  if (cut?.eq_only || cut?.status === 'completed') return null;
+  const start = scheduledStart ?? parseIsoDateOnly(cut?.chamber_start_date || cut?.start_date || cut?.startDate);
+  const weight = Number(cut?.zone === 'fridge' && scheduledStart
+    ? cut.green_weight_g || cut.current_weight_g
+    : cut?.start_weight_g || cut?.startWeight);
+  if (!(start instanceof Date) || !Number.isFinite(start.getTime()) || !(weight > 0) || !Number.isFinite(weight)) return null;
+  const days = weight < 500 ? 7 : weight < 750 ? 14 : weight < 1000 ? 28 : 56;
+  return parseIsoDateOnly(formatOffsetIsoDate(days, start));
+}
+
 export function computeCutMetrics(cut, logs = []) {
   const start = Number(cut?.start_weight_g ?? cut?.startWeight) || 1;
   const curr = getLatestCutWeight(cut, logs);
@@ -266,6 +277,7 @@ export function computeCutMetrics(cut, logs = []) {
   let expectedFullDateText = 'Pending (>1d loss rate)';
   let estDaysLeft = null;
   let estFinishDate = null;
+  let estimateIsRough = false;
 
   if (remainingPct <= 0) {
     estFinishText = 'Ready';
@@ -278,6 +290,7 @@ export function computeCutMetrics(cut, logs = []) {
     const resume = parseIsoDateOnly(rest.returned || rest.scheduled);
     estDaysLeft = rest.remaining_days;
     estFinishDate = new Date(resume.getFullYear(), resume.getMonth(), resume.getDate() + estDaysLeft);
+    estimateIsRough = ratePctPerDay <= 0;
     expectedFullDateText = formatShortSlashedDate(estFinishDate);
     estFinishText = expectedFullDateText + ' (~' + estDaysLeft + 'd curing)';
   } else if (ratePctPerDay > 0 && lDate) {
@@ -289,6 +302,20 @@ export function computeCutMetrics(cut, logs = []) {
     const shortDate = formatShortSlashedDate(estDate);
     expectedFullDateText = shortDate;
     estFinishText = `${shortDate} (~${estDaysLeft}d)`;
+  } else if (cut?.zone === 'curing') {
+    const initialForecast = getInitialCuringForecast(cut);
+    if (initialForecast) {
+      const restDays = rests.reduce((total, rest) => {
+        const entered = parseIsoDateOnly(rest.started);
+        const end = parseIsoDateOnly(rest.returned || rest.scheduled);
+        if (!entered || !end) return total;
+        return total + Math.max(0, Math.round((end - entered) / 86400000));
+      }, 0);
+      estFinishDate = parseIsoDateOnly(formatOffsetIsoDate(restDays, initialForecast));
+      estimateIsRough = true;
+      expectedFullDateText = formatShortSlashedDate(estFinishDate);
+      estFinishText = expectedFullDateText + ' (rough estimate)';
+    }
   }
 
   const zone = cut?.zone || 'curing';
@@ -321,6 +348,7 @@ export function computeCutMetrics(cut, logs = []) {
     ratePctPerDay,
     estDaysLeft,
     estFinishDate,
+    estimateIsRough,
     expectedFullDateText,
     estFinishText,
     progressPct,

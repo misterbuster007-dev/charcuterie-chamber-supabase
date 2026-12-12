@@ -1,4 +1,4 @@
-import { currentBaselineLog, getCutEqRests, parseIsoDateOnly } from './curingMath.js?v=inspector-polish';
+import { currentBaselineLog, getCutEqRests, hasCuringBaseline, parseIsoDateOnly } from './curingMath.js?v=inspector-polish';
 
 const day = 86400000;
 const dateValue = value => parseIsoDateOnly(value)?.getTime();
@@ -17,7 +17,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
   const logged = (cut.logs ?? []).map(log => ({
     time: dateValue(log.logged_date), value: log === baselineLog && startWeight > 0 ? startWeight : Number(log.weight_g), log,
   })).filter(point => Number.isFinite(point.time) && point.value > 0).sort((a, b) => a.time - b.time);
-  const baseline = dateValue(cut.chamber_start_date);
+  const baseline = dateValue(cut.chamber_start_date || (cut.zone === 'curing' ? cut.start_date : null));
   const savedStages = Array.isArray(cut.initial_stages) ? cut.initial_stages : [];
   const fermentationStart = stageDate(cut.last_fermentation_started_at);
   const legacyFermentation = !fermentation && !savedStages.length && Number.isFinite(baseline)
@@ -37,14 +37,17 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
     returned: Boolean(rest.returned),
   })).filter(rest => Number.isFinite(rest.start) && Number.isFinite(rest.end) && rest.end >= rest.start && rest.value > 0);
   const baselineIndex = baselineLog ? logged.findIndex(point => point.log === baselineLog) : -1;
-  const graphLogs = prior.length && Number.isFinite(baseline) ? logged.filter(point => point.time >= baseline) : [...logged];
+  const hasFirstHang = !cut.eq_only && hasCuringBaseline(cut);
+  const hangLogs = logged.slice(Math.max(0, baselineIndex))
+    .filter(point => point.time >= baseline && point.log.note !== 'Initial fermentation weight');
+  const graphLogs = hasFirstHang ? hangLogs.slice() : [...logged];
   if ((cut.eq_only || fermentation?.eq) && !graphLogs.length && Number(cut.green_weight_g) > 0) {
     const time = dateValue(cut.start_date);
     if (Number.isFinite(time)) graphLogs.push({ time, value: Number(cut.green_weight_g) });
   }
   if (Number.isFinite(baseline) && startWeight > 0 && !baselineLog) {
     graphLogs.push({ time: baseline, value: startWeight });
-    graphLogs.sort((a, b) => a.time - b.time);
+    graphLogs.sort((a, b) => a.time - b.time || Number(Boolean(a.log)) - Number(Boolean(b.log)));
   }
   if (fermentation && !fermentation.eq && graphLogs.length && baselineIndex <= 0) {
     const stageStart = fermentation.start.getTime();
@@ -56,6 +59,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
   const completed = cut.status === 'completed';
   const completedBeforeHang = completed && (cut.zone === 'fermentation' ||
     (cut.zone === 'fridge' && !Number.isFinite(baseline)));
+  const chartPrior = hasFirstHang ? prior.map(stage => ({ ...stage, weight: startWeight })) : prior;
   if (completedBeforeHang && !graphLogs.length && prior.length) {
     graphLogs.push({ time: prior[0].start, value: prior[0].weight });
   }
@@ -66,14 +70,15 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
   const showChart = showTarget && graphLogs.length > 0;
   chart.hidden = !showChart;
   const completedOn = completed ? stageDate(cut.completed_at) : null;
-  if (showChart) drawChart(chart, graphLogs, rests, metrics, fermentation, hasTarget, prior,
-    reached ? firstReached?.time ?? graphLogs.at(-1).time : null, completed, completedOn);
+  if (showChart) drawChart(chart, graphLogs, rests, metrics, fermentation, hasTarget, chartPrior,
+    reached ? firstReached?.time ?? graphLogs.at(-1).time : null, completed, completedOn, hasFirstHang);
 
   const strip = document.createElement('div');
   strip.className = 'cut-log-strip';
   strip.setAttribute('aria-label', 'Cut history, scroll horizontally');
   strip.tabIndex = 0;
-  const events = logged.map(point => ({ ...point, date: shortDate(point.time), description: weight(point.value) }));
+  const historyLogs = hasFirstHang ? hangLogs : logged;
+  const events = historyLogs.map(point => ({ ...point, date: shortDate(point.time), description: weight(point.value) }));
   if (Number.isFinite(baseline) && startWeight > 0 && !baselineLog) events.push({ time: baseline, date: shortDate(baseline), description: weight(startWeight), isBaseline: true });
   for (const rest of rests) {
     const restIndex = rest.returned ? rest.index : undefined;
@@ -87,17 +92,17 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
     }
   }
   for (const stage of prior) {
-    events.push({ time: stage.start, date: shortDate(stage.start), description: stage.eq ? 'Entered EQ' : 'Entered fermentation', fermentation: !stage.eq });
+    events.push({ time: stage.start, date: shortDate(stage.start), description: stage.eq ? 'Entered EQ' : 'Entered fermentation', fermentation: !stage.eq, order: -2 });
   }
-  if (prior.length && !fermentation && !cut.eq_only && prior.at(-1).end === baseline && cut.zone !== 'fermentation') {
+  if (prior.length && hasFirstHang && prior.at(-1).end === baseline) {
     const time = prior.at(-1).end;
-    events.push({ time, date: shortDate(time), description: 'Moved to Curing' });
+    events.push({ time, date: shortDate(time), description: 'Moved to Curing', order: -1 });
   } else if (!prior.length && cut.zone === 'curing' && Number.isFinite(fermentationStart) && Number.isFinite(baseline) && fermentationStart < baseline + day) {
-    events.push({ time: fermentationStart, date: shortDate(fermentationStart), description: 'Entered fermentation' });
-    events.push({ time: baseline, date: shortDate(baseline), description: 'Moved to Curing' });
+    events.push({ time: fermentationStart, date: shortDate(fermentationStart), description: 'Entered fermentation', order: -2 });
+    events.push({ time: baseline, date: shortDate(baseline), description: 'Moved to Curing', order: -1 });
   }
-  events.sort((a, b) => a.time - b.time);
-  const latestLog = logged.at(-1)?.log;
+  events.sort((a, b) => a.time - b.time || (a.order ?? 0) - (b.order ?? 0));
+  const latestLog = historyLogs.at(-1)?.log;
   for (const event of events) {
     const item = document.createElement(event.log || event.restIndex != null ? 'button' : 'div');
     item.className = event.isBaseline ? 'cut-log-event is-baseline' : 'cut-log-event';
@@ -119,7 +124,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
     marker.className = 'cut-log-marker';
     marker.setAttribute('aria-hidden', 'true');
     const delta = document.createElement('small');
-    if (event.isBaseline || (event.log === baselineLog && baselineLog)) delta.textContent = 'Start';
+    if (event.isBaseline || (event.log === baselineLog && baselineLog)) delta.textContent = hasFirstHang ? 'First hang' : 'Start';
     else if (event.log && startWeight > 0 && event.time >= (baseline ?? -Infinity)) {
       const change = event.value - startWeight;
       delta.textContent = (change > 0 ? '+' : '') + weight(change) + ' · ' + ((startWeight - event.value) / startWeight * 100).toFixed(1) + '%';
@@ -180,7 +185,7 @@ export function renderStageTimer(chart, { title, start, end, startLabel, endLabe
     <div class="inspector-timer-dates"><div><small>${startLabel}</small><strong>${fmt(start)}</strong></div><div><small>${endLabel}</small><strong>${fmt(end)}</strong></div></div>`;
 }
 
-function drawChart(container, logged, rests, metrics, fermentation, hasTarget, prior, reachedOn, completed, completedOn) {
+function drawChart(container, logged, rests, metrics, fermentation, hasTarget, prior, reachedOn, completed, completedOn, hasFirstHang) {
   const latest = logged.at(-1);
   const lastRest = rests.at(-1);
   const origin = lastRest && lastRest.end >= latest.time
@@ -188,7 +193,8 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const stageStart = fermentation?.start?.getTime();
   const stageEnd = fermentation?.end?.getTime();
   const hasStage = Number.isFinite(stageStart) && stageEnd > stageStart;
-  const finish = hasTarget && !hasStage && !completed && reachedOn == null ? metrics.estFinishDate?.getTime() : null;
+  const finish = hasTarget && !completed && reachedOn == null
+    ? (hasStage ? fermentation.forecastDate : metrics.estFinishDate)?.getTime() : null;
   const firstTime = Math.min(logged[0].time, ...prior.map(stage => stage.start), hasStage ? stageStart : Infinity, ...rests.map(rest => rest.start));
   const lastTime = Math.max(firstTime + day, latest.time, completedOn || 0, finish || 0,
     hasStage ? stageEnd + (hasTarget ? (stageEnd - stageStart) * .65 : 0) : 0, ...rests.map(rest => rest.end));
@@ -217,7 +223,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   }).join('');
   const pauses = rests.map(rest => `<rect class="cut-chart-rest-band" x="${x(rest.start)}" y="12" width="${Math.max(1, x(rest.end) - x(rest.start))}" height="163"/>${x(rest.end) - x(rest.start) >= 55 ? `<text class="cut-chart-eq-label" x="${(x(rest.start) + x(rest.end)) / 2}" y="38" text-anchor="middle">EQ rest</text>` : ''}
     <path class="cut-chart-rest" d="M${x(rest.start)} ${y(rest.value)}H${x(rest.end)}"/><circle class="cut-chart-return" cx="${x(rest.end)}" cy="${y(rest.value)}" r="4"><title>${rest.returned ? 'Returned' : 'Scheduled return'} · ${shortDate(rest.end)}</title></circle>`).join('');
-  const targetTime = reachedOn ?? (finish > origin.time ? finish : null);
+  const targetTime = reachedOn ?? (finish > (hasStage ? stageEnd : origin.time) ? finish : null);
   const targetX = targetTime == null ? 340 : x(targetTime);
   const targetY = y(metrics.targetWeight);
   const targetRadius = 4;
@@ -228,38 +234,42 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     const ratio = 1 - (targetRadius + 1) / distance;
     return `<path class="${classes}" d="M${fromX} ${fromY}L${fromX + dx * ratio} ${fromY + dy * ratio}"/>`;
   };
-  const forecast = finish > origin.time ? forecastPath(x(origin.time), y(origin.value), 'cut-chart-forecast') : '';
+  const forecast = !hasStage && finish > origin.time ? forecastPath(x(origin.time), y(origin.value), 'cut-chart-forecast') : '';
   const stageWeight = logged.findLast(point => point.time <= stageStart)?.value ?? logged[0].value;
   const forecastStart = forecast ? { x: x(origin.time), y: y(origin.value) }
     : hasStage && hasTarget ? { x: x(stageEnd), y: y(stageWeight) } : null;
-  const previousStage = prior.map((stage, index) => {
-    const nextWeight = prior[index + 1]?.weight ?? logged[0].value;
-    return `<path class="cut-chart-fermentation cut-chart-past-stage ${stage.eq ? 'cut-chart-eq-stage' : ''}" d="M${x(stage.start)} ${y(stage.weight)}H${x(stage.end)}V${y(nextWeight)}"><title>${stage.eq ? 'Initial EQ' : 'Fermentation'} · ${shortDate(stage.start)} – ${shortDate(stage.end)}</title></path>
-      <circle class="cut-chart-point cut-chart-weigh-point is-start" cx="${x(stage.start)}" cy="${y(stage.weight)}" r="4"/>`;
-  }).join('');
+  const previousStage = prior.map(stage =>
+    `<path class="cut-chart-fermentation cut-chart-past-stage ${stage.eq ? 'cut-chart-eq-stage' : ''}" d="M${x(stage.start)} ${y(stage.weight)}H${x(stage.end)}"><title>${stage.eq ? 'Initial EQ' : 'Fermentation'} · ${shortDate(stage.start)} – ${shortDate(stage.end)}</title></path>`).join('');
   const stage = hasStage ? `<path class="cut-chart-fermentation ${fermentation.eq ? 'cut-chart-eq-stage' : ''}" d="M${x(stageStart)} ${y(stageWeight)}H${x(stageEnd)}"/>
     ${hasTarget ? forecastPath(x(stageEnd), y(stageWeight), 'cut-chart-provisional cut-chart-forecast') : ''}
     <circle class="cut-chart-fermentation-check ${fermentation.eq ? 'cut-chart-eq-stage' : ''}" cx="${x(stageEnd)}" cy="${y(stageWeight)}" r="4"><title>${fermentation.eq ? 'EQ ready' : 'Check due'} · ${new Date(stageEnd).toLocaleString()}</title></circle>` : '';
   const dateSpan = hasStage ? stageEnd - firstTime : span;
   const tickCount = Math.min(hasStage ? 3 : 5, Math.max(2, Math.floor(dateSpan / day) + 1));
-  const dates = Array.from({ length: tickCount }, (_, i) => {
-    const time = firstTime + dateSpan * i / (tickCount - 1);
-    const anchor = hasStage ? 'middle' : i === 0 ? 'start' : i === tickCount - 1 ? 'end' : 'middle';
-    const tickLabel = hasStage && stageEnd - stageStart < day
+  const showTargetBox = hasTarget && reachedOn == null;
+  const targetBoxTop = targetY + 10;
+  const axisY = showTargetBox ? Math.max(194, targetBoxTop + 39 + 16) : 194;
+  const scheduleTicks = Array.from({ length: tickCount }, (_, i) => firstTime + dateSpan * i / (tickCount - 1));
+  const axisTimes = hasStage && finish > stageEnd
+    ? [...scheduleTicks.filter((time, index) => time === stageEnd ||
+      (x(stageEnd) - x(time) >= 43 && (index === 0 || x(time) - x(firstTime) >= 43))), finish]
+    : scheduleTicks;
+  const dates = axisTimes.map((time, index) => {
+    const anchor = index === 0 ? 'start' : index === axisTimes.length - 1 ? 'end' : 'middle';
+    const tickLabel = hasStage && time <= stageEnd && stageEnd - stageStart < day
       ? new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : shortDate(time);
-    return `<path class="cut-chart-grid" d="M${x(time)} 12V175"/><text x="${x(time)}" y="194" text-anchor="${anchor}">${tickLabel}</text>`;
+    return `<path class="cut-chart-grid" d="M${x(time)} 12V175"/><text x="${x(time)}" y="${axisY}" text-anchor="${anchor}">${tickLabel}</text>`;
   }).join('');
-  const first = prior.length ? { time: prior[0].start, value: prior[0].weight } : logged[0];
+  const first = !hasFirstHang && prior.length ? { time: prior[0].start, value: prior[0].weight } : logged[0];
   const callouts = [
-    { time: first.time, value: first.value, label: shortDate(first.time), kind: 'start' },
+    { time: first.time, value: first.value, label: hasFirstHang ? 'First hang' : shortDate(first.time), kind: 'start' },
     ...(latest.time === first.time && latest.value === first.value ? [] :
       [{ time: latest.time, value: latest.value, label: shortDate(latest.time), kind: 'latest' }]),
-    ...(hasTarget ? [{ time: targetTime, value: metrics.targetWeight,
-      label: 'Target', date: targetTime == null ? '' : shortDate(targetTime), kind: 'target' }] : []),
+    ...(showTargetBox ? [{ time: targetTime, value: metrics.targetWeight,
+      label: 'Target', date: targetTime == null || hasStage ? '' : shortDate(targetTime), kind: 'target' }] : []),
   ];
   const markerPoints = [...logged, ...callouts, ...(hasStage ? [{ time: stageEnd, value: stageWeight }] : [])];
   const placed = [];
-  const labels = (hasTarget ? [callouts.at(-1), ...callouts.slice(0, -1)] : callouts).map(point => {
+  const labels = (showTargetBox ? [callouts.at(-1), ...callouts.slice(0, -1)] : callouts).map(point => {
     const px = point.time == null ? 340 : x(point.time);
     const py = y(point.value);
     const width = point.kind === 'target' ? 73 : 63;
@@ -293,7 +303,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     const target = point.kind === 'target';
     const height = target ? 39 : 28;
     const spot = target
-      ? { left: clampX(px - width - 10), top: Math.min(147, py + 8) }
+      ? { left: clampX(px - width - 10), top: targetBoxTop }
       : [...options, ...freeSlots].filter(fits).sort((a, b) => distance(a) - distance(b))[0];
     function distance({ left, top }) {
       const endX = Math.max(left, Math.min(left + width, px));
@@ -314,7 +324,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     const edgeY = spot.top < py ? spot.top + 28 : spot.top;
     const tipY = edgeY + (spot.top < py ? 5 : -5);
     return `<g class="cut-chart-callout cut-chart-callout--${point.kind}">
-      ${target ? `<circle class="cut-chart-target-point${reachedOn != null ? ' is-reached' : ''}" cx="${px}" cy="${py}" r="${targetRadius}"/>`
+      ${target ? `<circle class="cut-chart-target-point" cx="${px}" cy="${py}" r="${targetRadius}"/>`
         : `<path class="cut-chart-leader" d="M${px} ${py}L${tipX} ${tipY}"/>`}
       <rect x="${spot.left}" y="${spot.top}" width="${width}" height="${height}" rx="5"/>
       ${target ? '' : `<path class="cut-chart-bubble-tail" d="M${tipX - 4} ${edgeY}L${tipX} ${tipY}L${tipX + 4} ${edgeY}"/>`}
@@ -323,10 +333,11 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
       ${point.kind === 'target' ? `<text x="${spot.left + width / 2}" y="${spot.top + 34}" text-anchor="middle">${point.date || metrics.targetLossPct + '% loss'}</text>` : ''}
     </g>`;
   }).join('');
-  container.innerHTML = `<h3>${hasStage ? fermentation.eq ? 'EQ schedule' : 'Fermentation &amp; weight target' : 'Weight history'}</h3><svg viewBox="0 0 360 212" role="img" aria-label="Weight history and scheduled stages">
+  container.innerHTML = `<h3>${hasStage ? fermentation.eq ? 'EQ schedule' : 'Fermentation &amp; weight target' : 'Weight history'}</h3><svg viewBox="0 0 360 ${axisY + 18}" role="img" aria-label="Weight history and scheduled stages">
     ${grid}${pauses}${hasTarget ? `<path class="cut-chart-target" d="M52 ${targetY}H${targetX - targetRadius}"/>` : ''}
     ${stage}${previousStage}<path class="cut-chart-actual" d="${actual}"/>${forecast}
     ${dates}${labels}
+    ${reachedOn != null ? `<g class="cut-chart-callout cut-chart-target-marker"><circle class="cut-chart-target-point is-reached" cx="${targetX}" cy="${targetY}" r="${targetRadius}"><title>Target ${weight(metrics.targetWeight)} · ${shortDate(targetTime)}</title></circle></g>` : ''}
     ${logged.map((point, index) => `<circle class="cut-chart-point cut-chart-weigh-point ${index === 0 ? 'is-start' : point === latest ? 'is-current' : 'is-intermediate'}" cx="${x(point.time)}" cy="${y(point.value)}" r="${index === 0 ? 4 : point === latest ? 5 : 2.5}"><title>${shortDate(point.time)}: ${weight(point.value)}</title></circle>`).join('')}
   </svg>`;
 }
