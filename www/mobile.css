@@ -1662,6 +1662,7 @@ body.is-dragging-cut .edge-guide {
 
 #sheet-history-list { display: flex; flex-direction: row; align-items: flex-start; }
 .cut-log-strip { display: flex; flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; }
+.cut-log-strip > .cut-log-event:first-child { margin-inline-start: auto; }
 .cut-log-event, .cut-log-target {
   display: grid; grid-template-rows: 15px 20px 20px auto; align-items: center;
   flex: 0 0 87px; min-width: 0; text-align: center; padding: 4px 0;
@@ -1675,7 +1676,7 @@ button.cut-log-event { cursor: pointer; }
 .cut-log-marker { position: relative; display: block; width: 100%; height: 20px; color: var(--chamber-temperature); }
 .cut-log-marker::before { content: ''; position: absolute; top: 9px; inset-inline: 0; height: 1px; background: var(--muted); }
 .cut-log-marker::after { content: ''; position: absolute; top: 4px; left: calc(50% - 6px); width: 12px; height: 12px; border: 1px solid currentColor; border-radius: 50%; background: var(--bg-card); }
-.cut-log-event.is-latest .cut-log-marker::after { background: currentColor; }
+.cut-log-event.is-latest .cut-log-marker::after { background: currentColor; border-color: var(--ink); }
 .cut-log-event:not([data-log-id], .is-baseline) .cut-log-marker { color: var(--sky); }
 .cut-log-event:not([data-log-id]) strong { font-size: 10px; }
 .cut-log-target .cut-log-marker::after { border-style: dashed; }
@@ -1705,11 +1706,15 @@ button.cut-log-event { cursor: pointer; }
 .cut-progress-chart svg text { fill: var(--muted); font-size: 11px; }
 .cut-chart-grid { stroke: var(--muted); opacity: .35; }
 .cut-chart-actual, .cut-chart-target, .cut-chart-forecast, .cut-chart-rest { fill: none; stroke-width: 2; }
-.cut-chart-actual, .cut-chart-forecast { stroke: var(--chamber-temperature); }
+.cut-chart-actual { stroke: var(--ink); }
+.cut-chart-forecast { stroke: var(--chamber-temperature); }
 .cut-chart-point { fill: var(--chamber-temperature); }
+.cut-chart-weigh-point { stroke: var(--ink); stroke-width: 1.15; }
+.cut-chart-weigh-point.is-start { fill: var(--bg-card); }
 .cut-chart-callout { color: var(--chamber-temperature); }
 .cut-chart-callout--target { color: var(--sky); }
 .cut-chart-callout rect, .cut-chart-callout circle { fill: var(--bg-card); stroke: currentColor; }
+.cut-chart-callout .cut-chart-target-point { fill: none; stroke-dasharray: 1.3 1.4; stroke-width: 1.3; }
 .cut-progress-chart svg .cut-chart-callout text { fill: currentColor; font-size: 10px; }
 .cut-progress-chart svg .cut-chart-callout text:first-of-type { font-weight: 750; }
 .cut-chart-target { stroke: var(--muted); stroke-dasharray: 2 4; }
@@ -1719,7 +1724,6 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-rest-band { fill: var(--sky); opacity: .18; }
 .cut-chart-fermentation, .cut-chart-fermentation-check { stroke: var(--amber); stroke-width: 2; fill: none; }
 .cut-chart-fermentation-check { fill: var(--bg-card); }
-.cut-chart-provisional { stroke: var(--sky); }
 .cut-chart-eq-stage { stroke: var(--sky); }
 .cut-chart-return { fill: var(--bg-card); stroke-width: 2; }
 .cut-chart-key { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 2px 8px; font-size: 11px; color: var(--muted); }

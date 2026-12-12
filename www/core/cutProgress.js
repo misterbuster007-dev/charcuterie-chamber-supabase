@@ -212,7 +212,11 @@ function drawChart(container, logged, rests, metrics, showForecast, fermentation
       const ox = x(other.time), oy = y(other.value);
       return ox < left - 3 || ox > left + width + 3 || oy < top - 3 || oy > top + 31;
     });
-    const fits = ({ left, top }) => top >= 13 && top <= 143 && makesRoom({ left, top }) && placed.every(other =>
+    const fits = ({ left, top }) => top >= 13 && top <= 143 && makesRoom({ left, top })
+      && Math.hypot(
+        px - Math.max(left + 8, Math.min(left + width - 8, px)),
+        py - (top < py ? top + 33 : top - 5)
+      ) >= 10 && placed.every(other =>
       left + width + 3 <= other.left || other.left + other.width + 3 <= left ||
       top + 32 <= other.top || other.top + 32 <= top);
     const options = (point.kind === 'start' ? [py - 42, py + 16, py - 65] : [py + 16, py - 42, py + 40]).flatMap(top =>
@@ -236,11 +240,15 @@ function drawChart(container, logged, rests, metrics, showForecast, fermentation
     }
     if (!spot) return '';
     placed.push({ ...spot, width });
+    const target = point.kind === 'target';
+    const tipX = Math.max(spot.left + 8, Math.min(spot.left + width - 8, px));
+    const edgeY = spot.top < py ? spot.top + 28 : spot.top;
+    const tipY = edgeY + (spot.top < py ? 5 : -5);
     return `<g class="cut-chart-callout cut-chart-callout--${point.kind}">
-      ${point.time != null ? `<path class="cut-chart-leader" d="M${px} ${py}L${Math.max(spot.left, Math.min(spot.left + width, px))} ${Math.max(spot.top, Math.min(spot.top + 28, py))}"/>
-      <circle cx="${px}" cy="${py}" r="4"/>` : ''}
-      ${point.kind !== 'target' ? `<path class="cut-chart-bubble-tail" d="M${spot.left + width / 2 - 4} ${spot.top + (spot.top < py ? 27 : 1)}l4 ${spot.top < py ? 5 : -5} 4 ${spot.top < py ? -5 : 5}"/>` : ''}
+      ${target ? `<circle class="cut-chart-target-point" cx="${px}" cy="${py}" r="4"/>`
+        : `<path class="cut-chart-leader" d="M${px} ${py}L${tipX} ${tipY}"/>`}
       <rect x="${spot.left}" y="${spot.top}" width="${width}" height="${point.kind === 'target' ? 39 : 28}" rx="5"/>
+      ${target ? '' : `<path class="cut-chart-bubble-tail" d="M${tipX - 4} ${edgeY}L${tipX} ${tipY}L${tipX + 4} ${edgeY}"/>`}
       <text x="${spot.left + width / 2}" y="${spot.top + 11}" text-anchor="middle">${weight(point.value)}</text>
       <text x="${spot.left + width / 2}" y="${spot.top + 23}" text-anchor="middle">${point.label}</text>
       ${point.kind === 'target' ? `<text x="${spot.left + width / 2}" y="${spot.top + 34}" text-anchor="middle">${point.date || metrics.targetLossPct + '% loss'}</text>` : ''}
@@ -249,7 +257,7 @@ function drawChart(container, logged, rests, metrics, showForecast, fermentation
   container.innerHTML = `<h3>${hasStage ? fermentation.eq ? 'EQ schedule' : 'Fermentation &amp; weight target' : 'Weight history'}</h3><svg viewBox="0 0 360 212" role="img" aria-label="Weight history and scheduled stages">
     ${grid}${pauses}${hasTarget ? `<path class="cut-chart-target" d="M52 ${y(metrics.targetWeight)}H347"/>` : ''}
     ${stage}<path class="cut-chart-actual" d="${actual}"/>${forecast}
-    ${logged.map(point => `<circle class="cut-chart-point" cx="${x(point.time)}" cy="${y(point.value)}" r="3"><title>${shortDate(point.time)}: ${weight(point.value)}</title></circle>`).join('')}
     ${dates}${labels}
+    ${logged.map((point, index) => `<circle class="cut-chart-point cut-chart-weigh-point ${index === 0 ? 'is-start' : point === latest ? 'is-current' : 'is-intermediate'}" cx="${x(point.time)}" cy="${y(point.value)}" r="${index === 0 ? 4 : point === latest ? 5 : 2.5}"><title>${shortDate(point.time)}: ${weight(point.value)}</title></circle>`).join('')}
   </svg>`;
 }
