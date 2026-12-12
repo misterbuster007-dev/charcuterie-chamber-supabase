@@ -14,7 +14,8 @@ import {
   hasCuringBaseline,
   isCuringReturn,
   getFermentationStart,
-} from './curingMath.js?v=eq-return';
+  canEnterPostCureEq,
+} from './curingMath.js?v=batch-post-cure';
 
 function fermentationStartTimestamp(date, time) {
   if (!time && date === todayIsoDate()) return nowIsoTimestamp();
@@ -143,6 +144,14 @@ export async function fetchWorkspaceData() {
     ...cut,
     logs: logsByCutId.get(cut.id) || [],
   }));
+  const batchIds = [...new Set(hydratedCuts.map(cut => cut.batch_id).filter(Boolean))];
+  if (batchIds.length) {
+    const { data: batches, error: batchError } = await supabase.from('cut_batches')
+      .select('id, name').eq('user_id', userId).in('id', batchIds);
+    if (batchError) throw batchError;
+    const names = new Map((batches || []).map(batch => [batch.id, batch.name]));
+    for (const cut of hydratedCuts) cut.batch_name = names.get(cut.batch_id) || null;
+  }
 
   return { userId, chambers, cuts: hydratedCuts };
 }
@@ -227,7 +236,7 @@ function initialWeightRow(cut) {
   };
 }
 
-export async function createCutBatch(pieces, chambers, expectedUserId) {
+export async function createCutBatch(pieces, chambers, expectedUserId, batchName) {
   const userId = await requireUserId();
   if (userId !== expectedUserId) throw new Error('Your sign-in changed. Reopen Add Cut to start again.');
   const rows = pieces.map(({ id, input }) => ({ ...newCutRow(input, chambers, userId), id }));
@@ -240,7 +249,41 @@ export async function createCutBatch(pieces, chambers, expectedUserId) {
     const { error: logError } = await supabase.from('weight_logs').upsert(logs, { onConflict: 'id', ignoreDuplicates: true });
     if (logError) throw logError;
   }
+  if (pieces.length > 1) {
+    const name = batchName || rows[0].name.replace(/\s+1$/, '');
+    rows[0].batch_id = await groupCutsIntoBatch(rows.map(cut => cut.id), name, rows[0].id);
+    rows[0].batch_name = name;
+  }
   return rows[0];
+}
+
+export async function groupCutsIntoBatch(cutIds, name, batchId = crypto.randomUUID()) {
+  const { data, error } = await supabase.rpc('group_cuts_into_batch', {
+    batch_key: batchId, batch_name: name.trim(), cut_ids: cutIds,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function renameCutBatch(batchId, name) {
+  const userId = await requireUserId();
+  const { error } = await supabase.from('cut_batches').update({ name: name.trim() })
+    .eq('user_id', userId).eq('id', batchId).select('id').single();
+  if (error) throw error;
+}
+
+export async function setCutBatch(cutId, batchId) {
+  return updateCut(cutId, { batch_id: batchId });
+}
+
+export async function addBatchWeightLogs(batchId, { loggedDate, weights, requestId }) {
+  const { data, error } = await supabase.rpc('add_batch_weight_logs', {
+    batch_key: batchId, weigh_date: loggedDate,
+    weights: weights.map(({ cutId, weightG }) => ({ cut_id: cutId, weight_g: Number(weightG) })),
+    request_key: requestId,
+  });
+  if (error) throw error;
+  return data;
 }
 
 export async function createCut(input, chambers = []) {
@@ -520,6 +563,9 @@ export async function moveCutBetweenChambers(cut, destZone, chambers = []) {
 }
 
 export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, readyDate = '', notes = '' }, chambers = []) {
+  if (mode === 'eq_post_cure' && !canEnterPostCureEq(cut)) {
+    throw new Error('Post-cure EQ is available after reaching the minimum target weight loss.');
+  }
   const fridgeChamber = chambers.find((c) => c.zone_key === 'fridge');
   const latestW = getLatestCutWeight(cut, cut.logs);
   const startStr = todayIsoDate();

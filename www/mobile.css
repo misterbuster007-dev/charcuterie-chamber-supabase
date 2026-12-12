@@ -738,6 +738,7 @@ body {
 }
 
 .cabinet-view-controls { display: flex; gap: 4px; }
+.cabinet-view-actions { justify-self: end; }
 .cabinet-scale { display: grid; justify-items: center; gap: 4px; }
 .fridge-cabinet-top-trim .btn-secondary { min-height: 31px; padding: 4px 7px; font-size: 11px; }
 .fridge-cabinet-top-trim [data-cut-sort] { justify-self: end; }
@@ -779,6 +780,7 @@ body {
   grid-template-rows: 16px minmax(0, 1fr) auto;
   padding-block: 4px;
 }
+#cuts-grid:not(.cuts-grid--list) > .cut-card--batch { grid-template-rows: minmax(0, 1fr) auto; }
 #cuts-grid .cut-card-info { gap: 0; }
 @container (height < 310px) {
   #cuts-grid:not(.cuts-grid--list) .cut-card-info { grid-template-rows: 15px 14px; grid-auto-rows: 12px; }
@@ -1601,8 +1603,6 @@ body.is-dragging-cut .edge-guide {
 .inspector-next:not([hidden]) { display: grid; grid-template-columns: 18px 1fr 18px; align-items: center; gap: 8px; text-align: start; }
 .inspector-next svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .inspector-next.is-overdue { color: var(--rose); }
-.inspector-timer-editor > summary { cursor: pointer; font-size: .82rem; font-weight: 650; }
-.inspector-timer-editor[open] > summary { margin-bottom: 10px; }
 .cut-log-event small > span, .cut-log-target small > span { display: block; }
 .cut-log-strip { touch-action: pan-x; }
 #inspector-sheet .inspector-progress-stats strong { font-size: clamp(18px, 6vw, 30px); }
@@ -1691,8 +1691,28 @@ button.cut-log-event { cursor: pointer; }
 .inspector-stats > div:last-child strong { color: var(--chamber-temperature); }
 .inspector-progress-stats > div, .inspector-progress-stats > div:last-child { text-align: center; }
 .inspector-progress-stats strong { font-size: clamp(24px, 8vw, 36px); line-height: 1.1; }
-#sheet-metrics-box.is-inspector-alert :is(strong, small, .inspector-estimate > span) { color: var(--rose); }
+#sheet-metrics-box.is-inspector-alert :is(strong, small, .inspector-estimate > span, .inspector-timing-button > span) { color: var(--rose); }
 .inspector-progress-stats > div + div { border-inline-start: 1px solid var(--border); }
+.inspector-timing-button {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.inspector-estimate .inspector-timing-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inspector-timing-stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
 .cut-chart-leader { fill: none; stroke: currentColor; stroke-width: .8; }
 .cut-chart-callout:not(.cut-chart-callout--target) .cut-chart-leader { stroke-dasharray: 2 2; }
 .cut-chart-bubble-tail { fill: var(--bg-card); stroke: currentColor; }
@@ -1712,7 +1732,22 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-forecast { stroke: var(--chamber-temperature); }
 .cut-chart-point { fill: var(--chamber-temperature); }
 .cut-chart-weigh-point { stroke: var(--ink); stroke-width: 1.15; }
-.cut-chart-weigh-point.is-start { fill: var(--bg-card); }
+.cut-chart-weigh-point.is-start { fill: var(--bg-card); stroke: var(--chamber-temperature); }
+.cut-chart-weigh-point:is(.is-intermediate, .is-current) { fill: var(--bg-card); stroke: var(--sky); }
+.cut-chart-weigh-center { fill: var(--chamber-temperature); pointer-events: none; }
+.new-cut-icon { width: 18px; height: 18px; margin-inline-end: 6px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+#batch-dialog { width: min(94vw, 520px); }
+#batch-dialog .modal-head, #batch-actions { flex-shrink: 0; }
+#batch-body { min-height: 0; overflow-y: auto; }
+.batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
+.batch-piece-list button { text-align: left; }
+.batch-check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.batch-check-row:has(:disabled) { color: var(--muted); }
+.batch-check-row input { inline-size: 19px; block-size: 19px; accent-color: var(--sky); flex: none; }
+.batch-move-options > div > .field-label { margin: 4px 0 10px 29px; }
+.batch-move-options .field-label[hidden] { display: none; }
+#batch-dialog[aria-busy="true"] :is(#batch-body, #batch-actions) { pointer-events: none; opacity: .7; }
+#batch-status:empty { display: none; }
 .cut-chart-callout { color: var(--chamber-temperature); }
 .cut-chart-callout--target, .cut-chart-target-marker { color: var(--sky); }
 .cut-chart-callout rect, .cut-chart-callout circle { fill: var(--bg-card); stroke: currentColor; }

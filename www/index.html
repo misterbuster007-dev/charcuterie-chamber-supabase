@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=first-hang-forecast" />
+  <link rel="stylesheet" href="./mobile.css?v=batch-mode" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -103,8 +103,8 @@
         <details id="inspector-cut-actions" class="inspector-cut-actions">
           <summary class="icon-btn-muted" aria-label="Cut actions">⋯</summary>
           <div class="inspector-popover">
+            <button id="btn-sheet-open-batch" type="button" class="btn-secondary hidden">View batch</button>
             <button id="btn-sheet-log-ph" type="button" class="btn-secondary hidden">Log pH</button>
-            <button id="btn-sheet-edit-timer" type="button" class="btn-secondary hidden">Edit timer</button>
             <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit cut</button>
             <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete cut</button>
           </div>
@@ -172,11 +172,11 @@
 
       <form id="add-cut-form" class="stack-gap">
         <div class="recipe-actions">
-          <button id="new-cut-recipe" type="button" class="btn-secondary">Start from recipe</button>
-          <button id="new-cut-tools" type="button" class="btn-secondary">Calculators</button>
+          <button id="new-cut-recipe" type="button" class="btn-secondary"><svg class="new-cut-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></svg>Start from recipe</button>
+          <button id="new-cut-tools" type="button" class="btn-secondary"><svg class="new-cut-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8m-8 5h1m6 0h1m-8 4h1m6 0h1"/></svg>Calculators</button>
         </div>
         <label class="account-setting">
-          <span>Batch mode</span>
+          <span><svg class="new-cut-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>Batch mode</span>
           <input id="new-cut-batch" type="checkbox" role="switch">
         </label>
         <div class="field-label">
@@ -444,6 +444,10 @@
             </div>
           </label>
         </div>
+        <label id="edit-fermentation-start-field" class="field-label hidden">
+          <span>Correct fermentation start</span>
+          <input id="edit-fermentation-start" type="datetime-local" class="input-field mono" />
+        </label>
         <label id="edit-eq-only-field" class="hidden"><input id="edit-eq-only" type="checkbox"> EQ only · no drying target</label>
         <div id="edit-fridge-fields" class="two-col hidden">
           <label class="field-label">
@@ -455,6 +459,13 @@
             <input id="edit-cut-ready-date" type="date" class="input-field mono" />
           </label>
         </div>
+        <label id="edit-post-cure-mode-field" class="field-label hidden">
+          <span>EQ stage</span>
+          <select id="edit-post-cure-mode" class="input-field">
+            <option value="post">Post-cure EQ</option>
+            <option value="mid">Change to Mid-cure EQ</option>
+          </select>
+        </label>
         <label class="field-label">
           <span>Notes</span>
           <input id="edit-cut-notes" type="text" class="input-field" />
@@ -578,7 +589,7 @@
       <p id="recipe-region-note" class="sheet-meta"></p>
       <a id="recipe-region-link" target="_blank" rel="noopener noreferrer">Read the rules</a>
     </details>
-    <button id="recipe-detail-apply" type="button" class="btn-primary">Use in Add Cut</button>
+    <button id="recipe-detail-apply" type="button" class="btn-primary"><svg class="new-cut-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></svg>Use in Add Cut</button>
   </dialog>
 
   <dialog id="recipe-editor" class="app-dialog" aria-labelledby="recipe-editor-title">
@@ -723,6 +734,16 @@
     </details>
     <button id="notification-clear" type="button" class="btn-secondary" disabled>Clear in-app alerts</button>
     <div id="notification-list" class="stack-gap" aria-label="Active notifications"></div>
+  </dialog>
+
+  <dialog id="batch-dialog" class="app-dialog" aria-labelledby="batch-title">
+    <div class="modal-head">
+      <h2 id="batch-title" class="modal-title">Batch</h2>
+      <button id="batch-close" class="icon-btn-muted" type="button" aria-label="Close batch">✕</button>
+    </div>
+    <div id="batch-body" class="stack-gap"></div>
+    <p id="batch-status" class="sheet-meta" role="status"></p>
+    <div id="batch-actions" class="action-grid"></div>
   </dialog>
 
   <dialog id="chamber-settings" class="app-dialog" aria-labelledby="chamber-settings-title">
@@ -966,6 +987,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=first-hang-forecast"></script>
+  <script type="module" src="./mobileApp.js?v=batch-mode"></script>
 </body>
 </html>

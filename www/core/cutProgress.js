@@ -1,4 +1,4 @@
-import { currentBaselineLog, getCutEqRests, hasCuringBaseline, parseIsoDateOnly } from './curingMath.js?v=inspector-polish';
+import { currentBaselineLog, getCutEqRests, hasCuringBaseline, normalizeFridgeStatus, parseIsoDateOnly } from './curingMath.js?v=batch-post-cure';
 
 const day = 86400000;
 const dateValue = value => parseIsoDateOnly(value)?.getTime();
@@ -57,6 +57,16 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
     }
   }
   const completed = cut.status === 'completed';
+  const isPostCure = cut.zone === 'fridge' && normalizeFridgeStatus(cut.sheet_status) === 'Post-Cure EQ';
+  const savedPostCure = cut.post_cure_eq;
+  const postStart = stageDate(savedPostCure?.started_at || (isPostCure ? cut.start_date : null));
+  const postEnd = stageDate(completed || !isPostCure
+    ? savedPostCure?.completed_at || (isPostCure ? cut.completed_at : null)
+    : cut.ready_date);
+  const postWeight = Number(savedPostCure?.weight_g) || graphLogs.findLast(point => point.time <= postStart)?.value
+    || Number(cut.current_weight_g);
+  const postCure = Number.isFinite(postStart) && postEnd >= postStart && postWeight > 0
+    ? { start: postStart, end: postEnd, weight: postWeight, completed: completed || !isPostCure } : null;
   const completedBeforeHang = completed && (cut.zone === 'fermentation' ||
     (cut.zone === 'fridge' && !Number.isFinite(baseline)));
   const chartPrior = hasFirstHang ? prior.map(stage => ({ ...stage, weight: startWeight })) : prior;
@@ -71,7 +81,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
   chart.hidden = !showChart;
   const completedOn = completed ? stageDate(cut.completed_at) : null;
   if (showChart) drawChart(chart, graphLogs, rests, metrics, fermentation, hasTarget, chartPrior,
-    reached ? firstReached?.time ?? graphLogs.at(-1).time : null, completed, completedOn, hasFirstHang);
+    reached ? firstReached?.time ?? graphLogs.at(-1).time : null, completed, completedOn, hasFirstHang, postCure, isPostCure);
 
   const strip = document.createElement('div');
   strip.className = 'cut-log-strip';
@@ -84,6 +94,10 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
     const restIndex = rest.returned ? rest.index : undefined;
     events.push({ time: rest.start, date: shortDate(rest.start), description: 'Entered mid-cure EQ', restIndex });
     events.push({ time: rest.end, date: shortDate(rest.end), description: rest.returned ? 'Returned to curing' : 'Scheduled return', restIndex });
+  }
+  if (postCure) {
+    events.push({ time: postCure.start, date: shortDate(postCure.start), description: 'Entered Post-cure EQ' });
+    events.push({ time: postCure.end, date: shortDate(postCure.end), description: postCure.completed ? 'Completed Post-cure EQ' : 'Post-cure EQ due' });
   }
   if (!showTarget && cut.zone === 'fridge') {
     for (const [value, description] of [[cut.start_date, 'Entered EQ'], [cut.ready_date, 'Scheduled next step']]) {
@@ -185,7 +199,7 @@ export function renderStageTimer(chart, { title, start, end, startLabel, endLabe
     <div class="inspector-timer-dates"><div><small>${startLabel}</small><strong>${fmt(start)}</strong></div><div><small>${endLabel}</small><strong>${fmt(end)}</strong></div></div>`;
 }
 
-function drawChart(container, logged, rests, metrics, fermentation, hasTarget, prior, reachedOn, completed, completedOn, hasFirstHang) {
+function drawChart(container, logged, rests, metrics, fermentation, hasTarget, prior, reachedOn, completed, completedOn, hasFirstHang, postCure, isPostCure) {
   const latest = logged.at(-1);
   const lastRest = rests.at(-1);
   const origin = lastRest && lastRest.end >= latest.time
@@ -193,10 +207,10 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const stageStart = fermentation?.start?.getTime();
   const stageEnd = fermentation?.end?.getTime();
   const hasStage = Number.isFinite(stageStart) && stageEnd > stageStart;
-  const finish = hasTarget && !completed && reachedOn == null
+  const finish = hasTarget && !completed && !isPostCure && reachedOn == null
     ? (hasStage ? fermentation.forecastDate : metrics.estFinishDate)?.getTime() : null;
   const firstTime = Math.min(logged[0].time, ...prior.map(stage => stage.start), hasStage ? stageStart : Infinity, ...rests.map(rest => rest.start));
-  const lastTime = Math.max(firstTime + day, latest.time, completedOn || 0, finish || 0,
+  const lastTime = Math.max(firstTime + day, latest.time, completedOn || 0, finish || 0, postCure?.end || 0,
     hasStage ? stageEnd + (hasTarget ? (stageEnd - stageStart) * .65 : 0) : 0, ...rests.map(rest => rest.end));
   const span = lastTime - firstTime;
   const from = firstTime - span * .04;
@@ -240,12 +254,17 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     : hasStage && hasTarget ? { x: x(stageEnd), y: y(stageWeight) } : null;
   const previousStage = prior.map(stage =>
     `<path class="cut-chart-fermentation cut-chart-past-stage ${stage.eq ? 'cut-chart-eq-stage' : ''}" d="M${x(stage.start)} ${y(stage.weight)}H${x(stage.end)}"><title>${stage.eq ? 'Initial EQ' : 'Fermentation'} · ${shortDate(stage.start)} – ${shortDate(stage.end)}</title></path>`).join('');
+  const postStage = postCure ? `
+    <path class="cut-chart-fermentation cut-chart-past-stage cut-chart-eq-stage cut-chart-post-cure" d="M${x(postCure.start)} ${y(postCure.weight)}H${x(postCure.end)}">
+      <title>Post-cure EQ · ${shortDate(postCure.start)} – ${shortDate(postCure.end)}</title>
+    </path>
+    <circle class="cut-chart-fermentation-check cut-chart-eq-stage" cx="${x(postCure.end)}" cy="${y(postCure.weight)}" r="4"><title>${postCure.completed ? 'Completed' : 'Due'} · ${shortDate(postCure.end)}</title></circle>` : '';
   const stage = hasStage ? `<path class="cut-chart-fermentation ${fermentation.eq ? 'cut-chart-eq-stage' : ''}" d="M${x(stageStart)} ${y(stageWeight)}H${x(stageEnd)}"/>
     ${hasTarget ? forecastPath(x(stageEnd), y(stageWeight), 'cut-chart-provisional cut-chart-forecast') : ''}
     <circle class="cut-chart-fermentation-check ${fermentation.eq ? 'cut-chart-eq-stage' : ''}" cx="${x(stageEnd)}" cy="${y(stageWeight)}" r="4"><title>${fermentation.eq ? 'EQ ready' : 'Check due'} · ${new Date(stageEnd).toLocaleString()}</title></circle>` : '';
   const dateSpan = hasStage ? stageEnd - firstTime : span;
   const tickCount = Math.min(hasStage ? 3 : 5, Math.max(2, Math.floor(dateSpan / day) + 1));
-  const showTargetBox = hasTarget && reachedOn == null;
+  const showTargetBox = hasTarget && reachedOn == null && !isPostCure;
   const targetBoxTop = targetY + 10;
   const axisY = showTargetBox ? Math.max(194, targetBoxTop + 39 + 16) : 194;
   const scheduleTicks = Array.from({ length: tickCount }, (_, i) => firstTime + dateSpan * i / (tickCount - 1));
@@ -261,7 +280,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   }).join('');
   const first = !hasFirstHang && prior.length ? { time: prior[0].start, value: prior[0].weight } : logged[0];
   const callouts = [
-    { time: first.time, value: first.value, label: hasFirstHang ? 'First hang' : shortDate(first.time), kind: 'start' },
+    { time: first.time, value: first.value, label: shortDate(first.time), kind: 'start' },
     ...(latest.time === first.time && latest.value === first.value ? [] :
       [{ time: latest.time, value: latest.value, label: shortDate(latest.time), kind: 'latest' }]),
     ...(showTargetBox ? [{ time: targetTime, value: metrics.targetWeight,
@@ -333,11 +352,19 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
       ${point.kind === 'target' ? `<text x="${spot.left + width / 2}" y="${spot.top + 34}" text-anchor="middle">${point.date || metrics.targetLossPct + '% loss'}</text>` : ''}
     </g>`;
   }).join('');
-  container.innerHTML = `<h3>${hasStage ? fermentation.eq ? 'EQ schedule' : 'Fermentation &amp; weight target' : 'Weight history'}</h3><svg viewBox="0 0 360 ${axisY + 18}" role="img" aria-label="Weight history and scheduled stages">
+  const title = isPostCure ? 'Weight history &amp; Post-cure EQ'
+    : hasStage ? fermentation.eq ? 'EQ schedule' : 'Fermentation &amp; weight target' : 'Weight history';
+  container.innerHTML = `<h3>${title}</h3><svg viewBox="0 0 360 ${axisY + 18}" role="img" aria-label="Weight history and scheduled stages">
     ${grid}${pauses}${hasTarget ? `<path class="cut-chart-target" d="M52 ${targetY}H${targetX - targetRadius}"/>` : ''}
-    ${stage}${previousStage}<path class="cut-chart-actual" d="${actual}"/>${forecast}
+    ${stage}${previousStage}${postStage}<path class="cut-chart-actual" d="${actual}"/>${forecast}
     ${dates}${labels}
     ${reachedOn != null ? `<g class="cut-chart-callout cut-chart-target-marker"><circle class="cut-chart-target-point is-reached" cx="${targetX}" cy="${targetY}" r="${targetRadius}"><title>Target ${weight(metrics.targetWeight)} · ${shortDate(targetTime)}</title></circle></g>` : ''}
-    ${logged.map((point, index) => `<circle class="cut-chart-point cut-chart-weigh-point ${index === 0 ? 'is-start' : point === latest ? 'is-current' : 'is-intermediate'}" cx="${x(point.time)}" cy="${y(point.value)}" r="${index === 0 ? 4 : point === latest ? 5 : 2.5}"><title>${shortDate(point.time)}: ${weight(point.value)}</title></circle>`).join('')}
+    ${logged.map((point, index) => {
+      const current = point === latest;
+      const marker = index === 0 ? 'is-start' : current ? 'is-current' : 'is-intermediate';
+      const at = `cx="${x(point.time)}" cy="${y(point.value)}"`;
+      return `<circle class="cut-chart-point cut-chart-weigh-point ${marker}" ${at} r="${index === 0 ? 4 : current ? 5 : 3.2}"><title>${shortDate(point.time)}: ${weight(point.value)}</title></circle>
+        ${index ? `<circle class="cut-chart-weigh-center" ${at} r="${current ? 2.8 : 1.4}"/>` : ''}`;
+    }).join('')}
   </svg>`;
 }

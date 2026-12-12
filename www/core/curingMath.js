@@ -164,6 +164,12 @@ export function isCuringReturn(cut) {
   return hasCuringBaseline(cut);
 }
 
+export function canEnterPostCureEq(cut) {
+  if (!cut || cut.eq_only || !hasCuringBaseline(cut)) return false;
+  const { lossPct, lossMin } = computeCutMetrics(cut, cut.logs);
+  return lossPct >= lossMin;
+}
+
 export function suggestedWeighInDate(cut, metrics) {
   if (cut.zone !== 'curing' || metrics.lossPct >= metrics.lossMin) return null;
   const logged = cut.logs?.at(-1)?.logged_date || cut.chamber_start_date || cut.start_date;
