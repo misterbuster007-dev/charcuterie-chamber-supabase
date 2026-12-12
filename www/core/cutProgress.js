@@ -225,15 +225,33 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const high = Math.ceil((max + Math.max(step, (max - min) * .45)) / step) * step;
   const x = time => 52 + (time - from) / (to - from) * 295;
   const y = value => 175 - (value - low) / (high - low) * 163;
+  const firstRadius = 4.8;
+  const firstTone = hasStage ? (fermentation.eq ? 'eq' : 'fermentation')
+    : prior.length && (hasFirstHang ? prior.at(-1) : prior[0]).eq ? 'eq'
+    : prior.length && !hasFirstHang ? 'fermentation' : '';
+  function drawWeightMarker(time, value, marker, tone, radius, center, description) {
+    const at = `cx="${x(time)}" cy="${y(value)}"`;
+    return `<g class="cut-chart-weigh-marker${tone ? ` is-${tone}` : ''}">
+      <circle class="cut-chart-point cut-chart-weigh-point ${marker}" ${at} r="${radius}"><title>${description}</title></circle>
+      ${center ? `<circle class="cut-chart-weigh-center" ${at} r="${center}"/>` : ''}
+    </g>`;
+  }
   let actual = '';
   for (const [index, point] of logged.entries()) {
     const previous = logged[index - 1];
     const acrossRest = previous && rests.some(rest => rest.start < rest.end && previous.time <= rest.start && point.time >= rest.end);
+    if (index === 1 && !acrossRest) {
+      const startX = x(previous.time), startY = y(previous.value);
+      const dx = x(point.time) - startX, dy = y(point.value) - startY;
+      const length = Math.hypot(dx, dy);
+      const offset = length ? Math.min(length, firstRadius) / length : 0;
+      actual = `M${startX + dx * offset} ${startY + dy * offset}`;
+    }
     actual += (previous && !acrossRest ? ' L' : ' M') + x(point.time) + ' ' + y(point.value);
   }
   const grid = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => {
     const value = high - i * step;
-    return `<path class="cut-chart-grid" d="M52 ${y(value)}H347"/><text x="46" y="${y(value) + 4}" text-anchor="end">${value >= 0 ? Math.round(value).toLocaleString() + ' g' : ''}</text>`;
+    return `<path class="cut-chart-grid" d="M52 ${y(value)}H347"/><path class="cut-chart-axis-tick" d="M48 ${y(value)}H52"/><text x="45" y="${y(value) + 4}" text-anchor="end">${value >= 0 ? Math.round(value).toLocaleString() + ' g' : ''}</text>`;
   }).join('');
   const pauses = rests.map(rest => `<rect class="cut-chart-rest-band" x="${x(rest.start)}" y="12" width="${Math.max(1, x(rest.end) - x(rest.start))}" height="163"/>${x(rest.end) - x(rest.start) >= 55 ? `<text class="cut-chart-eq-label" x="${(x(rest.start) + x(rest.end)) / 2}" y="38" text-anchor="middle">EQ rest</text>` : ''}
     <path class="cut-chart-rest" d="M${x(rest.start)} ${y(rest.value)}H${x(rest.end)}"/><circle class="cut-chart-return" cx="${x(rest.end)}" cy="${y(rest.value)}" r="4"><title>${rest.returned ? 'Returned' : 'Scheduled return'} · ${shortDate(rest.end)}</title></circle>`).join('');
@@ -241,6 +259,9 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const targetX = targetTime == null ? 340 : x(targetTime);
   const targetY = y(metrics.targetWeight);
   const targetRadius = 4;
+  const reachedMarkerY = reachedOn != null && logged.some(point => Math.hypot(
+    x(point.time) - targetX, y(point.value) - targetY,
+  ) < targetRadius + 6) ? targetY + 13 : targetY;
   const forecastPath = (fromX, fromY, classes) => {
     const dx = targetX - fromX, dy = targetY - fromY;
     const distance = Math.hypot(dx, dy);
@@ -266,7 +287,8 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const tickCount = Math.min(hasStage ? 3 : 5, Math.max(2, Math.floor(dateSpan / day) + 1));
   const showTargetBox = hasTarget && reachedOn == null && !isPostCure;
   const targetBoxTop = targetY + 10;
-  const axisY = showTargetBox ? Math.max(194, targetBoxTop + 39 + 16) : 194;
+  const axisBottom = showTargetBox ? Math.max(175, targetBoxTop + 39 + 5) : 175;
+  const axisY = Math.max(194, axisBottom + 15);
   const scheduleTicks = Array.from({ length: tickCount }, (_, i) => firstTime + dateSpan * i / (tickCount - 1));
   const axisTimes = hasStage && finish > stageEnd
     ? [...scheduleTicks.filter((time, index) => time === stageEnd ||
@@ -276,7 +298,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     const anchor = index === 0 ? 'start' : index === axisTimes.length - 1 ? 'end' : 'middle';
     const tickLabel = hasStage && time <= stageEnd && stageEnd - stageStart < day
       ? new Date(time).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : shortDate(time);
-    return `<path class="cut-chart-grid" d="M${x(time)} 12V175"/><text x="${x(time)}" y="${axisY}" text-anchor="${anchor}">${tickLabel}</text>`;
+    return `<path class="cut-chart-grid" d="M${x(time)} 12V${axisBottom}"/><path class="cut-chart-axis-tick" d="M${x(time)} ${axisBottom}v4"/><text x="${x(time)}" y="${axisY}" text-anchor="${anchor}">${tickLabel}</text>`;
   }).join('');
   const first = !hasFirstHang && prior.length ? { time: prior[0].start, value: prior[0].weight } : logged[0];
   const callouts = [
@@ -296,7 +318,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     const makesRoom = ({ left, top }) => markerPoints.every(other => {
       if (other.time == null) return true;
       const ox = x(other.time), oy = y(other.value);
-      return ox < left - 6 || ox > left + width + 6 || oy < top - 6 || oy > top + 34;
+      return ox < left - 7 || ox > left + width + 7 || oy < top - 7 || oy > top + 35;
     });
     const coversForecast = ({ left, top }) => {
       if (!forecastStart || targetX <= forecastStart.x) return false;
@@ -310,7 +332,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     };
     const fits = ({ left, top }) => top >= 13 && top <= 143 && makesRoom({ left, top }) && !coversForecast({ left, top })
       && Math.hypot(
-        px - Math.max(left + 8, Math.min(left + width - 8, px)),
+        px - Math.max(left + 10, Math.min(left + width - 10, px)),
         py - (top < py ? top + 33 : top - 5)
       ) >= 10 && placed.every(other =>
       left + width + 3 <= other.left || other.left + other.width + 3 <= left ||
@@ -339,14 +361,20 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     }
     if (!spot) return '';
     placed.push({ ...spot, width, height });
-    const tipX = Math.max(spot.left + 8, Math.min(spot.left + width - 8, px));
+    const tipX = Math.max(spot.left + 10, Math.min(spot.left + width - 10, px));
     const edgeY = spot.top < py ? spot.top + 28 : spot.top;
     const tipY = edgeY + (spot.top < py ? 5 : -5);
+    const left = spot.left, right = left + width, top = spot.top, bottom = top + height;
+    const topEdge = edgeY === top ? `H${tipX - 4}L${tipX} ${tipY}L${tipX + 4} ${top}` : '';
+    const bottomEdge = edgeY === bottom ? `H${tipX + 4}L${tipX} ${tipY}L${tipX - 4} ${bottom}` : '';
+    const outline = `M${left + 5} ${top}${topEdge}H${right - 5}Q${right} ${top} ${right} ${top + 5}
+      V${bottom - 5}Q${right} ${bottom} ${right - 5} ${bottom}${bottomEdge}H${left + 5}
+      Q${left} ${bottom} ${left} ${bottom - 5}V${top + 5}Q${left} ${top} ${left + 5} ${top}Z`;
     return `<g class="cut-chart-callout cut-chart-callout--${point.kind}">
       ${target ? `<circle class="cut-chart-target-point" cx="${px}" cy="${py}" r="${targetRadius}"/>`
         : `<path class="cut-chart-leader" d="M${px} ${py}L${tipX} ${tipY}"/>`}
-      <rect x="${spot.left}" y="${spot.top}" width="${width}" height="${height}" rx="5"/>
-      ${target ? '' : `<path class="cut-chart-bubble-tail" d="M${tipX - 4} ${edgeY}L${tipX} ${tipY}L${tipX + 4} ${edgeY}"/>`}
+      ${target ? `<rect x="${left}" y="${top}" width="${width}" height="${height}" rx="5"/>`
+        : `<path class="cut-chart-bubble" d="${outline}"/>`}
       <text x="${spot.left + width / 2}" y="${spot.top + 11}" text-anchor="middle">${weight(point.value)}</text>
       <text x="${spot.left + width / 2}" y="${spot.top + 23}" text-anchor="middle">${point.label}</text>
       ${point.kind === 'target' ? `<text x="${spot.left + width / 2}" y="${spot.top + 34}" text-anchor="middle">${point.date || metrics.targetLossPct + '% loss'}</text>` : ''}
@@ -355,16 +383,23 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const title = isPostCure ? 'Weight history &amp; Post-cure EQ'
     : hasStage ? fermentation.eq ? 'EQ schedule' : 'Fermentation &amp; weight target' : 'Weight history';
   container.innerHTML = `<h3>${title}</h3><svg viewBox="0 0 360 ${axisY + 18}" role="img" aria-label="Weight history and scheduled stages">
-    ${grid}${pauses}${hasTarget ? `<path class="cut-chart-target" d="M52 ${targetY}H${targetX - targetRadius}"/>` : ''}
+    ${grid}${dates}<path class="cut-chart-axis" d="M52 12V${axisBottom}H347"/>${pauses}${hasTarget ? `<path class="cut-chart-target" d="M52 ${targetY}H${targetX - targetRadius}"/>` : ''}
     ${stage}${previousStage}${postStage}<path class="cut-chart-actual" d="${actual}"/>${forecast}
-    ${dates}${labels}
-    ${reachedOn != null ? `<g class="cut-chart-callout cut-chart-target-marker"><circle class="cut-chart-target-point is-reached" cx="${targetX}" cy="${targetY}" r="${targetRadius}"><title>Target ${weight(metrics.targetWeight)} · ${shortDate(targetTime)}</title></circle></g>` : ''}
+    ${labels}
+    ${prior.filter((item, index) => !logged.some(point => point.time === item.start && point.value === item.weight)
+      && !prior.slice(index + 1).some(later => later.start === item.start && later.weight === item.weight))
+      .map(stage => drawWeightMarker(stage.start, stage.weight, 'is-start', stage.eq ? 'eq' : 'fermentation',
+        firstRadius, 2.4, `${stage.eq ? 'Entered EQ' : 'Entered fermentation'} · ${shortDate(stage.start)}`)).join('')}
     ${logged.map((point, index) => {
       const current = point === latest;
       const marker = index === 0 ? 'is-start' : current ? 'is-current' : 'is-intermediate';
-      const at = `cx="${x(point.time)}" cy="${y(point.value)}"`;
-      return `<circle class="cut-chart-point cut-chart-weigh-point ${marker}" ${at} r="${index === 0 ? 4 : current ? 5 : 3.2}"><title>${shortDate(point.time)}: ${weight(point.value)}</title></circle>
-        ${index ? `<circle class="cut-chart-weigh-center" ${at} r="${current ? 2.8 : 1.4}"/>` : ''}`;
+      return drawWeightMarker(point.time, point.value, marker, index ? '' : firstTone,
+        index ? current ? 5.8 : 3.8 : firstRadius, index ? current ? 3.2 : 1.65 : firstTone ? 2.4 : 0,
+        `${shortDate(point.time)}: ${weight(point.value)}`);
     }).join('')}
+    ${reachedOn != null ? `<g class="cut-chart-callout cut-chart-target-marker"><title>Target reached · ${shortDate(targetTime)}</title>
+      ${reachedMarkerY === targetY ? '' : `<path class="cut-chart-leader" d="M${targetX} ${targetY + 6}V${reachedMarkerY - targetRadius}"/>`}
+      <circle class="cut-chart-target-point is-reached" cx="${targetX}" cy="${reachedMarkerY}" r="${targetRadius}"/>
+      <path class="cut-chart-target-check" d="M${targetX - 2} ${reachedMarkerY}l1.35 1.35 2.65 -2.7"/></g>` : ''}
   </svg>`;
 }

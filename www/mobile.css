@@ -777,10 +777,9 @@ body {
 #cuts-grid { container-type: size; }
 #cuts-grid:not(.cuts-grid--list) > .cut-card {
   block-size: clamp(128px, calc((100cqh - 8px) / 2), 184px);
-  grid-template-rows: 16px minmax(0, 1fr) auto;
+  grid-template-rows: 28px minmax(0, 1fr) auto;
   padding-block: 4px;
 }
-#cuts-grid:not(.cuts-grid--list) > .cut-card:is(.cut-card--curing, .cut-card--fermentation) { grid-template-rows: 28px minmax(0, 1fr) auto; }
 #cuts-grid .cut-card-info { gap: 0; }
 @container (height < 310px) {
   #cuts-grid:not(.cuts-grid--list) .cut-card-info:not(.cut-batch-info) { grid-template-rows: 15px 14px; grid-auto-rows: 12px; }
@@ -809,13 +808,20 @@ body {
 .cuts-grid--list .cut-card-top { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .cuts-grid--list .cut-card-info { grid-column: 2; grid-row: 1; text-align: left; }
 .cut-batch-heading, .cut-batch-summary { display: flex; justify-content: center; align-items: center; gap: 5px; min-width: 0; }
-.cut-card:is(.cut-card--curing, .cut-card--fermentation) .cut-batch-heading { flex-direction: column; gap: 0; line-height: 1.1; }
+.cut-batch-heading { flex-direction: column; justify-content: flex-start; gap: 0; padding-block-start: 2px; line-height: 1.1; }
 .cut-batch-heading > .cut-name { max-width: 100%; }
 .cut-batch-heading > .cut-meta { flex: 0 0 auto; }
 #cuts-grid .cut-batch-info { grid-template-rows: none; grid-auto-rows: auto; align-content: end; gap: 2px; }
 .cut-batch-summary { color: var(--muted); font: 10px ui-monospace, monospace; }
 .cut-batch-summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cut-batch-summary > .pill-badge { flex: 0 0 auto; font-size: 9px; padding: 1px 5px; }
+.cut-card-art { position: relative; min-height: 0; }
+.cut-card-art-layer { position: absolute; inset: 0; z-index: var(--art-layer); }
+.cut-card-art--stack .cut-card-art-layer {
+  inset-block-start: calc(var(--art-layer) * 4px);
+  inset-inline: calc(var(--art-layer) * 5px) calc((2 - var(--art-layer)) * 5px);
+}
+.cut-card-art > .ring-overlay { right: calc(50% - 45px); bottom: 8%; }
 .batch-card-progress { display: block; width: 100%; height: 4px; border: 0; border-radius: 999px; overflow: hidden; background: var(--border); }
 .batch-card-progress::-webkit-progress-bar { background-color: var(--border); }
 .batch-card-progress::-webkit-progress-value { background-color: var(--batch-progress-color); }
@@ -1018,25 +1024,6 @@ body {
   height: 32px;
   transform: rotate(-90deg);
 }
-
-.cut-visual-wrap[data-artwork="guanciale"] .ring-overlay {
-  right: -9px;
-  bottom: 3px;
-}
-
-.cut-visual-wrap:is([data-artwork="pork_leg"], [data-artwork="pork_leg_bone_in"]) .ring-overlay {
-  margin-right: 3px;
-}
-
-.cut-visual-wrap[data-artwork="salami"] .ring-overlay {
-  margin-right: -3px;
-}
-
-.cut-visual-wrap:is([data-artwork="brisket"], [data-artwork="breast"], [data-artwork="salmon"]) .ring-overlay {
-  right: -13px;
-  bottom: 10%;
-}
-.cut-visual-wrap[data-artwork="belly"] .ring-overlay { right: -15px; }
 
 .ring-label {
   position: absolute;
@@ -1381,6 +1368,11 @@ body {
   background: rgba(52, 211, 153, 0.15);
   color: var(--emerald);
   border-color: rgba(52, 211, 153, 0.35);
+}
+.pill-badge.lime {
+  color: var(--chamber-temperature);
+  background: color-mix(in srgb, var(--chamber-temperature) 12%, transparent);
+  border-color: color-mix(in srgb, var(--chamber-temperature) 36%, transparent);
 }
 
 .pill-badge.amber {
@@ -1738,7 +1730,7 @@ button.cut-log-event { cursor: pointer; }
 .inspector-timing-stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
 .cut-chart-leader { fill: none; stroke: currentColor; stroke-width: .8; }
 .cut-chart-callout:not(.cut-chart-callout--target) .cut-chart-leader { stroke-dasharray: 2 2; }
-.cut-chart-bubble-tail { fill: var(--bg-card); stroke: currentColor; }
+.cut-chart-bubble { fill: var(--bg-card); stroke: currentColor; stroke-linejoin: round; }
 .inspector-primary:not(:has(> button:not([hidden]):not(.hidden))) { display: none; }
 .cut-progress-chart {
   border: 1px solid var(--border);
@@ -1750,14 +1742,17 @@ button.cut-log-event { cursor: pointer; }
 .cut-progress-chart svg { display: block; width: 100%; }
 .cut-progress-chart svg text { fill: var(--muted); font-size: 11px; }
 .cut-chart-grid { stroke: var(--muted); opacity: .35; }
+.cut-chart-axis, .cut-chart-axis-tick { fill: none; stroke: var(--ink); stroke-width: 1.15; }
 .cut-chart-actual, .cut-chart-target, .cut-chart-forecast, .cut-chart-rest { fill: none; stroke-width: 2; }
 .cut-chart-actual { stroke: var(--ink); }
 .cut-chart-forecast { stroke: var(--chamber-temperature); }
 .cut-chart-point { fill: var(--chamber-temperature); }
-.cut-chart-weigh-point { stroke: var(--ink); stroke-width: 1.15; }
-.cut-chart-weigh-point.is-start { fill: var(--bg-card); stroke: var(--chamber-temperature); }
-.cut-chart-weigh-point:is(.is-intermediate, .is-current) { fill: var(--bg-card); stroke: var(--sky); }
-.cut-chart-weigh-center { fill: var(--chamber-temperature); pointer-events: none; }
+.cut-chart-weigh-marker { color: var(--chamber-temperature); }
+.cut-chart-weigh-marker.is-eq { color: var(--sky); }
+.cut-chart-weigh-marker.is-fermentation { color: var(--amber); }
+.cut-chart-weigh-point { fill: var(--bg-card); stroke: currentColor; stroke-width: 1.15; }
+.cut-chart-weigh-point.is-start { stroke-dasharray: .7 1.85; stroke-linecap: round; }
+.cut-chart-weigh-center { fill: currentColor; pointer-events: none; }
 .new-cut-icon { width: 18px; height: 18px; margin-inline-end: 6px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 #batch-dialog { width: min(94vw, 520px); }
 #batch-dialog .modal-head, #batch-actions { flex-shrink: 0; }
@@ -1776,6 +1771,7 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-callout rect, .cut-chart-callout circle { fill: var(--bg-card); stroke: currentColor; }
 .cut-chart-callout .cut-chart-target-point { fill: none; stroke-dasharray: 1.3 1.4; stroke-width: 1.3; }
 .cut-chart-callout .cut-chart-target-point.is-reached { fill: currentColor; stroke-dasharray: none; }
+.cut-chart-target-check { fill: none; stroke: var(--bg-card); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 .cut-progress-chart svg .cut-chart-callout text { fill: currentColor; font-size: 10px; }
 .cut-progress-chart svg .cut-chart-callout text:first-of-type { font-weight: 750; }
 .cut-chart-target { stroke: var(--sky); stroke-dasharray: 2 4; }

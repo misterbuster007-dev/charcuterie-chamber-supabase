@@ -1,4 +1,4 @@
-import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=batch-piece-numbers';
+import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=chamber-card-progress';
 import { canEnterPostCureEq, formatOffsetIsoDate, formatShortSlashedDate, getLatestCutWeight, isCuringReturn, parseIsoDateOnly, todayIsoDate } from './curingMath.js?v=batch-mode';
 
 const chambers = { fridge: 'EQ Fridge', fermentation: 'Fermentation', curing: 'Curing', completed: 'Completed' };
@@ -83,8 +83,12 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
       const grams = getLatestCutWeight(cut, cut.logs);
       list.append(button(`${batchPieceLabel(cut)} · ${grams > 0 ? grams + ' g' : 'No weight'}${zone ? '' : ' · ' + chambers[zoneOf(cut)]}`, () => {
         if (busy) return;
+        const scroll = body.scrollTop;
         dialog.close();
-        openCut(cut);
+        openCut(cut, () => {
+          open(id, zone);
+          body.scrollTop = scroll;
+        });
       }));
     }
     body.append(list);
@@ -156,7 +160,7 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
       targets.append(summary, lo.wrapper, hi.wrapper);
       body.append(targets);
     } else if (stageEdit) body.append(lo.wrapper, hi.wrapper);
-    const boxes = stageEdit ? members(id, zone).map(cut => checkbox(cut, '', false)) : [];
+    const boxes = stageEdit ? members(id, zone).map(cut => checkbox(cut)) : [];
     body.append(...boxes.map(row => row.label));
     actions.append(button('Back', () => open(id, zone)), button('Save edits', () => save(async () => {
       if (!name.input.value.trim()) throw new Error('Enter a batch name.');
@@ -341,5 +345,24 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     setup();
   }
 
-  return { open, move, group: zone => membership(null, zone) };
+  function confirmAdd(cut, id, zone) {
+    const batch = members(id, zone)[0];
+    if (!batch || cut.batch_id || busy) return;
+    show('Add piece to batch?');
+    const message = document.createElement('p');
+    message.textContent = `Add ${cut.name} to ${batch.batch_name || 'this batch'}?`;
+    body.append(message);
+    actions.append(button('Cancel', () => dialog.close()), button('Add to batch', () => save(async () => {
+      await setCutBatch(cut.id, id);
+      dialog.close();
+      try { await refresh(); }
+      catch {
+        notify('Piece added. Refresh the workspace to see the updated batch.');
+        return;
+      }
+      notify('Piece added to batch.');
+    }), true));
+  }
+
+  return { open, move, confirmAdd, group: zone => membership(null, zone) };
 }
