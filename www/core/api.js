@@ -146,11 +146,18 @@ export async function fetchWorkspaceData() {
   }));
   const batchIds = [...new Set(hydratedCuts.map(cut => cut.batch_id).filter(Boolean))];
   if (batchIds.length) {
-    const { data: batches, error: batchError } = await supabase.from('cut_batches')
-      .select('id, name').eq('user_id', userId).in('id', batchIds);
+    const [{ data: batches, error: batchError }, { data: numbers, error: numberError }] = await Promise.all([
+      supabase.from('cut_batches').select('id, name').eq('user_id', userId).in('id', batchIds),
+      supabase.from('cut_batch_piece_numbers').select('batch_id, cut_id, piece_number').eq('user_id', userId).in('batch_id', batchIds),
+    ]);
     if (batchError) throw batchError;
+    if (numberError) throw numberError;
     const names = new Map((batches || []).map(batch => [batch.id, batch.name]));
-    for (const cut of hydratedCuts) cut.batch_name = names.get(cut.batch_id) || null;
+    const pieceNumbers = new Map((numbers || []).map(row => [`${row.batch_id}:${row.cut_id}`, row.piece_number]));
+    for (const cut of hydratedCuts) {
+      cut.batch_name = names.get(cut.batch_id) || null;
+      cut.batch_piece_number = pieceNumbers.get(`${cut.batch_id}:${cut.id}`) ?? null;
+    }
   }
 
   return { userId, chambers, cuts: hydratedCuts };
@@ -274,6 +281,15 @@ export async function renameCutBatch(batchId, name) {
 
 export async function setCutBatch(cutId, batchId) {
   return updateCut(cutId, { batch_id: batchId });
+}
+
+export async function updateBatchCutSettings(batchId, cutIds, patch, zone) {
+  const userId = await requireUserId();
+  const { data, error } = await supabase.from('cuts').update({
+    ...patch, updated_at: new Date().toISOString(),
+  }).eq('user_id', userId).eq('batch_id', batchId).eq('zone', zone).eq('status', 'active').in('id', cutIds).select('id');
+  if (error) throw error;
+  if (data.length !== cutIds.length) throw new Error('Some selected pieces have moved. Reopen the batch and check the changes.');
 }
 
 export async function addBatchWeightLogs(batchId, { loggedDate, weights, requestId }) {
@@ -470,9 +486,8 @@ export async function deleteWeightLog(logId, cutId) {
   return recalculateCutCurrentWeightFromLogs(cutId);
 }
 
-export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, fermentationTargetHours = 48, fermentationStartTime, notes = '' }, chambers = []) {
+function prepareHang(cut, { zone = 'curing', hangWeightG, hangDate, targetMinPct = 30, targetMaxPct = 35, fermentationTargetHours = 48, fermentationStartTime, notes = '' }, chambers) {
   if (cut.eq_only) throw new Error('Edit this cut and turn off EQ only before moving it to drying or fermentation.');
-  const userId = await requireUserId();
   const destZone = zone === 'fermentation' ? 'fermentation' : 'curing';
   const isFerment = destZone === 'fermentation';
   const chamber = chambers.find((c) => c.zone_key === destZone);
@@ -510,25 +525,31 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
     current_weight_g: w,
     target_min_pct: resumingCuring ? cut.target_min_pct : Math.min(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
     target_max_pct: resumingCuring ? cut.target_max_pct : Math.max(Number(targetMinPct) || 30, Number(targetMaxPct) || 35),
-    fermentation_target_hours: Math.max(1, Number(fermentationTargetHours ?? cut.fermentation_target_hours) || 48),
+    fermentation_target_hours: Math.round(Math.max(1, Number(fermentationTargetHours ?? cut.fermentation_target_hours) || 48)),
     fermentation_started_at: fermIso,
     last_fermentation_started_at: fermIso || cut.last_fermentation_started_at || null,
     notes: notes ? String(notes).trim() : (cut.notes || ''),
   };
 
+  const log = !keepBaseline && w > 0 ? {
+    cut_id: cut.id,
+    logged_date: dateStr,
+    weight_g: w,
+    note: isFerment ? 'Initial fermentation weight' : 'Initial hang weight',
+  } : null;
+  return { patch, log };
+}
+
+export async function hangFridgeCutInChamber(cut, options, chambers = []) {
+  const userId = await requireUserId();
+  const { patch, log } = prepareHang(cut, options, chambers);
   const updatedCut = await updateCut(cut.id, patch);
   let logs = Array.isArray(cut.logs) ? [...cut.logs] : [];
 
-  if (!keepBaseline && w > 0) {
+  if (log) {
     const { data: createdLog, error: logErr } = await supabase
       .from('weight_logs')
-      .insert({
-        cut_id: cut.id,
-        user_id: userId,
-        logged_date: dateStr,
-        weight_g: w,
-        note: isFerment ? 'Initial fermentation weight' : 'Initial hang weight',
-      })
+      .insert({ ...log, user_id: userId })
       .select()
       .single();
     if (logErr) throw logErr;
@@ -562,7 +583,7 @@ export async function moveCutBetweenChambers(cut, destZone, chambers = []) {
   });
 }
 
-export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, readyDate = '', notes = '' }, chambers = []) {
+function preparePull(cut, { mode = 'eq_mid_cure', days = 7, readyDate = '', notes = '' }, chambers) {
   if (mode === 'eq_post_cure' && !canEnterPostCureEq(cut)) {
     throw new Error('Post-cure EQ is available after reaching the minimum target weight loss.');
   }
@@ -574,7 +595,7 @@ export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, rea
   const start = parseDateFlexible(startStr);
   const remainingDays = forecast && start ? Math.max(0, Math.round((forecast - start) / 86400000)) : null;
 
-  return updateCut(cut.id, {
+  return {
     chamber_id: fridgeChamber?.id || null,
     stage: 'fridge',
     zone: 'fridge',
@@ -598,19 +619,28 @@ export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, rea
     green_weight_g: latestW > 0 ? latestW : (Number(cut.green_weight_g) || 0),
     current_weight_g: latestW > 0 ? latestW : (Number(cut.current_weight_g) || 0),
     notes: notes ? String(notes).trim() : (cut.notes || ''),
-  });
+  };
 }
 
-export async function completeCut(cut, notes = '') {
+export async function pullCutToFridge(cut, options, chambers = []) {
+  return updateCut(cut.id, preparePull(cut, options, chambers));
+}
+
+function prepareCompletion(cut, notes = '') {
   const latestW = getLatestCutWeight(cut, cut.logs);
   const completedAt = nowIsoTimestamp();
-  const patch = {
+  return {
     status: 'completed',
+    completed_at: completedAt,
     ...initialStageExit(cut, completedAt),
     current_weight_g: latestW > 0 ? latestW : (Number(cut.current_weight_g) || 0),
     green_weight_g: cut.stage === 'fridge' && latestW > 0 ? latestW : (Number(cut.green_weight_g) || 0),
     notes: notes ? String(notes).trim() : (cut.notes || ''),
   };
+}
+
+export async function completeCut(cut, notes = '') {
+  const { completed_at: completedAt, ...patch } = prepareCompletion(cut, notes);
   try {
     return await updateCut(cut.id, { ...patch, completed_at: completedAt });
   } catch (error) {
@@ -619,6 +649,22 @@ export async function completeCut(cut, notes = '') {
     if (!missingColumn) throw error;
     return updateCut(cut.id, patch);
   }
+}
+
+export async function moveBatchCuts(batchId, selections, chambers = []) {
+  const moves = selections.map(({ cut, destination, ...options }) => {
+    const prepared = destination === 'completed' ? { patch: prepareCompletion(cut, options.notes) }
+      : destination === 'fridge' ? { patch: preparePull(cut, options, chambers) }
+        : prepareHang(cut, { ...options, zone: destination }, chambers);
+    return {
+      ...prepared,
+      cut_id: cut.id,
+      expected_updated_at: cut.updated_at ?? null,
+    };
+  });
+  const { data, error } = await supabase.rpc('move_cut_batch_pieces', { batch_key: batchId, moves });
+  if (error) throw error;
+  return data;
 }
 
 export async function restoreCutToActive(cut, chambers = []) {

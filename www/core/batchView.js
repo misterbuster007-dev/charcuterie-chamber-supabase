@@ -1,8 +1,19 @@
-import { addBatchWeightLogs, completeCut, groupCutsIntoBatch, hangFridgeCutInChamber, pullCutToFridge, renameCutBatch, setCutBatch, updateCut } from './api.js?v=batch-mode';
-import { canEnterPostCureEq, formatOffsetIsoDate, getLatestCutWeight, isCuringReturn, todayIsoDate } from './curingMath.js?v=batch-mode';
+import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=batch-piece-numbers';
+import { canEnterPostCureEq, formatOffsetIsoDate, formatShortSlashedDate, getLatestCutWeight, isCuringReturn, parseIsoDateOnly, todayIsoDate } from './curingMath.js?v=batch-mode';
 
 const chambers = { fridge: 'EQ Fridge', fermentation: 'Fermentation', curing: 'Curing', completed: 'Completed' };
 const zoneOf = cut => cut.status === 'completed' ? 'completed' : cut.zone;
+const pieceNumber = cut => Number(cut.batch_piece_number) || Infinity;
+const byPieceNumber = (a, b) => pieceNumber(a) - pieceNumber(b) || a.name.localeCompare(b.name, undefined, { numeric: true });
+
+export function batchPieceLabel(cut) {
+  const number = pieceNumber(cut);
+  if (!Number.isFinite(number)) return cut.name;
+  const suffix = new RegExp(` #?${number}$`);
+  const stem = cut.name.replace(suffix, '');
+  const name = stem === cut.batch_name ? stem : cut.name;
+  return `#${number} · ${name}`;
+}
 
 export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }) {
   const dialog = document.getElementById('batch-dialog');
@@ -12,7 +23,7 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
   const status = document.getElementById('batch-status');
   const closeButton = document.getElementById('batch-close');
   let busy = false;
-  const members = (id, zone) => getCuts().filter(cut => cut.batch_id === id && (!zone || zoneOf(cut) === zone));
+  const members = (id, zone) => getCuts().filter(cut => cut.batch_id === id && (!zone || zoneOf(cut) === zone)).sort(byPieceNumber);
 
   function button(label, click, primary = false) {
     const node = document.createElement('button');
@@ -42,13 +53,13 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     if (!dialog.open) dialog.showModal();
   }
 
-  async function save(work) {
+  async function save(work, progress = '') {
     if (busy) return;
     busy = true;
     closeButton.disabled = true;
     body.inert = actions.inert = true;
     dialog.setAttribute('aria-busy', 'true');
-    status.textContent = '';
+    status.textContent = progress;
     try { await work(); }
     catch (error) { status.textContent = error.message || 'Could not save changes.'; }
     finally {
@@ -70,7 +81,7 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     list.className = 'batch-piece-list';
     for (const cut of cuts) {
       const grams = getLatestCutWeight(cut, cut.logs);
-      list.append(button(`${cut.name} · ${grams > 0 ? grams + ' g' : 'No weight'}${zone ? '' : ' · ' + chambers[zoneOf(cut)]}`, () => {
+      list.append(button(`${batchPieceLabel(cut)} · ${grams > 0 ? grams + ' g' : 'No weight'}${zone ? '' : ' · ' + chambers[zoneOf(cut)]}`, () => {
         if (busy) return;
         dialog.close();
         openCut(cut);
@@ -88,8 +99,11 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     const date = field('Weigh-in date', 'date', todayIsoDate());
     body.append(date.wrapper);
     const weights = members(id, zone).filter(cut => zoneOf(cut) === 'curing').map(cut => {
-      const last = getLatestCutWeight(cut, cut.logs);
-      const { wrapper, input } = field(`${cut.name}${last > 0 ? ' · Last ' + last + ' g' : ''}`, 'number');
+      const start = parseIsoDateOnly(cut.chamber_start_date || cut.start_date);
+      const dateLabel = start ? formatShortSlashedDate(start) : '';
+      const grams = Number(cut.start_weight_g);
+      const heading = [batchPieceLabel(cut), dateLabel, grams > 0 ? `Start ${grams} g` : ''].filter(Boolean).join(' · ');
+      const { wrapper, input } = field(heading, 'number');
       input.min = '0.1';
       input.step = '0.1';
       input.placeholder = 'Weight in g';
@@ -126,23 +140,40 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     const all = members(id);
     const name = field('Batch name', 'text', all[0]?.batch_name);
     body.append(name.wrapper);
+    const fermentation = zone === 'fermentation';
+    const stageEdit = fermentation || zone === 'curing';
+    const hours = field('Total fermentation time (hours)', 'number');
+    hours.input.min = '1';
+    hours.input.step = '1';
     const lo = field('Minimum loss (%)', 'number');
     const hi = field('Maximum loss (%)', 'number');
     for (const { input } of [lo, hi]) { input.min = '0'; input.max = '99'; input.step = '0.1'; }
-    body.append(lo.wrapper, hi.wrapper);
-    const boxes = all.map(cut => checkbox(cut, zoneOf(cut) === 'completed' ? 'Completed' : '', false));
+    if (fermentation) {
+      body.append(hours.wrapper);
+      const targets = document.createElement('details');
+      const summary = document.createElement('summary');
+      summary.textContent = 'Drying target range';
+      targets.append(summary, lo.wrapper, hi.wrapper);
+      body.append(targets);
+    } else if (stageEdit) body.append(lo.wrapper, hi.wrapper);
+    const boxes = stageEdit ? members(id, zone).map(cut => checkbox(cut, '', false)) : [];
     body.append(...boxes.map(row => row.label));
     actions.append(button('Back', () => open(id, zone)), button('Save edits', () => save(async () => {
       if (!name.input.value.trim()) throw new Error('Enter a batch name.');
       const selected = boxes.filter(row => row.check.checked && !row.check.disabled);
       const changeTarget = lo.input.value !== '' || hi.input.value !== '';
+      const changeHours = fermentation && hours.input.value !== '';
+      if (changeHours && (!selected.length || !hours.input.checkValidity())) {
+        throw new Error('Select pieces and enter a valid fermentation duration.');
+      }
       if (changeTarget && (!selected.length || lo.input.value === '' || hi.input.value === '' || !lo.input.checkValidity() || !hi.input.checkValidity() || Number(lo.input.value) > Number(hi.input.value))) {
         throw new Error('Select pieces and enter a valid target range.');
       }
-      await renameCutBatch(id, name.input.value.trim());
-      if (changeTarget) for (const { cut } of selected) {
-        await updateCut(cut.id, { target_min_pct: Number(lo.input.value), target_max_pct: Number(hi.input.value) });
-      }
+      if (name.input.value.trim() !== all[0]?.batch_name) await renameCutBatch(id, name.input.value.trim());
+      const patch = {};
+      if (changeTarget) Object.assign(patch, { target_min_pct: lo.input.valueAsNumber, target_max_pct: hi.input.valueAsNumber });
+      if (changeHours) patch.fermentation_target_hours = hours.input.valueAsNumber;
+      if (changeTarget || changeHours) await updateBatchCutSettings(id, selected.map(({ cut }) => cut.id), patch, zone);
       await refresh();
       open(id, zone);
     }), true), button('Change membership', () => membership(id, zone)));
@@ -156,9 +187,9 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     check.disabled = Boolean(reason);
     check.checked = checked && !check.disabled;
     const copy = document.createElement('span');
-    copy.textContent = reason ? `${cut.name} · ${reason}` : cut.name;
+    copy.textContent = reason ? `${batchPieceLabel(cut)} · ${reason}` : batchPieceLabel(cut);
     label.append(check, copy);
-    return { label, check, cut };
+    return { label, check, cut, copy };
   }
 
   function membership(id, zone) {
@@ -169,7 +200,15 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     const rows = getCuts().filter(cut => id
       ? cut.batch_id === id || (!cut.batch_id && (!zone || zoneOf(cut) === zone))
       : !cut.batch_id && zoneOf(cut) === zone
-    ).map(cut => checkbox(cut, '', Boolean(id && cut.batch_id === id)));
+    ).sort((a, b) => id ? (Number(b.batch_id === id) - Number(a.batch_id === id) || (a.batch_id === id ? byPieceNumber(a, b) : 0)) : 0)
+      .map(cut => checkbox(cut, '', Boolean(id && cut.batch_id === id)));
+    if (!id) {
+      const previewNumbers = () => {
+        let next = 1;
+        for (const { cut, check, copy } of rows) copy.textContent = check.checked ? `#${next++} · ${cut.name}` : cut.name;
+      };
+      rows.forEach(({ check }) => check.addEventListener('change', previewNumbers));
+    }
     body.append(...rows.map(row => row.label));
     if (id) actions.append(button('Back', () => open(id, zone)));
     actions.append(button('Save batch', () => save(async () => {
@@ -202,27 +241,24 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     options.className = 'batch-move-options';
     body.append(options);
     let rows = [];
-    let moveOne;
-    const submit = button('Move pieces', () => save(async () => {
+    let buildMove;
+    const submit = button('Move pieces', () => {
       const selected = rows.filter(row => row.check.checked && !row.check.disabled);
       if (!selected.length) return;
-      if ([...options.querySelectorAll('input:not(:disabled)')].some(input => !input.checkValidity())) {
-        throw new Error('Check the move date, duration, and selected weights.');
-      }
-      const errors = [];
-      let moved = 0;
-      for (const row of selected) {
-        try { await moveOne(row); moved++; }
-        catch (error) { errors.push(`${row.cut.name}: ${error.message}`); }
-      }
-      await refresh();
-      if (errors.length) {
-        move(id, source, destinationField.value);
-        throw new Error(`Moved ${moved} of ${selected.length}. ${errors.join(' ')}`);
-      }
-      dialog.close();
-      notify(`Moved ${moved} of ${cuts.length} pieces to ${chambers[destinationField.value]}.`);
-    }), true);
+      return save(async () => {
+        if ([...options.querySelectorAll('input:not(:disabled)')].some(input => !input.checkValidity())) {
+          throw new Error('Check the move date, duration, and selected weights.');
+        }
+        await moveBatchCuts(id, selected.map(buildMove), getChambers());
+        dialog.close();
+        try { await refresh(); }
+        catch {
+          notify('Pieces moved. Refresh the workspace to see the updated chambers.');
+          return;
+        }
+        notify(`Moved ${selected.length} of ${cuts.length} pieces to ${chambers[destinationField.value]}.`);
+      }, `Moving ${selected.length} ${selected.length === 1 ? 'piece' : 'pieces'}…`);
+    }, true);
     const toggleAll = button('Select all eligible', () => {
       const available = rows.filter(row => !row.check.disabled);
       const select = available.some(row => !row.check.checked);
@@ -275,7 +311,7 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
           if ((dest === 'curing' && !isCuringReturn(cut) || dest === 'fermentation') && !reason) {
             const initial = cut.zone === 'fermentation' && dest === 'curing' ? Number(cut.start_weight_g) : 0;
             const value = initial || getLatestCutWeight(cut, cut.logs);
-            const weight = field(`${cut.name} · ${dest === 'curing' ? 'Hang weight (g)' : 'Entry weight (g)'}`, 'number', value > 0 ? value : '');
+            const weight = field(`${batchPieceLabel(cut)} · ${dest === 'curing' ? 'Hang weight (g)' : 'Entry weight (g)'}`, 'number', value > 0 ? value : '');
             weight.input.min = '0.1';
             weight.input.step = '0.1';
             weight.input.required = true;
@@ -287,17 +323,17 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
         updateCount();
       }
       mode.addEventListener('change', populate);
-      moveOne = ({ cut, weight }) => {
-        if (dest === 'completed') return completeCut(cut);
+      buildMove = ({ cut, weight }) => {
+        if (dest === 'completed') return { cut, destination: dest };
         if (dest === 'fridge') {
           if (date.input.value < todayIsoDate()) throw new Error('The EQ due date must be today or later.');
-          return pullCutToFridge(cut, { mode: mode.value, readyDate: date.input.value }, getChambers());
+          return { cut, destination: dest, mode: mode.value, readyDate: date.input.value };
         }
-        return hangFridgeCutInChamber(cut, {
-          zone: dest, hangWeightG: weight?.value, hangDate: date.input.value,
+        return {
+          cut, destination: dest, hangWeightG: weight?.value, hangDate: date.input.value,
           targetMinPct: cut.target_min_pct, targetMaxPct: cut.target_max_pct,
           fermentationTargetHours: Number(hours.input.value), fermentationStartTime: time.input.value,
-        }, getChambers());
+        };
       };
       populate();
     }

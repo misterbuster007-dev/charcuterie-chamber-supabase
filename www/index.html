@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=full-width-actions" />
+  <link rel="stylesheet" href="./mobile.css?v=batch-piece-numbers" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -130,7 +130,7 @@
         <span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <button id="sheet-adjust-weigh-in" type="button" class="btn-secondary" hidden>Change weigh-in date</button>
-      <button id="sheet-recipe-snapshot" type="button" class="btn-secondary" hidden>Recipe used</button>
+      <button id="sheet-recipe-snapshot" type="button" class="btn-secondary" hidden><svg class="new-cut-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></svg>Recipe used</button>
 
 
 
@@ -987,6 +987,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=batch-mode"></script>
+  <script type="module" src="./mobileApp.js?v=batch-piece-numbers"></script>
 </body>
 </html>

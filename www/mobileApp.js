@@ -16,7 +16,7 @@ import {
   pullCutToFridge,
   completeCut,
   createCutBatch,
-} from './core/api.js?v=batch-mode';
+} from './core/api.js?v=batch-piece-numbers';
 import {
   pad2,
   formatShortSlashedDate,
@@ -53,7 +53,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=first-hang-forecast';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { bindBatchView } from './core/batchView.js?v=batch-mode';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-piece-numbers';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -506,6 +506,69 @@ function escapeCardName(name) {
   return text.innerHTML;
 }
 
+function getBatchCardSummary(cuts, zone) {
+  const starts = cuts.map(cut => {
+    const fermentationStart = zone === 'fermentation' ? getFermentationStart(cut) : null;
+    if (fermentationStart) return formatOffsetIsoDate(0, fermentationStart);
+    return zone === 'curing' ? cut.chamber_start_date || cut.start_date : cut.start_date;
+  }).filter(Boolean).sort();
+  const first = starts[0];
+  const last = starts.at(-1);
+  const firstDate = parseIsoDateOnly(first);
+  const lastDate = parseIsoDateOnly(last);
+  const date = firstDate && lastDate && first !== last
+    ? new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' }).formatRange(firstDate, lastDate)
+    : formatShortDate(first);
+  const compactDate = first && first !== last
+    ? `${first.slice(0, 7) === last.slice(0, 7) ? first.slice(8, 10) : formatShortDate(first).slice(0, 5)}–${formatShortDate(last).slice(0, 5)}`
+    : date;
+  if (zone === 'curing' || zone === 'completed') {
+    let start = 0, current = 0, minLoss = 0, maxLoss = 0;
+    for (const cut of cuts) {
+      const base = Number(cut.start_weight_g);
+      const weight = getLatestCutWeight(cut, cut.logs);
+      if (!(base > 0) || !(weight > 0)) continue;
+      const metrics = computeCutMetrics(cut, cut.logs);
+      start += base;
+      current += weight;
+      minLoss += base * metrics.lossMin / 100;
+      maxLoss += base * metrics.lossMax / 100;
+    }
+    if (!start) return { date, compactDate };
+    const loss = start - current;
+    const percent = Math.max(0, Math.min(100, minLoss ? loss / minLoss * 100 : 100));
+    const grams = value => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value);
+    return {
+      date, compactDate, percent, tone: loss > maxLoss ? 'rose' : getProgressTone(percent),
+      value: `${Math.abs(loss / start * 100).toFixed(1)}% ${loss < 0 ? 'gain' : 'loss'}`,
+      detail: `${grams(current)} / ${grams(start)} g`,
+    };
+  }
+  if (zone === 'fermentation') {
+    const now = Date.now();
+    const timers = cuts.flatMap(cut => {
+      const start = getFermentationStart(cut);
+      if (!start) return [];
+      const timing = computeFermentationInfo(cut, now);
+      return [{ start: +start, end: +start + timing.targetHours * 3600000, timing }];
+    }).sort((a, b) => a.end - b.end);
+    const next = timers[0];
+    if (!next) return { date, compactDate, detail: 'Set a start time' };
+    const due = timers.filter(timer => timer.end <= now).length;
+    const shared = timers.length === cuts.length && timers.every(timer => timer.start === next.start && timer.end === next.end);
+    const nextDate = new Date(next.end);
+    const checkDate = nextDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    const checkTime = nextDate.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s(?=[ap]m$)/i, '');
+    return {
+      date, compactDate, percent: shared ? next.timing.progressPct : null, tone: due ? 'rose' : next.timing.tone,
+      value: due ? `${due} due` : formatCompactFermentationTiming(next.timing.remainingHours),
+      detail: `Check ${checkDate} ${checkTime}`,
+    };
+  }
+  const due = cuts.map(cut => cut.ready_date).filter(Boolean).sort()[0];
+  return { date, compactDate, detail: due ? `Due ${formatShortDate(due)}` : '' };
+}
+
 function renderCutsGrid() {
   const grid = document.getElementById('cuts-grid');
   const { view } = chamberView.get();
@@ -514,27 +577,36 @@ function renderCutsGrid() {
     if (!cut.batch_id) return true;
     const batch = batches.get(cut.batch_id);
     if (batch) {
-      batch.count++;
+      batch.push(cut);
       return false;
     }
-    batches.set(cut.batch_id, { count: 1 });
+    batches.set(cut.batch_id, [cut]);
     return true;
   });
   const meta = getChamberMeta(state.activeTab);
   grid.classList.toggle('cuts-grid--list', view === 'list');
 
-  const renderBatchCard = (cut, count) => {
+  const renderBatchCard = (cut, members) => {
     const zone = state.activeTab;
+    const count = members.length;
     const name = escapeCardName(cut.batch_name || 'Batch');
+    const label = `${count} ${count === 1 ? 'piece' : 'pieces'}`;
+    const summary = getBatchCardSummary(members, zone);
+    const pill = summary.value ? `<span class="pill-badge ${summary.tone}">${summary.value}</span>` : '';
+    const dateAndPill = `<span title="${escapeCardName(summary.date).replaceAll('"', '&quot;')}">${escapeCardName((view === 'list' ? summary.date : summary.compactDate) || '—')}</span>${pill}`;
     const artwork = view === 'list' ? renderListThumbnail(cut)
       : zone === 'completed' ? renderCompletedStage(cut)
       : zone === 'fridge' ? renderFridgeStage(cut) : renderHangingStage(cut, null, 'sky');
     return `
       <div class="cut-card cut-card--${zone} cut-card--batch" data-cut-id="${cut.id}" data-batch-id="${cut.batch_id}" role="button" tabindex="0">
+        ${view === 'list' ? `<div class="cut-card-top">${dateAndPill}</div>`
+          : `<div class="cut-batch-heading"><span class="cut-name">${name}</span><span class="cut-meta">${label}</span></div>`}
         ${artwork}
-        <div class="cut-card-info">
-          <div class="cut-name">${name}</div>
-          <div class="cut-meta">${count} ${count === 1 ? 'piece' : 'pieces'}</div>
+        <div class="cut-card-info cut-batch-info">
+          ${view === 'list' ? `<div class="cut-name">${name}</div><div class="cut-meta">${label}</div>`
+            : `<div class="cut-batch-summary">${dateAndPill}</div>`}
+          ${summary.detail ? `<div class="cut-meta">${summary.detail}</div>` : ''}
+          ${summary.percent == null ? '' : `<progress class="batch-card-progress" aria-label="Batch progress" max="100" value="${summary.percent}" style="--batch-progress-color:${RING_COLORS[summary.tone] || RING_COLORS.sky}"></progress>`}
         </div>
       </div>
     `;
@@ -585,7 +657,7 @@ function renderCutsGrid() {
   if (state.activeTab === 'completed') {
     grid.innerHTML = cuts
       .map((cut) => {
-        if (cut.batch_id) return renderBatchCard(cut, batches.get(cut.batch_id).count);
+        if (cut.batch_id) return renderBatchCard(cut, batches.get(cut.batch_id));
         const isSelected = cut.id === state.selectedCutId;
         const w = getLatestCutWeight(cut, cut.logs);
         const startWeight = Number(cut.start_weight_g);
@@ -622,7 +694,7 @@ function renderCutsGrid() {
 
   grid.innerHTML = cuts
     .map((cut) => {
-      if (cut.batch_id) return renderBatchCard(cut, batches.get(cut.batch_id).count);
+      if (cut.batch_id) return renderBatchCard(cut, batches.get(cut.batch_id));
       const isSelected = cut.id === state.selectedCutId;
       const w = getLatestCutWeight(cut, cut.logs);
 
@@ -785,7 +857,7 @@ function renderInspectorSheet() {
     return item;
   }));
   byId('sheet-recipe-snapshot').hidden = !cut?.recipe_snapshot;
-  byId('sheet-cut-name').textContent = cut?.name || 'No cut selected';
+  byId('sheet-cut-name').textContent = cut ? batchPieceLabel(cut) : 'No cut selected';
   byId('sheet-cut-meta').textContent = '';
   byId('sheet-cut-badge').hidden = !cut;
   byId('inspector-cut-actions').hidden = !cut;
