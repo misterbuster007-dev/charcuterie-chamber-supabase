@@ -15,7 +15,90 @@ import {
   isCuringReturn,
   getFermentationStart,
   canEnterPostCureEq,
-} from './curingMath.js?v=batch-post-cure';
+  currentBaselineLog,
+} from './curingMath.js?v=eq-return-forecast';
+
+function historyDay(value) {
+  const parsed = parseDateFlexible(value);
+  return parsed ? formatOffsetIsoDate(0, parsed) : null;
+}
+
+function historyDateOnDay(value, date) {
+  if (!value || value.length === 10) return date;
+  const previous = parseDateFlexible(value);
+  const next = parseDateFlexible(date);
+  if (!previous || !next) return date;
+  next.setHours(previous.getHours(), previous.getMinutes(), previous.getSeconds(), previous.getMilliseconds());
+  return next.toISOString();
+}
+
+export async function correctCutHistoryDate(cut, { date, stageIndex }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || historyDay(date) !== date) {
+    throw new Error('Enter a valid date.');
+  }
+  const stages = Array.isArray(cut.initial_stages) ? [...cut.initial_stages] : [];
+  const hangDate = cut.chamber_start_date || (cut.zone === 'curing' ? cut.start_date : null);
+  const expectedUpdatedAt = cut.updated_at ?? null;
+  if (stageIndex != null) {
+    const legacy = stageIndex === 'legacy-fermentation';
+    const stage = legacy ? {
+      zone: 'fermentation', started_at: cut.last_fermentation_started_at, ended_at: hangDate,
+    } : stages[stageIndex];
+    if (!stage?.started_at || !stage.ended_at) throw new Error('This stage is unavailable.');
+    const nextStart = historyDateOnDay(stage.started_at, date);
+    const previousEnd = legacy ? null : stages[Number(stageIndex) - 1]?.ended_at;
+    if (date > historyDay(stage.ended_at) || (previousEnd && date < historyDay(previousEnd))) {
+      throw new Error('Choose a date between the previous stage and the end of this stage.');
+    }
+    if (date === historyDay(stage.ended_at) && nextStart.length > 10 && stage.ended_at.length > 10 &&
+        parseDateFlexible(nextStart) > parseDateFlexible(stage.ended_at)) {
+      throw new Error('The start time must be on or before the end of this stage.');
+    }
+    if (previousEnd && date === historyDay(previousEnd) && nextStart.length > 10 &&
+        previousEnd.length > 10 && parseDateFlexible(nextStart) < parseDateFlexible(previousEnd)) {
+      throw new Error('The start time must be on or after the previous stage ended.');
+    }
+    const patch = {};
+    if (!legacy) {
+      stages[stageIndex] = { ...stage, started_at: nextStart };
+      patch.initial_stages = stages;
+    }
+    const savedFermentationTime = parseDateFlexible(cut.last_fermentation_started_at)?.getTime();
+    if (stage.zone === 'fermentation' && (legacy || parseDateFlexible(stage.started_at)?.getTime() === savedFermentationTime)) {
+      patch.last_fermentation_started_at = nextStart;
+    }
+    if ((legacy || Number(stageIndex) === 0) && (!cut.original_start_date || cut.original_start_date === historyDay(stage.started_at))) {
+      patch.original_start_date = date;
+    }
+    return updateCut(cut.id, patch, { expectedUpdatedAt });
+  }
+
+  if (!hangDate || !hasCuringBaseline(cut)) throw new Error('This cut has no first-hang date.');
+  const baselineLog = currentBaselineLog(cut, cut.logs);
+  const lastStage = stages.at(-1);
+  const linkedStage = historyDay(lastStage?.ended_at) === hangDate;
+  const priorDate = historyDay(linkedStage ? lastStage.started_at : lastStage?.ended_at)
+    ?? historyDay(cut.last_fermentation_started_at) ?? null;
+  const latestAllowed = [
+    ...(cut.logs ?? []).filter(log => log !== baselineLog && log.logged_date >= hangDate &&
+      log.note !== 'Initial fermentation weight').map(log => log.logged_date),
+    ...getCutEqRests(cut).map(rest => rest.started),
+    historyDay(cut.post_cure_eq?.started_at),
+    historyDay(cut.completed_at),
+  ].filter(Boolean).sort()[0];
+  if (priorDate && date < priorDate) throw new Error('First hang cannot be before the previous stage.');
+  if (latestAllowed && date > latestAllowed) throw new Error('First hang cannot be after a later weigh-in or chamber event.');
+  if (linkedStage) stages[stages.length - 1] = { ...lastStage, ended_at: date };
+  const originalDate = !lastStage && !priorDate && (!cut.original_start_date || cut.original_start_date === hangDate)
+    ? date : cut.original_start_date;
+
+  const { data, error } = await supabase.rpc('correct_cut_first_hang_date', {
+    cut_key: cut.id, old_hang: hangDate, new_hang: date, baseline_log_key: baselineLog?.id ?? null,
+    expected_update: expectedUpdatedAt, corrected_stages: stages, original_date: originalDate ?? null,
+  });
+  if (error) throw error;
+  return data;
+}
 
 function fermentationStartTimestamp(date, time) {
   if (!time && date === todayIsoDate()) return nowIsoTimestamp();

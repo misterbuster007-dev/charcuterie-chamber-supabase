@@ -16,7 +16,8 @@ import {
   pullCutToFridge,
   completeCut,
   createCutBatch,
-} from './core/api.js?v=chamber-card-progress';
+  correctCutHistoryDate,
+} from './core/api.js?v=eq-return-forecast';
 import {
   pad2,
   formatShortSlashedDate,
@@ -40,7 +41,7 @@ import {
   computeFermentationInfo,
   getProgressTone,
   getFermentationStart,
-} from './core/curingMath.js?v=first-hang-forecast';
+} from './core/curingMath.js?v=eq-return-forecast';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -50,10 +51,10 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=eq-history';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=chamber-colors';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-return-forecast';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=chamber-colors';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=eq-return-forecast';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -2813,12 +2814,69 @@ function bindUIEvents() {
     saveRest(false);
   };
   document.getElementById('eq-rest-delete').onclick = () => saveRest(true);
+  const historyDateDialog = document.getElementById('history-date-dialog');
+  const historyDateInput = document.getElementById('history-date-value');
+  const historyDateFields = document.getElementById('history-date-fields');
+  const historyDateDetails = document.getElementById('history-date-details');
+  const historyDateEdit = document.getElementById('history-date-edit');
+  const historyDateError = document.getElementById('history-date-error');
+  let dateSelection;
+  bindDialogBackdrop(historyDateDialog);
+  document.getElementById('history-date-close').onclick = () => historyDateDialog.close();
+  function setHistoryDateEditing(editing) {
+    historyDateFields.hidden = !editing;
+    historyDateFields.classList.toggle('hidden', !editing);
+    historyDateFields.disabled = !editing;
+    historyDateDetails.hidden = editing;
+    historyDateEdit.hidden = editing;
+  }
+  historyDateEdit.onclick = () => setHistoryDateEditing(true);
+  document.getElementById('history-date-form').onsubmit = async event => {
+    event.preventDefault();
+    if (!dateSelection || historyDateFields.disabled) return;
+    const { cut, stageIndex } = dateSelection;
+    const date = historyDateInput.value;
+    historyDateFields.disabled = true;
+    historyDateError.textContent = '';
+    try {
+      await correctCutHistoryDate(cut, { date, stageIndex });
+      if (historyDateDialog.open) historyDateDialog.close();
+      await refreshWorkspace();
+    } catch (error) {
+      historyDateError.textContent = error.message || 'Could not save this date.';
+    } finally {
+      historyDateFields.disabled = false;
+    }
+  };
+  function openHistoryDate(cut, item, readOnly) {
+    if (historyDateDialog.open) return;
+    const stageIndex = item.dataset.initialStageIndex;
+    const stage = stageIndex === 'legacy-fermentation' ? {
+      zone: 'fermentation', started_at: cut.last_fermentation_started_at,
+    } : cut.initial_stages?.[stageIndex];
+    const date = parseDateFlexible(stageIndex != null ? stage?.started_at : cut.chamber_start_date || cut.start_date);
+    if (!date) return;
+    dateSelection = { cut, stageIndex };
+    const kind = stageIndex == null ? 'First hang' : stage?.zone === 'fermentation' ? 'Entered fermentation' : 'Entered EQ';
+    document.getElementById('history-date-title').textContent = kind;
+    historyDateInput.value = formatOffsetIsoDate(0, date);
+    historyDateDetails.textContent = stageIndex == null
+      ? `${date.toLocaleDateString()} · ${cut.start_weight_g} g` : date.toLocaleDateString();
+    historyDateError.textContent = '';
+    setHistoryDateEditing(!readOnly);
+    historyDateDialog.showModal();
+  }
+  const historyAction = '[data-log-id], [data-rest-index], [data-initial-stage-index], [data-first-hang]';
   let press;
   let suppressTimelineClickUntil = 0;
   function showHistoryLog(target, readOnly) {
-    const item = target.closest('[data-log-id], [data-rest-index]');
+    const item = target.closest(historyAction);
     const id = item?.dataset.logId;
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    if (cut && item?.matches('[data-first-hang], [data-initial-stage-index]')) {
+      openHistoryDate(cut, item, readOnly);
+      return;
+    }
     const index = Number(item?.dataset.restIndex);
     const rest = cut?.eq_rests?.[index];
     if (rest?.returned && !restDialog.open) {
@@ -2843,7 +2901,7 @@ function bindUIEvents() {
     press = null;
   }
   historyList.addEventListener('pointerdown', event => {
-    const item = event.target.closest('[data-log-id], [data-rest-index]');
+    const item = event.target.closest(historyAction);
     if (!item || event.button !== 0 || !event.isPrimary) return;
     cancelHistoryPress();
     const timer = setTimeout(() => {
@@ -2861,7 +2919,7 @@ function bindUIEvents() {
     if (press?.id === event.pointerId) cancelHistoryPress();
   });
   historyList.addEventListener('contextmenu', event => {
-    if (!event.target.closest('[data-log-id], [data-rest-index]')) return;
+    if (!event.target.closest(historyAction)) return;
     event.preventDefault();
     if (event.button === 2) showHistoryLog(event.target, false);
   });

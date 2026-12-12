@@ -269,6 +269,9 @@ export function computeCutMetrics(cut, logs = []) {
   const lDate = parseIsoDateOnly(lastLogDateStr || cut?.start_date || cut?.startDate);
   const elapsedDays = sDate && lDate ? Math.max(0, Math.round((lDate - sDate) / 86400000)) : 0;
   const rests = getCutEqRests(cut);
+  const lastRest = rests.at(-1);
+  const restEnd = parseIsoDateOnly(lastRest?.returned || lastRest?.scheduled);
+  const resume = restEnd && (!lDate || restEnd > lDate) ? restEnd : lDate;
   const pausedDays = rests.reduce((total, rest) => {
     const entered = parseIsoDateOnly(rest.started);
     const returned = parseIsoDateOnly(rest.returned || rest.scheduled);
@@ -290,19 +293,14 @@ export function computeCutMetrics(cut, logs = []) {
     expectedFullDateText = lDate ? formatShortSlashedDate(lDate) : 'Target reached';
     estDaysLeft = 0;
     estFinishDate = lDate;
-  } else if (rests.at(-1)?.remaining_days > 0 &&
-    parseIsoDateOnly(rests.at(-1).returned || rests.at(-1).scheduled) >= lDate) {
-    const rest = rests.at(-1);
-    const resume = parseIsoDateOnly(rest.returned || rest.scheduled);
-    estDaysLeft = rest.remaining_days;
+  } else if (lastRest?.remaining_days > 0 && restEnd && (!lDate || restEnd >= lDate)) {
+    estDaysLeft = lastRest.remaining_days;
     estFinishDate = new Date(resume.getFullYear(), resume.getMonth(), resume.getDate() + estDaysLeft);
     estimateIsRough = ratePctPerDay <= 0;
     expectedFullDateText = formatShortSlashedDate(estFinishDate);
     estFinishText = expectedFullDateText + ' (~' + estDaysLeft + 'd curing)';
   } else if (ratePctPerDay > 0 && lDate) {
     estDaysLeft = Math.max(1, Math.round(remainingPct / ratePctPerDay));
-    const restEnd = parseIsoDateOnly(rests.at(-1)?.returned || rests.at(-1)?.scheduled);
-    const resume = restEnd && restEnd > lDate ? restEnd : lDate;
     const estDate = new Date(resume.getFullYear(), resume.getMonth(), resume.getDate() + estDaysLeft);
     estFinishDate = estDate;
     const shortDate = formatShortSlashedDate(estDate);
@@ -318,6 +316,10 @@ export function computeCutMetrics(cut, logs = []) {
         return total + Math.max(0, Math.round((end - entered) / 86400000));
       }, 0);
       estFinishDate = parseIsoDateOnly(formatOffsetIsoDate(restDays, initialForecast));
+      if (restEnd && resume && estFinishDate <= resume && sDate) {
+        const roughDays = Math.max(1, Math.round((initialForecast - sDate) / 86400000));
+        estFinishDate = parseIsoDateOnly(formatOffsetIsoDate(roughDays, resume));
+      }
       estimateIsRough = true;
       expectedFullDateText = formatShortSlashedDate(estFinishDate);
       estFinishText = expectedFullDateText + ' (rough estimate)';

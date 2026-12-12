@@ -1756,10 +1756,11 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-weigh-marker { color: var(--chamber-temperature); }
 .cut-chart-weigh-marker.is-eq { color: var(--sky); }
 .cut-chart-weigh-marker.is-fermentation { color: var(--amber); }
+.cut-chart-weigh-marker:is(.is-curing-hang, .is-eq-hang, .is-fermentation-hang) { color: var(--emerald); }
 .cut-chart-weigh-point { fill: var(--bg-card); stroke: currentColor; stroke-width: 1.15; }
 .cut-chart-weigh-point.is-start { stroke-dasharray: .7 1.85; stroke-linecap: round; }
-.cut-chart-weigh-marker.is-fermentation-hang .is-start { stroke-dasharray: none; }
 .cut-chart-weigh-center { fill: currentColor; pointer-events: none; }
+.cut-chart-weigh-marker.is-eq-hang .cut-chart-weigh-center { fill: var(--sky); }
 .cut-chart-weigh-marker.is-fermentation-hang .cut-chart-weigh-center { fill: var(--amber); }
 .new-cut-icon { width: 18px; height: 18px; margin-inline-end: 6px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 #batch-dialog { width: min(94vw, 520px); }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=chamber-colors" />
+  <link rel="stylesheet" href="./mobile.css?v=eq-return-forecast" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -947,6 +947,22 @@
         <button id="sheet-delete-weigh-in" type="button" class="btn-danger" hidden>Delete weigh-in</button>
       </form>
 </dialog>
+  <dialog id="history-date-dialog" class="app-dialog" aria-labelledby="history-date-title">
+    <form id="history-date-form" class="stack-gap">
+      <div class="modal-head">
+        <h3 id="history-date-title" class="modal-title">Stage date</h3>
+        <button id="history-date-close" type="button" class="icon-btn-muted">Close</button>
+      </div>
+      <p id="history-date-details" class="sheet-meta"></p>
+      <button id="history-date-edit" type="button" class="btn-secondary">Correct date</button>
+      <fieldset id="history-date-fields" class="stack-gap" style="border: 0; margin: 0; padding: 0">
+        <label class="field-label">Date<input id="history-date-value" class="input-field" type="date" required></label>
+        <p id="history-date-error" class="sheet-meta" role="status"></p>
+        <button type="submit" class="btn-primary">Save date</button>
+      </fieldset>
+    </form>
+  </dialog>
+
   <dialog id="eq-rest-dialog" class="app-dialog" aria-labelledby="eq-rest-title">
     <form id="eq-rest-form" class="stack-gap">
       <div class="modal-head">
@@ -987,6 +1003,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=chamber-colors"></script>
+  <script type="module" src="./mobileApp.js?v=eq-return-forecast"></script>
 </body>
 </html>
