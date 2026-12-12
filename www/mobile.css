@@ -1652,6 +1652,13 @@ body.is-dragging-cut .edge-guide {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
+.action-grid > :nth-child(odd of button:not([hidden], .hidden)):nth-last-child(1 of button:not([hidden], .hidden)),
+.auth-actions > :nth-child(1 of button:not([hidden], .hidden)):nth-last-child(1 of button:not([hidden], .hidden)) {
+  grid-column: 1 / -1;
+}
+:is(.modal-footer, .recipe-actions, .sensor-history-export-actions):not(:has(> :not(button, [hidden], .hidden))) > :nth-child(1 of button:not([hidden], .hidden)):nth-last-child(1 of button:not([hidden], .hidden)) {
+  flex: 1 1 100%;
+}
 
 .history-list {
   display: flex;
