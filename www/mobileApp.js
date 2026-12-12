@@ -16,7 +16,7 @@ import {
   pullCutToFridge,
   completeCut,
   createCutBatch,
-} from './core/api.js?v=eq-history';
+} from './core/api.js?v=inspector-stage-history';
 import {
   pad2,
   formatShortSlashedDate,
@@ -48,7 +48,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=eq-history';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=weight-markers';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=inspector-stage-history';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
@@ -760,15 +760,20 @@ function renderInspectorSheet() {
   const fermentationTiming = ferment ? computeFermentationInfo(cut) : null;
   const fermentationEnd = fermentationStart && new Date(fermentationStart.getTime() + fermentationTiming.targetHours * 3600000);
   const latest = getLatestCutWeight(cut, cut.logs);
-  const stats = (left, leftLabel, right, rightLabel, over = false) => `<div class="inspector-stats inspector-progress-stats">
+  const stats = (left, leftLabel, right, rightLabel, target = '') => `<div class="inspector-stats inspector-progress-stats">
     <div><strong>${left}</strong><small>${leftLabel}</small></div>
-    <div class="${over ? 'is-over-target' : ''}"><strong>${right}</strong><small>${rightLabel}</small></div></div>`;
+    <div><strong>${right}</strong><small>${rightLabel}</small>${target ? `<small>${target}</small>` : ''}</div></div>`;
   const detail = (label, value, caption = '') => `<div class="inspector-estimate"><span>${label}</span><div><strong>${value}</strong>${caption ? `<small>${caption}</small>` : ''}</div></div>`;
   const calendar = date => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const loss = latest > 0 && cut.start_weight_g > 0 ? metrics.lossPct.toFixed(1) + '%' : '—';
   byId('sheet-cut-badge').textContent = completed ? 'Completed' : fridge ? status : ferment ? 'Fermentation' : 'Curing';
   pull.classList.toggle('hidden', completed || mid);
-  pull.textContent = fridge ? 'Complete cut' : 'Pull / Complete';
+  pull.querySelector('span').textContent = fridge ? 'Complete cut' : 'Pull / Complete';
+  const overTarget = !cut.eq_only && metrics.lossPct > metrics.lossMax;
+  const targetRange = metrics.lossMin === metrics.lossMax ? `${metrics.lossMax}%` : `${metrics.lossMin}–${metrics.lossMax}%`;
+  metricsBox.classList.toggle('is-inspector-alert', completed ? overTarget
+    : fridge ? computeFridgeScheduleInfo(cut).daysRemaining < 0
+    : ferment ? fermentationTiming.overdueHours > 0 : overTarget);
 
   const initialEq = fridge && status === 'Fridge Curing';
   const eqStart = initialEq ? parseIsoDateOnly(cut.start_date) : null;
@@ -781,7 +786,7 @@ function renderInspectorSheet() {
   if (completed) {
     move.classList.remove('hidden');
     const completedOn = parseDateFlexible(cut.completed_at);
-    metricsBox.innerHTML = stats(latest > 0 ? latest + ' g' : '—', 'Final weight', loss, 'Total loss')
+    metricsBox.innerHTML = stats(latest > 0 ? latest + ' g' : '—', 'Final weight', loss, 'Total loss', cut.eq_only ? '' : `Target ${targetRange}`)
       + detail('Starting weight', cut.start_weight_g > 0 ? cut.start_weight_g + ' g' : '—')
       + (completedOn ? detail('Completed', calendar(completedOn)) : '');
   } else if (fridge) {
@@ -806,7 +811,7 @@ function renderInspectorSheet() {
     const end = fermentationEnd;
     if (!start || chart.hidden) renderStageTimer(chart, { title: 'Fermentation timer', start, end, startLabel: 'Started', endLabel: 'Check due' });
     metricsBox.innerHTML = stats(start ? timing.elapsedHours.toFixed(1) + ' h' : '—', 'Elapsed',
-      start ? (timing.overdueHours || timing.remainingHours).toFixed(1) + ' h' : '—', timing.overdueHours ? 'Overdue' : 'Until check', timing.overdueHours > 0)
+      start ? (timing.overdueHours || timing.remainingHours).toFixed(1) + ' h' : '—', timing.overdueHours ? 'Overdue' : 'Until check')
       + (end ? detail('Check due', end.toLocaleString(undefined, {
         month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
       })) : '');
@@ -814,22 +819,23 @@ function renderInspectorSheet() {
     move.querySelector('span').textContent = 'Move chamber';
     renderFermentationEditor(cut, timing.targetHours);
   } else {
-    const over = metrics.lossPct > metrics.lossMax;
-    const finish = over ? 'Over target' : metrics.remainingGrams <= 0 ? 'Target reached'
+    const over = overTarget;
+    const reached = metrics.lossPct >= metrics.lossMin;
+    const finish = over ? 'Over target' : reached ? 'Target reached'
       : metrics.estFinishDate ? calendar(metrics.estFinishDate) : 'Awaiting trend';
     const estimateDays = metrics.estFinishDate
       ? Math.round((metrics.estFinishDate - parseIsoDateOnly(todayIsoDate())) / 86400000) : null;
-    const daysLeft = over || metrics.remainingGrams <= 0 || estimateDays == null ? ''
+    const daysLeft = reached || estimateDays == null ? ''
       : estimateDays > 0 ? 'About ' + estimateDays + ' days at recent pace'
       : estimateDays < 0 ? 'Estimate passed · log a new weight' : 'Estimated for today';
-    metricsBox.innerHTML = stats(metrics.remainingGrams + ' g', 'Weight to target', loss, 'Loss from start', over)
+    metricsBox.innerHTML = stats(metrics.remainingGrams + ' g', 'Weight to target', loss, 'Loss from start', `Target ${targetRange}`)
       + detail('Estimated finish', finish, daysLeft);
     weigh.hidden = false;
     move.classList.remove('hidden');
     move.querySelector('span').textContent = 'Move chamber';
     const suggestion = suggestedWeighInDate(cut, metrics);
     next.classList.remove('is-overdue');
-    if (metrics.lossPct >= metrics.lossMin) {
+    if (reached) {
       next.querySelector('span').textContent = 'Review cut';
       next.hidden = false;
     } else if (suggestion) {
@@ -2027,7 +2033,8 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
     showToast('Edit this cut and turn off EQ only before moving it to drying or fermentation.');
     return;
   }
-  const latestW = getLatestCutWeight(cut, cut.logs);
+  const entryWeight = cut.zone === 'fermentation' && presetZone === 'curing' ? Number(cut.start_weight_g) : 0;
+  const latestW = entryWeight || getLatestCutWeight(cut, cut.logs);
   document.getElementById('prep-hang-subtitle').textContent = `${cut.name} • ${formatCureMethodName(cut.cure_method)}`;
   const returning = presetZone === 'curing' && isCuringReturn(cut);
   const destination = document.getElementById('prep-hang-zone');

@@ -13,6 +13,7 @@ import {
   isInitialWeightLog,
   hasCuringBaseline,
   isCuringReturn,
+  getFermentationStart,
 } from './curingMath.js?v=eq-return';
 
 function fermentationStartTimestamp(date, time) {
@@ -21,6 +22,36 @@ function fermentationStartTimestamp(date, time) {
   const start = parseDateFlexible(`${date}T${localTime}`);
   if (!start) throw new Error('Enter a valid fermentation start date and time.');
   return start.toISOString();
+}
+
+function initialStageExit(cut, endedAt) {
+  const fermentation = cut.zone === 'fermentation';
+  const initialEq = cut.zone === 'fridge' && normalizeFridgeStatus(cut.sheet_status) === 'Fridge Curing';
+  if (!fermentation && !initialEq) return {};
+
+  const startedAt = fermentation
+    ? getFermentationStart(cut)?.toISOString() || cut.chamber_start_date || cut.start_date
+    : cut.start_date;
+  const start = parseDateFlexible(startedAt);
+  const end = parseDateFlexible(endedAt);
+  if (!start || !end) return {};
+
+  const stages = Array.isArray(cut.initial_stages) ? cut.initial_stages : [];
+  if (stages.some(stage => stage.zone === cut.zone && stage.started_at === startedAt)) return {};
+  const endBeforeStart = startedAt.length === 10 || endedAt.length === 10
+    ? formatOffsetIsoDate(0, end) < formatOffsetIsoDate(0, start)
+    : end < start;
+  if (endBeforeStart) throw new Error('The move date must be on or after the stage start date.');
+
+  const weight = Number(fermentation ? cut.start_weight_g : cut.green_weight_g);
+  return {
+    initial_stages: [...stages, {
+      zone: cut.zone,
+      started_at: startedAt,
+      ended_at: endedAt,
+      weight_g: Number.isFinite(weight) && weight > 0 ? weight : null,
+    }],
+  };
 }
 
 export async function getSession() {
@@ -403,8 +434,10 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
   const isFerment = destZone === 'fermentation';
   const chamber = chambers.find((c) => c.zone_key === destZone);
   const rawW = Number(hangWeightG);
-  const w = !isNaN(rawW) && rawW > 0 ? rawW : getLatestCutWeight(cut, cut.logs);
-  if (isNaN(w) || w <= 0) {
+  const entryWeight = cut.zone === 'fermentation' && !isFerment ? Number(cut.start_weight_g) : 0;
+  const w = Number.isFinite(rawW) && rawW > 0 ? rawW
+    : entryWeight > 0 ? entryWeight : getLatestCutWeight(cut, cut.logs);
+  if (!Number.isFinite(w) || w <= 0) {
     throw new Error('Hang weight must be greater than 0g.');
   }
   const dateStr = hangDate || todayIsoDate();
@@ -423,6 +456,7 @@ export async function hangFridgeCutInChamber(cut, { zone = 'curing', hangWeightG
     zone: destZone,
     status: 'active',
     sheet_status: isFerment ? 'Fermenting' : 'Curing',
+    ...(!keepBaseline && cut.zone !== destZone ? initialStageExit(cut, fermIso || dateStr) : {}),
     ...(destZone === 'curing' && cut.eq_rests?.some(rest => !rest.returned) ? {
       eq_rests: getCutEqRests(cut).map(rest => rest.returned ? rest : { ...rest, returned: dateStr }),
       ...(cut.next_weigh_in_date ? { next_weigh_in_date: null } : {}),
@@ -500,6 +534,7 @@ export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, rea
     zone: 'fridge',
     status: 'active',
     cure_method: 'eq_vacuum',
+    ...(cut.zone === 'fermentation' ? initialStageExit(cut, nowIsoTimestamp()) : {}),
     ...(mode === 'eq_mid_cure' ? {
       eq_rests: [...(cut.eq_rests ?? []).filter(rest => rest.returned), {
         started: startStr, scheduled: targetReady, weight: latestW,
@@ -522,14 +557,16 @@ export async function pullCutToFridge(cut, { mode = 'eq_mid_cure', days = 7, rea
 
 export async function completeCut(cut, notes = '') {
   const latestW = getLatestCutWeight(cut, cut.logs);
+  const completedAt = nowIsoTimestamp();
   const patch = {
     status: 'completed',
+    ...initialStageExit(cut, completedAt),
     current_weight_g: latestW > 0 ? latestW : (Number(cut.current_weight_g) || 0),
     green_weight_g: cut.stage === 'fridge' && latestW > 0 ? latestW : (Number(cut.green_weight_g) || 0),
     notes: notes ? String(notes).trim() : (cut.notes || ''),
   };
   try {
-    return await updateCut(cut.id, { ...patch, completed_at: new Date().toISOString() });
+    return await updateCut(cut.id, { ...patch, completed_at: completedAt });
   } catch (error) {
     const missingColumn = ['PGRST204', '42703'].includes(error.code)
       && String(error.message).includes('completed_at');

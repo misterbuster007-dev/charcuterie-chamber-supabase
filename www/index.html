@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=weight-markers" />
+  <link rel="stylesheet" href="./mobile.css?v=inspector-stage-history" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -138,7 +138,10 @@
         <button id="sheet-open-weigh-in" type="button" class="btn-primary" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10h14l2 10H3zM7 10a5 5 0 0 1 10 0m-5-3 2-2"/></svg><span>Log weigh-in</span></button>
         <button id="btn-sheet-move-chamber" type="button" class="btn-secondary hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"/></svg><span>Move chamber</span></button>
         <button id="btn-sheet-prep-hang" type="button" class="btn-sky hidden">Prep &amp; Hang</button>
-        <button id="btn-sheet-pull-complete" type="button" class="btn-emerald">Pull / Complete</button>
+        <button id="btn-sheet-pull-complete" type="button" class="btn-emerald">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+          <span>Pull / Complete</span>
+        </button>
       </div>
       <!-- Weight History List -->
       <div class="card-box">
@@ -963,6 +966,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=weight-markers"></script>
+  <script type="module" src="./mobileApp.js?v=inspector-stage-history"></script>
 </body>
 </html>
