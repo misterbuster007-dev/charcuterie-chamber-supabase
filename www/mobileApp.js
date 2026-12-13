@@ -581,6 +581,17 @@ function renderEqVisualDetails(status, weight, countdown, readyDate) {
   </div>`;
 }
 
+function renderCompletedWeights(start, final, loss) {
+  const formatWeight = value => value > 0
+    ? value.toLocaleString(undefined, { maximumFractionDigits: 1 }) + ' g' : '—';
+  return `<div class="cut-weight">
+    <span class="cut-weight-reference" title="Starting weight">${formatWeight(start)}</span>
+    <span class="cut-weight-reference" aria-hidden="true">→</span>
+    <span class="cut-weight--final" title="Final weight">${formatWeight(final)}</span>
+  </div>
+  <div class="cut-meta">${loss == null ? 'Weight loss: —' : `Weight ${loss < 0 ? 'gain' : 'loss'}: ${Math.abs(loss).toFixed(1)}%`}</div>`;
+}
+
 function getBatchCardSummary(cuts, zone) {
   const starts = cuts.map(originalCutStart).filter(Boolean).sort();
   const first = starts[0];
@@ -593,7 +604,22 @@ function getBatchCardSummary(cuts, zone) {
   const compactDate = first && first !== last
     ? `${first.slice(0, 7) === last.slice(0, 7) ? first.slice(8, 10) : formatShortDate(first).slice(0, 5)}–${formatShortDate(last).slice(0, 5)}`
     : date;
-  if (zone === 'curing' || zone === 'completed') {
+  if (zone === 'completed') {
+    const starts = cuts.map(cut => Number(cut.start_weight_g));
+    const finals = cuts.map(cut => getLatestCutWeight(cut, cut.logs));
+    const total = weights => weights.every(weight => weight > 0) ? weights.reduce((sum, weight) => sum + weight, 0) : 0;
+    const start = total(starts), final = total(finals);
+    const completionDates = cuts.map(cut => parseDateFlexible(cut.completed_at)).filter(Boolean).map(Number).sort((a, b) => a - b);
+    const firstDone = completionDates[0], lastDone = completionDates.at(-1);
+    const doneDate = firstDone ? formatShortSlashedDate(new Date(firstDone)) : '—';
+    const lastDoneDate = lastDone ? formatShortSlashedDate(new Date(lastDone)) : doneDate;
+    return {
+      date, compactDate, start, final,
+      loss: start && final ? (start - final) / start * 100 : null,
+      doneDate: lastDoneDate === doneDate ? doneDate : `${doneDate}–${lastDoneDate}`,
+    };
+  }
+  if (zone === 'curing') {
     let start = 0, current = 0, minLoss = 0, maxLoss = 0;
     for (const cut of cuts) {
       const base = Number(cut.start_weight_g);
@@ -610,7 +636,7 @@ function getBatchCardSummary(cuts, zone) {
     const percent = Math.max(0, Math.min(100, minLoss ? loss / minLoss * 100 : 100));
     const grams = value => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value);
     return {
-      date, compactDate, percent: zone === 'completed' ? null : percent, tone: weightProgressColor(loss / start * 100, minLoss / start * 100, maxLoss / start * 100),
+      date, compactDate, percent, tone: weightProgressColor(loss / start * 100, minLoss / start * 100, maxLoss / start * 100),
       value: `${(loss / start * 100).toFixed(1)}%`,
       detail: `${grams(current)} / ${grams(start)} g`,
     };
@@ -684,7 +710,9 @@ function renderCutsGrid() {
     const name = escapeCardName(cut.batch_name || 'Batch');
     const label = `${count} ${count === 1 ? 'piece' : 'pieces'}`;
     const summary = getBatchCardSummary(members, zone);
-    const pill = summary.value ? progressPill(summary.value, summary.tone) : '';
+    const pill = zone === 'completed'
+      ? `<span class="pill-badge emerald" title="Completion dates">${summary.doneDate}</span>`
+      : summary.value ? progressPill(summary.value, summary.tone) : '';
     const dateAndPill = `<span title="Start date">${escapeCardName(summary.date || '—')}</span>${pill}`;
     const artwork = renderCardArtwork(members, zone, view, summary.percent, summary.tone);
     const batchWeight = summary.totalWeight > 0
@@ -694,10 +722,11 @@ function renderCutsGrid() {
         ${isList ? `<div class="cut-card-top">${dateAndPill}</div>`
           : cardHeading(name, escapeCardName(summary.compactDate || '—'), label)}
         ${artwork}
-        ${!isList && zone === 'fridge' ? renderEqVisualDetails(pill, batchWeight, summary.countdown, summary.readyDate) : `<div class="cut-card-info cut-batch-info">
+        ${!isList && zone === 'fridge' ? renderEqVisualDetails(pill, batchWeight, summary.countdown, summary.readyDate) : `<div class="cut-card-info${zone === 'completed' ? '' : ' cut-batch-info'}">
           ${view === 'list' ? `<div class="cut-name cut-batch-list-name"><span>${name}</span><span>– ${label}</span></div>`
             : `<div class="cut-batch-summary">${pill}</div>`}
-          ${isList ? `<div class="cut-weight">${batchWeight || (zone === 'curing' || zone === 'completed' ? summary.detail : '') || '—'}</div>` : ''}
+          ${zone === 'completed' ? renderCompletedWeights(summary.start, summary.final, summary.loss)
+            : isList ? `<div class="cut-weight">${batchWeight || (zone === 'curing' ? summary.detail : '') || '—'}</div>` : ''}
           ${summary.detail && (!isList || zone === 'fridge' || zone === 'fermentation') ? `<div class="cut-meta">${summary.detail}</div>` : ''}
           ${view === 'list' ? renderListProgress(summary.percent, summary.tone, zone) : ''}
         </div>`}
@@ -767,12 +796,7 @@ function renderCutsGrid() {
             ${isList ? renderListThumbnail([cut]) : renderCompletedStage(cut)}
             <div class="cut-card-info">
               ${singleDetails(name, pill)}
-              <div class="cut-weight">
-                <span class="cut-weight-reference" title="Starting weight">${startWeight > 0 ? `${startWeight}g` : '—'}</span>
-                <span class="cut-weight-reference" aria-hidden="true">→</span>
-                <span class="cut-weight--final" title="Final weight">${w > 0 ? `${w}g` : '—'}</span>
-              </div>
-              <div class="cut-meta">${weightChange === null ? 'Weight loss: —' : `Weight ${weightChange < 0 ? 'gain' : 'loss'}: ${Math.abs(weightChange).toFixed(1)}%`}</div>
+              ${renderCompletedWeights(startWeight, w, weightChange)}
             </div>
           </div>
         `;

@@ -9,8 +9,8 @@
 <body class="auth-screen">
   <main class="auth-card">
     <h1>Sample cuts</h1>
-    <p>Test every chamber with varied dates and weights, a split batch, scheduled and returned EQ rests, and completed cuts.</p>
-    <button id="add-samples" type="button" class="btn-primary" disabled>Add sample cuts</button>
+    <p>Generate a different mix of dates, weights, batch sizes, and chamber workflows each time.</p>
+    <button id="add-samples" type="button" class="btn-primary" disabled>Generate sample mix</button>
     <section id="remove-samples" hidden>
       <p id="remove-description"></p>
       <label class="field-label">Type DELETE to remove the listed sample cuts and their weight histories.
@@ -23,7 +23,7 @@
   </main>
   <script type="module">
     import { getSession, fetchWorkspaceData, createCutBatch, groupCutsIntoBatch, updateCut } from './core/api.js';
-    import { SAMPLE_MARK, SAMPLE_MARKS, buildSampleCuts } from './core/sampleCuts.js';
+    import { SAMPLE_MARK, SAMPLE_MARKS, buildSampleCuts } from './core/sampleCuts.js?v=varied-mixes';
     import { CUT_ARTWORK_OPTIONS } from './core/cutArtwork.js';
     import { supabase } from './core/supabaseClient.js';
 
@@ -33,15 +33,15 @@
     const confirmation = document.getElementById('delete-confirmation');
     const removePanel = document.getElementById('remove-samples');
     const description = document.getElementById('remove-description');
-    const count = buildSampleCuts().length;
-    addButton.textContent = `Add ${count} sample cuts`;
+    const maxMixes = 12;
+    const mixSeeds = [0];
     let userId;
     const pendingMark = SAMPLE_MARK + ' (pending)';
     const legacyNames = new Set(['EQ', 'Curing', 'Fermentation', 'Done'].flatMap(zone =>
       CUT_ARTWORK_OPTIONS.map((artwork, index) => `Sample ${zone} ${index + 1} · ${artwork.label}`)));
     let deletableIds = [];
     let deletableLegacyIds = new Map();
-    let fixtureIds;
+    const fixtureIds = new Map();
 
     async function checkUser() {
       if ((await getSession())?.user.id !== userId) throw new Error('Your sign-in changed. Reload this page.');
@@ -65,10 +65,23 @@
       return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
     }
 
+    function fixtureKey(mix, name) {
+      return mix ? `mix/${mix}/${name}` : name;
+    }
+
+    async function prepareMixes() {
+      for (let mix = 0; mix <= maxMixes; mix += 1) {
+        if (mix) mixSeeds[mix] = parseInt((await sampleId('seed/' + mix)).slice(0, 8), 16) || mix;
+        const fixtures = buildSampleCuts(new Date(), mixSeeds[mix]);
+        const ids = await Promise.all(fixtures.map(fixture => sampleId(fixtureKey(mix, fixture.name))));
+        for (const id of ids) fixtureIds.set(id, mix);
+      }
+    }
+
     try {
       userId = (await getSession())?.user.id;
       if (userId) {
-        fixtureIds = new Set(await Promise.all(buildSampleCuts().map(fixture => sampleId(fixture.name))));
+        await prepareMixes();
         await refreshDeletePanel();
         addButton.disabled = false;
         status.textContent = '';
@@ -95,25 +108,35 @@
       try {
         await checkUser();
         const { chambers, cuts } = await fetchWorkspaceData();
-        const existing = new Map(cuts.filter(cut => fixtureIds.has(cut.id)).map(cut => [cut.id, cut]));
+        const generated = cuts.filter(cut => fixtureIds.has(cut.id));
+        const used = new Set(generated.map(cut => fixtureIds.get(cut.id)));
+        const pendingCut = generated.find(cut => cut.notes === pendingMark);
+        const mix = pendingCut ? fixtureIds.get(pendingCut.id)
+          : mixSeeds.findIndex((_, index) => index > 0 && !used.has(index));
+        if (mix < 0) throw new Error('All 12 sample mixes are present. Delete sample cuts to start fresh.');
+        const existing = new Map(generated.filter(cut => fixtureIds.get(cut.id) === mix).map(cut => [cut.id, cut]));
         const seeded = [...existing.values()].map(cut => Date.parse(cut.created_at)).filter(Number.isFinite);
         const anchor = seeded.length ? new Date(Math.min(...seeded)) : new Date();
         const batches = new Map();
         const pending = [];
 
-        for (const [index, fixture] of buildSampleCuts(anchor).entries()) {
+        const fixtures = buildSampleCuts(anchor, mixSeeds[mix]);
+        const count = fixtures.length;
+        const prefix = mix ? `Sample ${mix} · ` : 'Sample · ';
+        for (const [index, fixture] of fixtures.entries()) {
           await checkUser();
-          const id = await sampleId(fixture.name);
+          const key = fixtureKey(mix, fixture.name);
+          const id = await sampleId(key);
           const cut = existing.get(id);
           if (cut && cut.notes !== pendingMark) continue;
           pending.push(id);
           if (!cut || (fixture.input.zone !== 'fridge' && !cut.logs?.some(log => log.note === 'Initial weight logged'))) {
-            await createCutBatch([{ id, logId: await sampleId(`${fixture.name}/start`), input: { ...fixture.input, notes: pendingMark } }], chambers, userId);
+            await createCutBatch([{ id, logId: await sampleId(`${key}/start`), input: { ...fixture.input, name: prefix + fixture.name, notes: pendingMark } }], chambers, userId);
           }
           if (fixture.logs.length) {
             const enteredAt = Date.now() + 1000;
             const logs = await Promise.all(fixture.logs.map(async log => ({
-              id: await sampleId(`${fixture.name}/log/${log.order}`), cut_id: id, user_id: userId,
+              id: await sampleId(`${key}/log/${log.order}`), cut_id: id, user_id: userId,
               logged_date: log.date, weight_g: log.weight, note: SAMPLE_MARK,
               created_at: new Date(enteredAt + log.order * 1000).toISOString(),
             })));
@@ -142,15 +165,15 @@
         }
         for (const [name, ids] of batches) {
           await checkUser();
-          await groupCutsIntoBatch(ids, `Sample · ${name}`, await sampleId(`batch/${name}`));
+          await groupCutsIntoBatch(ids, prefix + name, await sampleId(fixtureKey(mix, `batch/${name}`)));
         }
         if (pending.length) {
           await checkUser();
-          const { error } = await supabase.from('cuts').update({ notes: SAMPLE_MARK })
+          const { error } = await supabase.from('cuts').update({ notes: SAMPLE_MARK, updated_at: new Date().toISOString() })
             .eq('user_id', userId).eq('notes', pendingMark).in('id', pending);
           if (error) throw error;
         }
-        status.textContent = `All ${count} sample cuts are ready.`;
+        status.textContent = `Mix ${mix || 'from the previous version'} is ready with ${count} sample cuts.`;
       } catch (error) {
         status.textContent = `Stopped: ${error.message}. Retry to resume.`;
       } finally {
