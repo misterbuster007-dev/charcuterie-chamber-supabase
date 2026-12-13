@@ -54,8 +54,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=forecast-replay';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=eq-return-forecast';
-import { readBatchDeletion, deleteConfirmedBatchCuts } from './core/batchDeletion.js';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=delete-pieces';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -2016,37 +2015,6 @@ let _dragGhostEl = null;
 let _dragGhostOffsetX = 0;
 let _dragGhostOffsetY = 0;
 
-async function confirmBatchTrash(batchId) {
-  try {
-    const snapshot = await readBatchDeletion(batchId);
-    if (!snapshot.cuts.length) {
-      showToast('This batch is empty.');
-      return;
-    }
-    const name = state.cuts.find(cut => cut.batch_id === batchId)?.batch_name || 'this batch';
-    const count = snapshot.cuts.length;
-    const chambers = new Set(snapshot.cuts.map(cut => cut.status === 'completed' ? 'completed' : cut.zone));
-    const across = chambers.size > 1 ? ` across ${chambers.size} chamber views` : '';
-    const confirmed = await openConfirmModal({
-      title: 'Delete entire batch?',
-      message: `Delete ${count} ${count === 1 ? 'piece' : 'pieces'} in ${name}${across}, including their weight histories? This cannot be undone.`,
-      confirmLabel: 'Delete batch',
-    });
-    if (!confirmed) return;
-
-    const { ids, error } = await deleteConfirmedBatchCuts(batchId, snapshot);
-    const deleted = new Set(ids);
-    state.cuts = state.cuts.filter(cut => !deleted.has(cut.id));
-    if (deleted.has(state.selectedCutId)) state.selectedCutId = '';
-    ensureSelectedCut();
-    renderAll();
-    if (error) showToast(`Deleted ${deleted.size} of ${count} pieces. ${error.message || 'Could not finish deleting the batch.'}`);
-    else if (deleted.size !== count) showToast('Some pieces changed batches before deletion and were kept.');
-  } catch (error) {
-    showToast(error.message || 'Could not delete the batch.');
-  }
-}
-
 function ensureDragGhost(sourceCard, clientX, clientY) {
   removeDragGhost();
   if (!sourceCard) return;
@@ -2207,7 +2175,7 @@ function bindGlobalDrag() {
       if (!commit) return;
       if (d.batchId) {
         if (droppedOnTrash) {
-          await confirmBatchTrash(d.batchId);
+          await batchView.deletePieces(d.batchId, d.sourceZone);
         } else if (landedTab !== d.sourceZone) {
           batchView.move(d.batchId, d.sourceZone, landedTab);
         } else if (await commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId)) {
@@ -2645,6 +2613,7 @@ function bindUIEvents() {
   } });
   bindDialogBackdrop(chamberView.dialog);
   batchView = bindBatchView({
+    getActiveZone: () => state.activeTab,
     getCuts: () => state.cuts,
     getChambers: () => state.chambers,
     refresh: refreshWorkspace,

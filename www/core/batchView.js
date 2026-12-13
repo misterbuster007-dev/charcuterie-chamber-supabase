@@ -1,7 +1,10 @@
 import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=eq-return-forecast';
 import { canEnterPostCureEq, formatOffsetIsoDate, getLatestCutWeight, isCuringReturn, todayIsoDate } from './curingMath.js?v=batch-mode';
 
+import { readBatchDeletion, deleteConfirmedBatchCuts } from './batchDeletion.js?v=delete-pieces';
+
 const chambers = { fridge: 'EQ Fridge', fermentation: 'Fermentation', curing: 'Curing', completed: 'Completed' };
+const deletionChambers = { ...chambers, fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
 const zoneOf = cut => cut.status === 'completed' ? 'completed' : cut.zone;
 const pieceNumber = cut => Number(cut.batch_piece_number) || Infinity;
 const byPieceNumber = (a, b) => pieceNumber(a) - pieceNumber(b) || a.name.localeCompare(b.name, undefined, { numeric: true });
@@ -15,7 +18,7 @@ export function batchPieceLabel(cut) {
   return `#${number} · ${name}`;
 }
 
-export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }) {
+export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, openCut, notify }) {
   const dialog = document.getElementById('batch-dialog');
   const title = document.getElementById('batch-title');
   const body = document.getElementById('batch-body');
@@ -72,7 +75,7 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
   closeButton.addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 
-  function open(id, zone) {
+  function open(id, zone, sourceZone = zone ?? getActiveZone()) {
     const all = members(id);
     const cuts = members(id, zone);
     show(all[0]?.batch_name || 'Batch');
@@ -86,16 +89,145 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
         const scroll = body.scrollTop;
         dialog.close();
         openCut(cut, () => {
-          open(id, zone);
+          open(id, zone, sourceZone);
           body.scrollTop = scroll;
         });
       }));
     }
     body.append(list);
-    if (zone && cuts.length !== all.length) actions.append(button(`All ${all.length} pieces`, () => open(id)));
+    if (zone && cuts.length !== all.length) actions.append(button(`All ${all.length} pieces`, () => open(id, undefined, sourceZone)));
     if (cuts.some(cut => zoneOf(cut) === 'curing')) actions.append(button('Log batch weigh-in', () => weigh(id, zone), true));
     if (zone && cuts.length) actions.append(button('Move pieces', () => move(id, zone)));
-    if (all.length) actions.append(button('Edit batch', () => edit(id, zone)));
+    if (all.length) {
+      actions.append(button('Edit batch', () => edit(id, zone)));
+      const remove = button('Delete pieces', () => deletePieces(id, sourceZone, () => {
+        if (!members(id).length) dialog.close();
+        else open(id, members(id, zone).length ? zone : undefined, sourceZone);
+      }));
+      remove.className = 'btn-danger';
+      actions.append(remove);
+    }
+  }
+
+  function deletePieces(id, zone, back = () => dialog.close()) {
+    if (busy) return;
+    const batchName = members(id)[0]?.batch_name || 'Batch';
+    show('Delete pieces');
+    return save(async () => {
+      const snapshot = await readBatchDeletion(id);
+      const all = snapshot.cuts.sort(byPieceNumber).map(cut => ({ ...cut, batch_name: batchName }));
+      const local = all.filter(cut => zoneOf(cut) === zone);
+      if (!all.length) {
+        status.textContent = 'This batch has no pieces.';
+        actions.append(button('Close', back));
+        return;
+      }
+
+      let scope = local.length ? 'chamber' : 'selected';
+      const choices = new Set();
+      const labels = [
+        ...(local.length ? [['chamber', `This chamber · ${deletionChambers[zone]} (${local.length})`]] : []),
+        ['selected', 'Choose pieces'],
+        ['batch', `Entire batch (${all.length})`],
+      ];
+
+      function showSelection() {
+        show('Delete pieces');
+        const name = document.createElement('p');
+        name.className = 'sheet-meta';
+        name.textContent = batchName;
+        const options = document.createElement('fieldset');
+        options.className = 'batch-delete-options';
+        const legend = document.createElement('legend');
+        legend.textContent = 'Which pieces?';
+        options.append(legend);
+
+        const numbered = document.createElement('div');
+        const review = button('Review deletion', showConfirmation, true);
+        function updateChoice() {
+          numbered.hidden = scope !== 'selected';
+          review.disabled = scope === 'selected' && !choices.size;
+        }
+        for (const [value, label] of labels) {
+          const row = document.createElement('label');
+          row.className = 'batch-check-row';
+          const input = document.createElement('input');
+          input.type = 'radio';
+          input.name = 'batch-delete-scope';
+          input.value = value;
+          input.checked = value === scope;
+          input.addEventListener('change', () => { scope = value; updateChoice(); });
+          row.append(input, label);
+          options.append(row);
+        }
+        for (const [key, chamber] of Object.entries(deletionChambers)) {
+          const fromChamber = all.filter(cut => zoneOf(cut) === key);
+          if (!fromChamber.length) continue;
+          const heading = document.createElement('h3');
+          heading.className = 'batch-delete-group';
+          heading.textContent = chamber;
+          numbered.append(heading);
+          for (const cut of fromChamber) {
+            const row = checkbox(cut, '', choices.has(cut.id));
+            row.check.addEventListener('change', () => {
+              if (row.check.checked) choices.add(cut.id);
+              else choices.delete(cut.id);
+              updateChoice();
+            });
+            numbered.append(row.label);
+          }
+        }
+        body.append(name, options, numbered);
+        actions.append(button('Cancel', back), review);
+        updateChoice();
+      }
+
+      function showConfirmation() {
+        const cuts = scope === 'chamber' ? local : scope === 'batch' ? all : all.filter(cut => choices.has(cut.id));
+        if (!cuts.length) return;
+        const zoneFilter = scope === 'chamber' ? zone : undefined;
+        const views = new Set(cuts.map(zoneOf));
+        const noun = cuts.length === 1 ? 'piece' : 'pieces';
+        const countLabel = `${cuts.length} ${noun}`;
+        const across = views.size > 1 ? ` across ${views.size} chamber views` : '';
+        const where = zoneFilter ? ` from ${deletionChambers[zoneFilter]} in ${batchName}` : ` from ${batchName}${across}`;
+        const selection = scope === 'selected' ? 'selected ' : '';
+        show(scope === 'batch' ? 'Delete entire batch?' : 'Delete pieces?');
+        const message = document.createElement('p');
+        message.textContent = `Delete ${cuts.length} ${selection}${noun}${where}, including their weight histories? This cannot be undone.`;
+        body.append(message);
+        if (scope === 'selected') {
+          const list = document.createElement('ul');
+          list.className = 'batch-delete-summary';
+          for (const cut of cuts) {
+            const item = document.createElement('li');
+            item.textContent = `${batchPieceLabel(cut)} · ${deletionChambers[zoneOf(cut)]}`;
+            list.append(item);
+          }
+          body.append(list);
+        }
+        const remove = button(`Delete ${countLabel}`, () => save(async () => {
+          const { ids, error } = await deleteConfirmedBatchCuts(id, { userId: snapshot.userId, cuts, zone: zoneFilter });
+          try {
+            await refresh();
+          } catch {
+            dialog.close();
+            notify(`Deleted ${ids.length} of ${cuts.length} pieces. Refresh to see the current batch.`);
+            return;
+          }
+          back();
+          if (error) notify(`Deleted ${ids.length} of ${cuts.length} pieces. ${error.message || 'Could not finish deleting the selection.'}`);
+          else if (ids.length !== cuts.length) notify(`Deleted ${ids.length} of ${cuts.length} pieces. Pieces that changed were kept.`);
+          else notify(`Deleted ${countLabel}.`);
+        }, 'Deleting pieces…'));
+        remove.className = 'btn-danger';
+        const goBack = button('Back', showSelection);
+        actions.append(goBack, remove);
+        goBack.focus();
+      }
+
+      showSelection();
+    }, 'Loading batch pieces…');
   }
 
   function weigh(id, zone) {
@@ -366,5 +498,5 @@ export function bindBatchView({ getCuts, getChambers, refresh, openCut, notify }
     }), true));
   }
 
-  return { open, move, confirmAdd, group: zone => membership(null, zone) };
+  return { open, move, confirmAdd, deletePieces, group: zone => membership(null, zone) };
 }

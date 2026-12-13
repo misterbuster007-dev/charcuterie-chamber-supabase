@@ -2575,3 +2575,8 @@ input, textarea, select, [contenteditable="true"] {
   align-content: center;
 }
 .cuts-grid--list .batch-card-progress { grid-row: 4; }
+.batch-delete-options { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.batch-delete-options legend { color: var(--muted); font-size: 12px; }
+.batch-delete-group { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+.batch-delete-summary { margin: 0; padding-inline-start: 20px; }
+.batch-delete-summary li + li { margin-block-start: 6px; }
