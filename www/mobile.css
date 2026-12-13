@@ -2580,3 +2580,10 @@ input, textarea, select, [contenteditable="true"] {
 .batch-delete-group { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
 .batch-delete-summary { margin: 0; padding-inline-start: 20px; }
 .batch-delete-summary li + li { margin-block-start: 6px; }
+.home-assistant-tutorial summary {
+  padding: 8px 0;
+  color: var(--sky);
+  cursor: pointer;
+}
+.home-assistant-tutorial ol { padding-inline-start: 20px; margin-block: 4px 8px; }
+.home-assistant-tutorial li + li { margin-block-start: 7px; }

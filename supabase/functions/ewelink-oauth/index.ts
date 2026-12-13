@@ -105,9 +105,10 @@ Deno.serve(async request => {
       if (!token) return respond('Sign in to Curing Chamber first.', 401);
       const { data: { user }, error } = await createClient(projectUrl, Deno.env.get('SUPABASE_ANON_KEY')!).auth.getUser(token);
       if (error || !user) return respond('Sign in to Curing Chamber first.', 401);
+      const input = await request.json().catch(() => null);
       const state = crypto.randomUUID();
       await admin.from('ewelink_states').delete().lt('expires_at', new Date().toISOString());
-      const { error: stateError } = await admin.from('ewelink_states').insert({ state, owner_id: user.id });
+      const { error: stateError } = await admin.from('ewelink_states').insert({ state, owner_id: user.id, return_to_android: input?.returnTo === 'android' });
       if (stateError) return respond('Could not start eWeLink sign-in.', 502);
       const seq = String(Date.now());
       const url = new URL('https://c2ccdn.coolkit.cc/oauth/index.html');
@@ -125,7 +126,7 @@ Deno.serve(async request => {
     const region = query.get('region') as Region;
     if (!state?.match(/^[0-9a-f-]{36}$/i) || !code || !Object.hasOwn(regions, region)) return respond('Start sign-in from Curing Chamber.', 400);
     const { data: session, error: stateError } = await admin.from('ewelink_states').delete()
-      .eq('state', state).gt('expires_at', new Date().toISOString()).select('owner_id').maybeSingle();
+      .eq('state', state).gt('expires_at', new Date().toISOString()).select('owner_id, return_to_android').maybeSingle();
     if (stateError || !session) return respond('This sign-in link expired or was already used. Start again from Curing Chamber.', 400);
 
     const body = JSON.stringify({ code, redirectUrl, grantType: 'authorization_code' });
@@ -148,7 +149,8 @@ Deno.serve(async request => {
       linked++;
     }
     if (!linked) return respond('No device returned both temperature and humidity. Check your probe in eWeLink and try again.', 422);
-    return new Response(null, { status: 303, headers: { ...headers, Location: appOrigin + '/' } });
+    const destination = session.return_to_android ? '/ewelink-return.html#' : '/#ewelink-connected=';
+    return new Response(null, { status: 303, headers: { ...headers, Location: appOrigin + destination + state } });
   } catch {
     return respond('The eWeLink request could not finish. Return to Curing Chamber and try again.', 502);
   }

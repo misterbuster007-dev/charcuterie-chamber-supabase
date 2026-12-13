@@ -251,13 +251,76 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   });
 
   const ewelink = field('chamber-settings-ewelink');
+  const capacitor = window.Capacitor;
+  const nativeOAuth = capacitor?.getPlatform?.() === 'android' && capacitor.isPluginAvailable?.('ChamberOAuth')
+    ? capacitor.Plugins.ChamberOAuth : null;
+  const ewelinkStorage = nativeOAuth ? localStorage : sessionStorage;
+  const ewelinkKey = 'curing-chamber-ewelink';
+  const ewelinkHash = '#ewelink-connected=';
+  let nativeReturn;
+
+  function openEwelinkReturn() {
+    const webReturn = window.location.hash.startsWith(ewelinkHash);
+    const returnedState = webReturn ? window.location.hash.slice(ewelinkHash.length) : nativeReturn;
+    if (!returnedState || !userId || !getChambers().length) return;
+
+    nativeReturn = undefined;
+    if (webReturn) {
+      const url = new URL(window.location.href);
+      url.hash = '';
+      window.history.replaceState(window.history.state, '', url.href);
+    }
+
+    let pending;
+    try {
+      pending = JSON.parse(ewelinkStorage.getItem(ewelinkKey));
+    } catch {
+      return;
+    }
+    if (pending?.state !== returnedState || pending.userId !== userId || pending.expiresAt < Date.now()) return;
+
+    ewelinkStorage.removeItem(ewelinkKey);
+    openSettings(pending.zone);
+    status.textContent = 'eWeLink connected. Choose your sensors below.';
+  }
+
+  nativeOAuth?.addListener('ewelinkReturn', ({ state }) => {
+    nativeReturn = state;
+    openEwelinkReturn();
+  }).catch(() => { /* The browser version can still complete its own sign-in. */ });
+
+  nativeOAuth?.addListener('ewelinkTabClosed', () => {
+    if (userId && dialog.open && ewelinkStorage.getItem(ewelinkKey)) {
+      status.textContent = 'eWeLink sign-in tab closed. Reopen it to try again.';
+    }
+  }).catch(() => { /* An older Android shell may not support tab events. */ });
+
+  window.addEventListener('hashchange', openEwelinkReturn);
   ewelink.addEventListener('click', async () => {
     ewelink.disabled = true;
     status.textContent = 'Opening eWeLink sign-in…';
     try {
-      const { data, error } = await supabase.functions.invoke('ewelink-oauth', { body: {} });
+      const startingUser = userId;
+      const startingZone = zone.value;
+      const { data, error } = await supabase.functions.invoke('ewelink-oauth', {
+        body: { returnTo: nativeOAuth ? 'android' : 'web' },
+      });
+      if (startingUser !== userId) throw new Error('Your sign-in changed. Open Chamber settings and try again.');
       if (error || !data?.url) throw new Error('Could not start eWeLink sign-in.');
-      window.location.assign(data.url);
+      const url = new URL(data.url);
+      const state = url.searchParams.get('state');
+      if (url.origin !== 'https://c2ccdn.coolkit.cc' || url.pathname !== '/oauth/index.html' || !state) {
+        throw new Error('Could not verify the eWeLink sign-in link.');
+      }
+      ewelinkStorage.setItem(ewelinkKey, JSON.stringify({
+        state, userId: startingUser, zone: startingZone, expiresAt: Date.now() + 15 * 60000,
+      }));
+      if (nativeOAuth) {
+        await nativeOAuth.openEwelink({ url: url.href });
+        if (ewelinkStorage.getItem(ewelinkKey)) status.textContent = 'Finish signing in in the eWeLink tab.';
+      } else {
+        window.location.assign(url.href);
+      }
     } catch (error) {
       status.textContent = error.message || 'Could not start eWeLink sign-in.';
     } finally {
@@ -356,12 +419,12 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     }
   });
 
-  function openSettings() {
-    if (dialog.open) return;
-    const current = getZone();
+  function openSettings(requestedZone) {
+    if (dialog.open && !requestedZone) return;
+    const current = requestedZone || getZone();
     zone.value = current === 'completed' ? 'curing' : current;
     loadZone();
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     refresh();
   }
 
@@ -392,6 +455,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     dialog,
     open: openSettings,
     openPairingLink,
+    openEwelinkReturn,
     render,
     getReadings,
     setUser(id) {

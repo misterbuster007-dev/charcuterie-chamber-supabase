@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Return to Curing Chamber</title>
+  <link rel="stylesheet" href="./mobile.css">
+</head>
+<body class="auth-screen">
+  <main class="auth-card">
+    <h1 id="return-title">Return to Curing Chamber</h1>
+    <p>Return to Chamber settings to choose your sensors.</p>
+    <a id="open-app" class="btn-primary" href="./">Return to Curing Chamber</a>
+  </main>
+  <script>
+    const state = location.hash.slice(1);
+    if (/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(state)) {
+      const callback = 'com.oleg.curingchamber://oauth/ewelink?state=' + state;
+      document.getElementById('return-title').textContent = 'eWeLink connected';
+      document.getElementById('open-app').href = callback;
+      location.replace(callback);
+    }
+  </script>
+</body>
+</html>

@@ -49,7 +49,7 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=minute-history';
+import { bindChamberSettings } from './core/chamberSettings.js?v=ewelink-return';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=forecast-replay';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
@@ -1230,6 +1230,7 @@ async function refreshWorkspace() {
   notifications?.workspaceLoaded();
   ensureSelectedCut();
   renderAll();
+  chamberSettings?.openEwelinkReturn();
 }
 
 function switchToTabWithDirection(nextTab, explicitDir = null) {

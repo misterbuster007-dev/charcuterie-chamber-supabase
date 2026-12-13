@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Chamber — Android</title>
-  <link rel="stylesheet" href="./mobile.css?v=delete-pieces" />
+  <link rel="stylesheet" href="./mobile.css?v=ewelink-return" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -783,7 +783,15 @@
     <form id="chamber-settings-pairing" class="stack-gap">
       <p id="chamber-settings-connection" class="sheet-meta"></p>
       <a class="btn-secondary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=misterbuster007-dev&amp;repository=curing-chamber-bridge&amp;category=integration" target="_blank" rel="noopener noreferrer">Install in Home Assistant Marketplace</a>
-      <p class="sheet-meta">Open the link and enter your Home Assistant address if prompted. You can use its local address or its Tailscale address. In Home Assistant, approve adding the custom repository, then install Curing Chamber Bridge. Marketplace may ask you to connect GitHub. Once the integration is installed, generate a pairing code below and enter it in Home Assistant under Settings → Devices &amp; services → Add integration → Curing Chamber Bridge. Return here to choose your sensors.</p>
+      <details class="home-assistant-tutorial">
+        <summary>Setup tutorial</summary>
+        <ol class="sheet-meta">
+          <li>Open the Marketplace link and enter your local or Tailscale Home Assistant address if prompted.</li>
+          <li>Approve adding the custom repository and install Curing Chamber Bridge. Marketplace may ask you to connect GitHub.</li>
+          <li>Generate a pairing code below. In Home Assistant, go to Settings → Devices &amp; services → Add integration → Curing Chamber Bridge and enter the code.</li>
+          <li>Return here to choose your sensors.</li>
+        </ol>
+      </details>
       <label class="field-label">New Home Assistant connection name (optional)
         <input id="chamber-settings-pair-name" class="input-field" type="text" maxlength="60" placeholder="e.g. Basement">
       </label>
@@ -1010,6 +1018,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=delete-pieces"></script>
+  <script type="module" src="./mobileApp.js?v=ewelink-return"></script>
 </body>
 </html>
