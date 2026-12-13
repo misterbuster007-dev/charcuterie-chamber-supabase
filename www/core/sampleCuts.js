@@ -94,16 +94,20 @@ function variedScenarios(seed) {
   });
 }
 
-export function buildSampleCuts(anchor = new Date(), seed = 0) {
-  const day = offset => formatOffsetIsoDate(offset, anchor);
+export function buildSampleCuts(anchor = new Date(), seed = 0, utcOffset) {
+  const minute = 60000;
+  const localClock = (date, offsetDays = 0) => new Date(+date + offsetDays * 86400000 - utcOffset * minute).toISOString();
+  const day = offset => utcOffset == null ? formatOffsetIsoDate(offset, anchor) : localClock(anchor, offset).slice(0, 10);
   const at = offset => `${day(offset)}T12:00:00`;
+  const instant = offset => utcOffset == null ? new Date(at(offset)).toISOString()
+    : new Date(Date.parse(at(offset) + 'Z') + utcOffset * minute).toISOString();
   const selected = seed ? variedScenarios(seed) : [...scenarios, ...mixedPieces, ...postPieces];
   return selected.map((scenario, index) => {
     const { name, artwork, weight, zone = 'curing', batch, hang, elapsed, hours = 48, rest = [], post, done, eqOnly = false } = scenario;
     const method = scenario.method || 'eq_vacuum';
     const [targetMinPct, targetMaxPct] = scenario.target ?? [30, 35];
     const fermentationStart = elapsed == null ? null : new Date(anchor.getTime() - elapsed * 3600000);
-    const startDate = hang != null ? day(hang) : fermentationStart ? formatOffsetIsoDate(0, fermentationStart) : day(scenario.start);
+    const startDate = hang != null ? day(hang) : fermentationStart ? (utcOffset == null ? formatOffsetIsoDate(0, fermentationStart) : localClock(fermentationStart).slice(0, 10)) : day(scenario.start);
     const initialStages = [];
     if (scenario.priorEq != null) initialStages.push({
       zone: 'fridge', started_at: day(scenario.priorEq),
@@ -136,20 +140,64 @@ export function buildSampleCuts(anchor = new Date(), seed = 0) {
         started: day(start), scheduled: day(scheduled), ...(returned != null ? { returned: day(returned) } : {}),
         weight: entryWeight(start), from_zone: 'curing', remaining_days: 9,
       })),
-      ...(scenario.priorFerment != null ? { last_fermentation_started_at: new Date(at(scenario.priorFerment)).toISOString() } : {}),
+      ...(scenario.priorFerment != null ? { last_fermentation_started_at: instant(scenario.priorFerment) } : {}),
       ...(fermentationStart ? { fermentation_started_at: fermentationStart.toISOString(), last_fermentation_started_at: fermentationStart.toISOString() } : {}),
     };
     return {
-      name, batch, patch, logs, completedAt: done == null ? null : new Date(at(done)).toISOString(),
+      name, batch, patch, logs, completedAt: done == null ? null : instant(done),
       input: {
         name: `Sample · ${name}`, zone, cutType: `artwork:${artwork}`, startDate, sortOrder: index,
         ...(zone === 'fridge' ? { readyDate: day(scenario.due) } : {}),
         greenWeightG: weight, startWeightG: weight, cureMethod: method, eqOnly,
         brineWaterG: method === 'wet_brine' ? Math.round(weight * .5) : 0,
         fermentationTargetHours: hours,
-        fermentationStartTime: fermentationStart?.toTimeString().slice(0, 5),
+        fermentationStartTime: fermentationStart && (utcOffset == null
+          ? fermentationStart.toTimeString().slice(0, 5) : localClock(fermentationStart).slice(11, 16)),
         targetMinPct, targetMaxPct, notes: SAMPLE_MARK,
       },
     };
   });
+}
+export const MAX_SAMPLE_CUTS = 200;
+
+export function generateSampleCuts(count, anchor, seed, utcOffset = anchor.getTimezoneOffset()) {
+  if (!Number.isInteger(count) || count < 1 || count > MAX_SAMPLE_CUTS) {
+    throw new RangeError(`Enter a whole number from 1 to ${MAX_SAMPLE_CUTS}.`);
+  }
+
+  const result = [];
+  for (let block = 0; result.length < count; block += 1) {
+    const pool = buildSampleCuts(anchor, ((seed + Math.imul(block, 2654435761)) >>> 0) || 1, utcOffset);
+    const priorities = [
+      'Overdue wet brine', 'EQ only', 'Above the warning buffer', 'All stages completed',
+      'Fermentation overdue', 'EQ due today', 'awaiting weigh-in',
+    ].map(label => pool.find(fixture => fixture.name.includes(label)));
+    const shift = (seed + block) % 5;
+    const first = priorities.slice(shift, 5).concat(priorities.slice(0, shift), priorities.slice(5));
+    const splitBatch = pool.filter(fixture => fixture.batch === 'Milano split batch');
+    const representatives = ['fridge', 'fermentation', 'curing'].map(zone =>
+      splitBatch.find(fixture => fixture.patch.zone === zone && !fixture.completedAt));
+    const selected = new Set([...first, ...representatives]);
+    const remaining = pool.filter(fixture => !selected.has(fixture));
+    let state = (seed + block) >>> 0;
+    for (let index = remaining.length - 1; index > 0; index -= 1) {
+      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+      const swap = Math.floor(state / 4294967296 * (index + 1));
+      [remaining[index], remaining[swap]] = [remaining[swap], remaining[index]];
+    }
+    const take = [...first, ...representatives, ...remaining].slice(0, count - result.length);
+    const batchSizes = new Map();
+    for (const fixture of take) {
+      if (fixture.batch) batchSizes.set(fixture.batch, (batchSizes.get(fixture.batch) || 0) + 1);
+    }
+    for (const fixture of take) {
+      const suffix = block ? ` · Set ${block + 1}` : '';
+      result.push({
+        ...fixture, name: fixture.name + suffix,
+        batch: batchSizes.get(fixture.batch) > 1 ? fixture.batch + suffix : undefined,
+        input: { ...fixture.input, sortOrder: result.length },
+      });
+    }
+  }
+  return result;
 }

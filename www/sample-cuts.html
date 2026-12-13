@@ -10,6 +10,9 @@
   <main class="auth-card">
     <h1>Sample cuts</h1>
     <p>Generate a different mix of dates, weights, batch sizes, and chamber workflows each time.</p>
+    <label class="field-label">Number of cuts
+      <input id="sample-count" class="input-field" type="number" inputmode="numeric" min="1" step="1" value="40" required>
+    </label>
     <button id="add-samples" type="button" class="btn-primary" disabled>Generate sample mix</button>
     <section id="remove-samples" hidden>
       <p id="remove-description"></p>
@@ -22,18 +25,21 @@
     <a href="./">Open Curing Chamber</a>
   </main>
   <script type="module">
-    import { getSession, fetchWorkspaceData, createCutBatch, groupCutsIntoBatch, updateCut } from './core/api.js';
-    import { SAMPLE_MARK, SAMPLE_MARKS, buildSampleCuts } from './core/sampleCuts.js?v=varied-mixes';
+    import { getSession, ensureDefaultChambers, createCutBatch, groupCutsIntoBatch, updateCut } from './core/api.js';
+    import { SAMPLE_MARK, SAMPLE_MARKS, buildSampleCuts, generateSampleCuts, MAX_SAMPLE_CUTS } from './core/sampleCuts.js?v=counted-mixes';
     import { CUT_ARTWORK_OPTIONS } from './core/cutArtwork.js';
     import { supabase } from './core/supabaseClient.js';
 
     const addButton = document.getElementById('add-samples');
+    const countField = document.getElementById('sample-count');
+    countField.max = MAX_SAMPLE_CUTS;
     const status = document.getElementById('sample-status');
     const deleteButton = document.getElementById('delete-samples');
     const confirmation = document.getElementById('delete-confirmation');
     const removePanel = document.getElementById('remove-samples');
     const description = document.getElementById('remove-description');
-    const maxMixes = 12;
+    const previousMixCount = 12;
+    let countedPrefix;
     const mixSeeds = [0];
     let userId;
     const pendingMark = SAMPLE_MARK + ' (pending)';
@@ -47,14 +53,34 @@
       if ((await getSession())?.user.id !== userId) throw new Error('Your sign-in changed. Reload this page.');
     }
 
+    function countedRun(id) {
+      if (!id.startsWith(countedPrefix)) return null;
+      const suffix = id.slice(countedPrefix.length);
+      if (!/^[0-9a-f]{12}$/.test(suffix)) return null;
+      const index = parseInt(suffix.slice(8), 16);
+      return index < MAX_SAMPLE_CUTS ? suffix.slice(0, 8) : null;
+    }
+
+    async function listCuts() {
+      const cuts = [];
+      const pageSize = 250;
+      for (let offset = 0; ; offset += pageSize) {
+        await checkUser();
+        const { data, error } = await supabase.from('cuts').select('id,name,notes,status,batch_id,created_at')
+          .eq('user_id', userId).order('id').range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        cuts.push(...data);
+        if (data.length < pageSize) return cuts;
+      }
+    }
+
     async function refreshDeletePanel() {
-      await checkUser();
-      const { cuts } = await fetchWorkspaceData();
-      deletableIds = cuts.filter(cut => fixtureIds.has(cut.id)).map(cut => cut.id);
+      const cuts = await listCuts();
+      deletableIds = cuts.filter(cut => fixtureIds.has(cut.id) || countedRun(cut.id)).map(cut => cut.id);
       deletableLegacyIds = new Map(cuts.filter(cut => cut.notes === SAMPLE_MARKS[1] && legacyNames.has(cut.name)).map(cut => [cut.id, cut.name]));
       const total = deletableIds.length + deletableLegacyIds.size;
       removePanel.hidden = total === 0;
-      description.textContent = `${total} generated cuts from either sample set. Other cuts are kept.`;
+      description.textContent = `${total} generated sample cuts. Other cuts are kept.`;
     }
 
     async function sampleId(key) {
@@ -70,7 +96,8 @@
     }
 
     async function prepareMixes() {
-      for (let mix = 0; mix <= maxMixes; mix += 1) {
+      countedPrefix = (await sampleId('counted-cuts')).slice(0, 24);
+      for (let mix = 0; mix <= previousMixCount; mix += 1) {
         if (mix) mixSeeds[mix] = parseInt((await sampleId('seed/' + mix)).slice(0, 8), 16) || mix;
         const fixtures = buildSampleCuts(new Date(), mixSeeds[mix]);
         const ids = await Promise.all(fixtures.map(fixture => sampleId(fixtureKey(mix, fixture.name))));
@@ -103,35 +130,47 @@
     }
 
     addButton.addEventListener('click', withSampleLock(async () => {
-      addButton.disabled = deleteButton.disabled = true;
+      addButton.disabled = deleteButton.disabled = countField.disabled = true;
       status.textContent = 'Loading your workspace…';
       try {
         await checkUser();
-        const { chambers, cuts } = await fetchWorkspaceData();
-        const generated = cuts.filter(cut => fixtureIds.has(cut.id));
-        const used = new Set(generated.map(cut => fixtureIds.get(cut.id)));
-        const pendingCut = generated.find(cut => cut.notes === pendingMark);
-        const mix = pendingCut ? fixtureIds.get(pendingCut.id)
-          : mixSeeds.findIndex((_, index) => index > 0 && !used.has(index));
-        if (mix < 0) throw new Error('All 12 sample mixes are present. Delete sample cuts to start fresh.');
-        const existing = new Map(generated.filter(cut => fixtureIds.get(cut.id) === mix).map(cut => [cut.id, cut]));
+        const [chambers, cuts] = await Promise.all([ensureDefaultChambers(), listCuts()]);
+        const pendingCurrent = cuts.find(cut => countedRun(cut.id) && cut.notes?.startsWith(pendingMark + '/'));
+        const pendingPrevious = cuts.find(cut => fixtureIds.has(cut.id) && cut.notes === pendingMark);
+        const previous = !pendingCurrent && !!pendingPrevious;
+        const oldMix = previous ? fixtureIds.get(pendingPrevious.id) : null;
+        let run = pendingCurrent ? countedRun(pendingCurrent.id) : null;
+        if (!run && !previous) {
+          const used = new Set(cuts.map(cut => countedRun(cut.id)).filter(Boolean));
+          do {
+            run = crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, '0');
+          } while (run === '00000000' || used.has(run));
+        }
+        const existing = new Map(cuts.filter(cut => previous ? fixtureIds.get(cut.id) === oldMix
+          : countedRun(cut.id) === run).map(cut => [cut.id, cut]));
         const seeded = [...existing.values()].map(cut => Date.parse(cut.created_at)).filter(Number.isFinite);
-        const anchor = seeded.length ? new Date(Math.min(...seeded)) : new Date();
+        const pendingOptions = pendingCurrent?.notes.split('/');
+        const anchor = pendingOptions ? new Date(pendingOptions[2]) : seeded.length ? new Date(Math.min(...seeded)) : new Date();
+        const utcOffset = pendingOptions ? Number(pendingOptions[3]) : anchor.getTimezoneOffset();
+        const requestedCount = pendingOptions ? Number(pendingOptions[1]) : Number(countField.value);
+        const fixtures = previous ? buildSampleCuts(anchor, mixSeeds[oldMix])
+          : generateSampleCuts(requestedCount, anchor, parseInt(run, 16), utcOffset);
+        const count = fixtures.length;
+        const marker = previous ? pendingMark : pendingMark + '/' + count + '/' + anchor.toISOString() + '/' + utcOffset;
+        const prefix = previous ? (oldMix ? `Sample ${oldMix} · ` : 'Sample · ') : `Sample ${run.slice(0, 6)} · `;
+        const keyFor = name => previous ? fixtureKey(oldMix, name) : `counted/${run}/${name}`;
         const batches = new Map();
         const pending = [];
 
-        const fixtures = buildSampleCuts(anchor, mixSeeds[mix]);
-        const count = fixtures.length;
-        const prefix = mix ? `Sample ${mix} · ` : 'Sample · ';
         for (const [index, fixture] of fixtures.entries()) {
           await checkUser();
-          const key = fixtureKey(mix, fixture.name);
-          const id = await sampleId(key);
+          const key = keyFor(fixture.name);
+          const id = previous ? await sampleId(key) : countedPrefix + run + index.toString(16).padStart(4, '0');
           const cut = existing.get(id);
-          if (cut && cut.notes !== pendingMark) continue;
+          if (cut && cut.notes !== marker) continue;
           pending.push(id);
-          if (!cut || (fixture.input.zone !== 'fridge' && !cut.logs?.some(log => log.note === 'Initial weight logged'))) {
-            await createCutBatch([{ id, logId: await sampleId(`${key}/start`), input: { ...fixture.input, name: prefix + fixture.name, notes: pendingMark } }], chambers, userId);
+          if (!cut || fixture.input.zone !== 'fridge') {
+            await createCutBatch([{ id, logId: await sampleId(`${key}/start`), input: { ...fixture.input, name: prefix + fixture.name, notes: marker } }], chambers, userId);
           }
           if (fixture.logs.length) {
             const enteredAt = Date.now() + 1000;
@@ -149,7 +188,7 @@
             const { data: snapshot, error } = await supabase.from('cuts').select('notes,updated_at')
               .eq('user_id', userId).eq('id', id).single();
             if (error) throw error;
-            if (snapshot.notes !== pendingMark) continue;
+            if (snapshot.notes !== marker) continue;
             const updated = await updateCut(id, { ...fixture.patch, chamber_id: chamber?.id ?? null },
               { expectedUpdatedAt: snapshot.updated_at });
             if (fixture.completedAt) {
@@ -165,15 +204,15 @@
         }
         for (const [name, ids] of batches) {
           await checkUser();
-          await groupCutsIntoBatch(ids, prefix + name, await sampleId(fixtureKey(mix, `batch/${name}`)));
+          await groupCutsIntoBatch(ids, prefix + name, await sampleId(keyFor(`batch/${name}`)));
         }
         if (pending.length) {
           await checkUser();
           const { error } = await supabase.from('cuts').update({ notes: SAMPLE_MARK, updated_at: new Date().toISOString() })
-            .eq('user_id', userId).eq('notes', pendingMark).in('id', pending);
+            .eq('user_id', userId).eq('notes', marker).in('id', pending);
           if (error) throw error;
         }
-        status.textContent = `Mix ${mix || 'from the previous version'} is ready with ${count} sample cuts.`;
+        status.textContent = `${count} sample ${count === 1 ? 'cut is' : 'cuts are'} ready.`;
       } catch (error) {
         status.textContent = `Stopped: ${error.message}. Retry to resume.`;
       } finally {
@@ -182,7 +221,7 @@
         } catch (error) {
           status.textContent += ` ${error.message}`;
         }
-        addButton.disabled = deleteButton.disabled = false;
+        addButton.disabled = deleteButton.disabled = countField.disabled = false;
       }
     }));
 
@@ -211,7 +250,7 @@
       } catch (error) {
         status.textContent = `Deletion stopped: ${error.message}. Retry to continue.`;
       } finally {
-        addButton.disabled = deleteButton.disabled = false;
+        addButton.disabled = deleteButton.disabled = countField.disabled = false;
       }
     }));
   </script>
