@@ -40,7 +40,8 @@ import {
   computeFridgeScheduleInfo,
   computeFermentationInfo,
   getFermentationStart,
-} from './core/curingMath.js?v=eq-return-forecast';
+  WEIGHT_LOSS_ALERT_BUFFER,
+} from './core/curingMath.js?v=batch-list-layout';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -153,7 +154,8 @@ function blendProgress(from, to, fraction) {
 function weightProgressColor(loss, lower, upper) {
   const { blue, teal, green, yellow, red } = progressPalette;
   const tealAt = lower / 3;
-  if (loss > upper) return blendProgress(red, red, 0);
+  if (loss > upper + WEIGHT_LOSS_ALERT_BUFFER) return blendProgress(red, red, 0);
+  if (loss > upper) return blendProgress(yellow, yellow, 0);
   if (loss < tealAt) return blendProgress(blue, teal, loss / tealAt);
   if (loss < lower) return blendProgress(teal, green, (loss - tealAt) / (lower - tealAt));
   if (lower === upper) return blendProgress(green, green, 0);
@@ -225,7 +227,7 @@ function renderCardArtwork(cuts, zone, view, percent, tone) {
   if (view === 'list') return renderListThumbnail(cuts);
   const ring = percent == null ? '' : renderProgressRing(percent, tone, `${Math.round(percent)}%`);
   const visible = cuts.slice(0, 3);
-  return `<div class="cut-card-art ${cuts.length > 1 ? 'cut-card-art--stack' : ''}">
+  return `<div class="cut-card-art ${cuts.length > 1 ? 'cut-card-art--stack' : ''}" style="--art-front-offset:${(visible.length - 1) / 2}">
     ${visible.map((cut, index) => {
       const art = zone === 'fridge' ? renderFridgeStage(cut) : zone === 'completed' ? renderCompletedStage(cut)
         : renderHangingStage(cut, index === visible.length - 1 ? ring : '');
@@ -608,11 +610,14 @@ function getBatchCardSummary(cuts, zone) {
     const percent = Math.max(0, Math.min(100, minLoss ? loss / minLoss * 100 : 100));
     const grams = value => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(value);
     return {
-      date, compactDate, percent: zone === 'completed' ? null : percent, tone: weightProgressColor(loss, minLoss, maxLoss),
+      date, compactDate, percent: zone === 'completed' ? null : percent, tone: weightProgressColor(loss / start * 100, minLoss / start * 100, maxLoss / start * 100),
       value: `${(loss / start * 100).toFixed(1)}%`,
       detail: `${grams(current)} / ${grams(start)} g`,
     };
   }
+  const knownWeights = cuts.map(cut => getLatestCutWeight(cut, cut.logs)).filter(weight => weight > 0);
+  const totalWeight = knownWeights.reduce((total, weight) => total + weight, 0);
+  const totalWeightLabel = knownWeights.length === cuts.length ? 'total' : 'logged';
   if (zone === 'fermentation') {
     const now = Date.now();
     const timers = cuts.flatMap(cut => {
@@ -622,13 +627,13 @@ function getBatchCardSummary(cuts, zone) {
       return [{ start: +start, end: +start + timing.targetHours * 3600000, timing }];
     }).sort((a, b) => a.end - b.end);
     const next = timers[0];
-    if (!next) return { date, compactDate, detail: 'Set a start time' };
+    if (!next) return { date, compactDate, totalWeight, totalWeightLabel, detail: 'Set a start time' };
     const due = timers.filter(timer => timer.end <= now).length;
     const nextDate = new Date(next.end);
     const checkDate = nextDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
     const checkTime = nextDate.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s(?=[ap]m$)/i, '');
     return {
-      date, compactDate, percent: next.timing.progressPct, tone: timerProgressColor(next.timing.progressPct, next.end < now),
+      date, compactDate, totalWeight, totalWeightLabel, percent: next.timing.progressPct, tone: timerProgressColor(next.timing.progressPct, next.end < now),
       value: due ? `${due} due` : formatCompactFermentationTiming(next.timing.remainingHours),
       detail: `Check ${checkDate} ${checkTime}`,
     };
@@ -636,14 +641,12 @@ function getBatchCardSummary(cuts, zone) {
   const today = todayIsoDate();
   const next = cuts.filter(cut => parseIsoDateOnly(cut.ready_date)).sort((a, b) => a.ready_date.localeCompare(b.ready_date))[0];
   const labels = new Set(cuts.map(cut => normalizeFridgeStatus(cut.sheet_status)));
-  const knownWeights = cuts.map(cut => getLatestCutWeight(cut, cut.logs)).filter(weight => weight > 0);
-  const totalWeight = knownWeights.reduce((total, weight) => total + weight, 0);
   const countdown = next ? computeFridgeScheduleInfo(next, today).countdownLabel : '';
   const readyDate = next ? formatShortDate(next.ready_date) : '';
   return {
     date, compactDate, value: labels.size === 1 ? [...labels][0] : 'EQ',
     totalWeight,
-    totalWeightLabel: knownWeights.length === cuts.length ? 'total' : 'logged',
+    totalWeightLabel,
     percent: next ? fridgeProgress(next, today) : null,
     tone: timerProgressColor(next ? fridgeProgress(next, today) : null, next?.ready_date < today),
     countdown,
@@ -684,17 +687,18 @@ function renderCutsGrid() {
     const pill = summary.value ? progressPill(summary.value, summary.tone) : '';
     const dateAndPill = `<span title="Start date">${escapeCardName(summary.date || '—')}</span>${pill}`;
     const artwork = renderCardArtwork(members, zone, view, summary.percent, summary.tone);
-    const eqWeight = summary.totalWeight > 0
+    const batchWeight = summary.totalWeight > 0
       ? `${summary.totalWeight.toLocaleString(undefined, { maximumFractionDigits: 1 })} g ${summary.totalWeightLabel}` : '';
     return `
       <div class="cut-card cut-card--${zone} cut-card--batch" data-cut-id="${cut.id}" data-batch-id="${cut.batch_id}" role="button" tabindex="0">
         ${isList ? `<div class="cut-card-top">${dateAndPill}</div>`
           : cardHeading(name, escapeCardName(summary.compactDate || '—'), label)}
         ${artwork}
-        ${!isList && zone === 'fridge' ? renderEqVisualDetails(pill, eqWeight, summary.countdown, summary.readyDate) : `<div class="cut-card-info cut-batch-info">
-          ${view === 'list' ? `<div class="cut-name">${name}</div><div class="cut-meta">${label}</div>`
+        ${!isList && zone === 'fridge' ? renderEqVisualDetails(pill, batchWeight, summary.countdown, summary.readyDate) : `<div class="cut-card-info cut-batch-info">
+          ${view === 'list' ? `<div class="cut-name cut-batch-list-name"><span>${name}</span><span>– ${label}</span></div>`
             : `<div class="cut-batch-summary">${pill}</div>`}
-          ${summary.detail ? `<div class="cut-meta">${summary.detail}</div>` : ''}
+          ${isList ? `<div class="cut-weight">${batchWeight || (zone === 'curing' || zone === 'completed' ? summary.detail : '') || '—'}</div>` : ''}
+          ${summary.detail && (!isList || zone === 'fridge' || zone === 'fermentation') ? `<div class="cut-meta">${summary.detail}</div>` : ''}
           ${view === 'list' ? renderListProgress(summary.percent, summary.tone, zone) : ''}
         </div>`}
       </div>
@@ -828,7 +832,7 @@ function renderCutsGrid() {
           ${renderCardArtwork([cut], state.activeTab, view, completionPct, tone)}
           <div class="cut-card-info">
             ${singleDetails(name, status)}
-            ${ferment ? `<div class="cut-meta">${ferment.remainingHours == null ? 'Set a start time' : `Elapsed: ${ferment.elapsedHours.toFixed(1)}h`}</div>` : `
+            ${ferment ? `${isList ? `<div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>` : ''}<div class="cut-meta">${ferment.remainingHours == null ? 'Set a start time' : `Elapsed: ${ferment.elapsedHours.toFixed(1)}h`}</div>` : `
               <div class="cut-weight">
                 <span title="Current weight">${w > 0 ? `${w}g` : '—'}</span>
                 <span class="cut-weight-reference" aria-hidden="true">/</span>
@@ -988,10 +992,11 @@ function renderInspectorSheet() {
   pull.classList.toggle('hidden', completed || mid);
   pull.querySelector('span').textContent = fridge ? 'Complete cut' : 'Pull / Complete';
   const overTarget = !cut.eq_only && metrics.lossPct > metrics.lossMax;
+  const weightLossAlert = overTarget && metrics.lossPct > metrics.lossMax + WEIGHT_LOSS_ALERT_BUFFER;
   const targetRange = metrics.lossMin === metrics.lossMax ? `${metrics.lossMax}%` : `${metrics.lossMin}–${metrics.lossMax}%`;
-  metricsBox.classList.toggle('is-inspector-alert', completed ? overTarget
+  metricsBox.classList.toggle('is-inspector-alert', completed ? weightLossAlert
     : fridge ? computeFridgeScheduleInfo(cut).daysRemaining < 0
-    : ferment ? fermentationTiming.overdueHours > 0 : overTarget);
+    : ferment ? fermentationTiming.overdueHours > 0 : weightLossAlert);
 
   const initialEq = fridge && status === 'Fridge Curing';
   const eqStart = initialEq ? parseIsoDateOnly(cut.start_date) : null;

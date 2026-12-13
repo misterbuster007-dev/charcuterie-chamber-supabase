@@ -2556,3 +2556,15 @@ input, textarea, select, [contenteditable="true"] {
   background-color: var(--bg-card);
   box-shadow: inset 0 1px 0 #ffffff46, 1px 1px 3px #0005;
 }
+.cut-card--fridge .cut-card-art--stack:has(.vac-baggie-frame) > .ring-overlay {
+  right: calc(50% - min(45px, (100% - 26px) / 2 - 2px) - var(--art-front-offset) * 13px);
+}
+.cut-batch-list-name { display: flex; gap: .3em; }
+.cut-batch-list-name > :first-child { overflow: hidden; text-overflow: ellipsis; }
+.cut-batch-list-name > :last-child { flex: 0 0 auto; }
+#cuts-grid.cuts-grid--list > :is(.cut-card--fridge, .cut-card--fermentation, .cut-card--curing) > .cut-card-info {
+  grid-template-rows: 16px 15px 14px 4px;
+  row-gap: 0;
+  align-content: center;
+}
+.cuts-grid--list .batch-card-progress { grid-row: 4; }

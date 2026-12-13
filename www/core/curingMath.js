@@ -1,3 +1,5 @@
+export const WEIGHT_LOSS_ALERT_BUFFER = 1;
+
 // Shared charcuterie math, schedule helpers, and equilibrium cure calculator (metric: g, %, °C, % RH)
 
 export function pad2(n) {
@@ -330,12 +332,15 @@ export function computeCutMetrics(cut, logs = []) {
   let statusColor = 'amber';
   let statusText = zone === 'fermentation' ? 'Fermentation' : 'Curing';
 
-  if (clampedLoss >= Math.min(lossMin, lossMax) && clampedLoss <= Math.max(lossMin, lossMax) + 2) {
+  const upperLoss = Math.max(lossMin, lossMax);
+  if (clampedLoss >= Math.min(lossMin, lossMax) && clampedLoss <= upperLoss) {
     statusColor = 'emerald';
     statusText = 'Target Window Ready';
-  } else if (clampedLoss > Math.max(lossMin, lossMax) + 2) {
+  } else if (lossPct > upperLoss + WEIGHT_LOSS_ALERT_BUFFER) {
     statusColor = 'rose';
     statusText = 'Over-Dried';
+  } else if (lossPct > upperLoss) {
+    statusText = 'Above target';
   } else if (zone !== 'fermentation' && clampedLoss > 0) {
     statusColor = 'sky';
     statusText = 'Curing';
