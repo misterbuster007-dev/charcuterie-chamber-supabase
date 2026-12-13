@@ -570,6 +570,15 @@ function renderListProgress(percent, tone, zone) {
   return `<progress class="batch-card-progress" aria-label="${label}" max="100" value="${percent}" style="--batch-progress-color:${progressColor(tone)}"></progress>`;
 }
 
+function renderEqVisualDetails(status, weight, countdown, readyDate) {
+  return `<div class="cut-card-info">
+    <div class="cut-batch-summary">${status}</div>
+    <div class="cut-weight">${weight || '—'}</div>
+    <div class="cut-meta cut-meta--countdown">${countdown}</div>
+    <div class="cut-meta">${readyDate ? 'Target: ' + readyDate : ''}</div>
+  </div>`;
+}
+
 function getBatchCardSummary(cuts, zone) {
   const starts = cuts.map(originalCutStart).filter(Boolean).sort();
   const first = starts[0];
@@ -629,13 +638,17 @@ function getBatchCardSummary(cuts, zone) {
   const labels = new Set(cuts.map(cut => normalizeFridgeStatus(cut.sheet_status)));
   const knownWeights = cuts.map(cut => getLatestCutWeight(cut, cut.logs)).filter(weight => weight > 0);
   const totalWeight = knownWeights.reduce((total, weight) => total + weight, 0);
+  const countdown = next ? computeFridgeScheduleInfo(next, today).countdownLabel : '';
+  const readyDate = next ? formatShortDate(next.ready_date) : '';
   return {
     date, compactDate, value: labels.size === 1 ? [...labels][0] : 'EQ',
     totalWeight,
     totalWeightLabel: knownWeights.length === cuts.length ? 'total' : 'logged',
     percent: next ? fridgeProgress(next, today) : null,
     tone: timerProgressColor(next ? fridgeProgress(next, today) : null, next?.ready_date < today),
-    detail: next ? `${computeFridgeScheduleInfo(next, today).countdownLabel} · Due ${formatShortDate(next.ready_date)}` : '',
+    countdown,
+    readyDate,
+    detail: next ? `${countdown} · Due ${readyDate}` : '',
   };
 }
 
@@ -671,19 +684,19 @@ function renderCutsGrid() {
     const pill = summary.value ? progressPill(summary.value, summary.tone) : '';
     const dateAndPill = `<span title="Start date">${escapeCardName(summary.date || '—')}</span>${pill}`;
     const artwork = renderCardArtwork(members, zone, view, summary.percent, summary.tone);
+    const eqWeight = summary.totalWeight > 0
+      ? `${summary.totalWeight.toLocaleString(undefined, { maximumFractionDigits: 1 })} g ${summary.totalWeightLabel}` : '';
     return `
       <div class="cut-card cut-card--${zone} cut-card--batch" data-cut-id="${cut.id}" data-batch-id="${cut.batch_id}" role="button" tabindex="0">
         ${isList ? `<div class="cut-card-top">${dateAndPill}</div>`
           : cardHeading(name, escapeCardName(summary.compactDate || '—'), label)}
         ${artwork}
-        <div class="cut-card-info cut-batch-info">
+        ${!isList && zone === 'fridge' ? renderEqVisualDetails(pill, eqWeight, summary.countdown, summary.readyDate) : `<div class="cut-card-info cut-batch-info">
           ${view === 'list' ? `<div class="cut-name">${name}</div><div class="cut-meta">${label}</div>`
             : `<div class="cut-batch-summary">${pill}</div>`}
-          ${!isList && zone === 'fridge' && summary.totalWeight > 0
-            ? `<div class="cut-weight">${summary.totalWeight.toLocaleString(undefined, { maximumFractionDigits: 1 })} g ${summary.totalWeightLabel}</div>` : ''}
           ${summary.detail ? `<div class="cut-meta">${summary.detail}</div>` : ''}
           ${view === 'list' ? renderListProgress(summary.percent, summary.tone, zone) : ''}
-        </div>
+        </div>`}
       </div>
     `;
   };
@@ -789,13 +802,13 @@ function renderCutsGrid() {
           <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
             ${isList ? `<div class="cut-card-top"><span title="Start date">${date}</span>${status}</div>` : cardHeading(name, date)}
             ${renderCardArtwork([cut], 'fridge', view, percent, tone)}
-            <div class="cut-card-info">
+            ${!isList ? renderEqVisualDetails(status, w > 0 ? `${w}g` : '', sched.countdownLabel, formattedReady)
+              : `<div class="cut-card-info">
               ${singleDetails(name, status)}
               <div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>
               <div class="cut-meta cut-meta--countdown">${view === 'list' && formattedReady ? `${sched.countdownLabel} · Target ${formattedReady}` : sched.countdownLabel}</div>
-              ${view !== 'list' && formattedReady ? `<div class="cut-meta">Target: ${formattedReady}</div>` : ''}
-              ${isList ? renderListProgress(percent, tone, 'fridge') : ''}
-            </div>
+              ${renderListProgress(percent, tone, 'fridge')}
+            </div>`}
           </div>
         `;
       }
