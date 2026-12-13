@@ -2,6 +2,7 @@ import { currentBaselineLog, getCutEqRests, hasCuringBaseline, normalizeFridgeSt
 
 const day = 86400000;
 const markerScale = 1.3;
+let weightChartMode = "weight";
 const dateValue = value => parseIsoDateOnly(value)?.getTime();
 function stageDate(value) {
   if (!String(value ?? '').includes('T')) return dateValue(value);
@@ -51,7 +52,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
     graphLogs.push({ time: baseline, value: startWeight });
     graphLogs.sort((a, b) => a.time - b.time || Number(Boolean(a.log)) - Number(Boolean(b.log)));
   }
-  if (fermentation && !fermentation.eq && graphLogs.length && baselineIndex <= 0) {
+  if (fermentation && !fermentation.eq && !hasFirstHang && graphLogs.length && baselineIndex <= 0) {
     const stageStart = fermentation.start.getTime();
     graphLogs[0] = { ...graphLogs[0], time: stageStart };
     for (let index = 1; index < graphLogs.length; index++) {
@@ -83,7 +84,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
   chart.hidden = !showChart;
   const completedOn = completed ? stageDate(cut.completed_at) : null;
   if (showChart) drawChart(chart, graphLogs, rests, metrics, fermentation, hasTarget, chartPrior,
-    reached ? firstReached?.time ?? graphLogs.at(-1).time : null, completed, completedOn, hasFirstHang, postCure, isPostCure);
+    reached ? firstReached?.time ?? graphLogs.at(-1).time : null, completed, completedOn, hasFirstHang, postCure, isPostCure, startWeight);
 
   const strip = document.createElement('div');
   strip.className = 'cut-log-strip';
@@ -203,7 +204,10 @@ export function renderStageTimer(chart, { title, start, end, startLabel, endLabe
     <div class="inspector-timer-dates"><div><small>${startLabel}</small><strong>${fmt(start)}</strong></div><div><small>${endLabel}</small><strong>${fmt(end)}</strong></div></div>`;
 }
 
-function drawChart(container, logged, rests, metrics, fermentation, hasTarget, prior, reachedOn, completed, completedOn, hasFirstHang, postCure, isPostCure) {
+function drawChart(container, logged, rests, metrics, fermentation, hasTarget, prior, reachedOn, completed, completedOn, hasFirstHang, postCure, isPostCure, startWeight) {
+  const baseline = hasFirstHang ? startWeight : logged[0].value;
+  const lossMode = baseline > 0 && weightChartMode === "loss";
+  const lossAt = value => (1 - value / baseline) * 100;
   const latest = logged.at(-1);
   const lastRest = rests.at(-1);
   const origin = lastRest && lastRest.end >= latest.time
@@ -219,16 +223,19 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const span = lastTime - firstTime;
   const from = firstTime - span * .04;
   const to = lastTime + span * .07;
-  const weights = logged.map(point => point.value).concat(hasTarget ? [metrics.targetWeight] : [], rests.map(rest => rest.value), prior.map(stage => stage.weight));
-  const min = Math.min(...weights);
-  const max = Math.max(...weights);
-  const ideal = Math.max(10, (max - min) / 3);
+  const weights = logged.map(point => point.value).concat(hasTarget ? [metrics.targetWeight] : [], rests.map(rest => rest.value), prior.map(stage => stage.weight), postCure ? [postCure.weight] : []);
+  const min = Math.min(...weights.map(value => lossMode ? lossAt(value) : value));
+  const max = Math.max(...weights.map(value => lossMode ? lossAt(value) : value));
+  const ideal = Math.max(lossMode ? 1 : 10, (max - min) / 3);
   const magnitude = 10 ** Math.floor(Math.log10(ideal));
   const step = ([1, 2, 2.5, 5, 10].find(size => size * magnitude >= ideal)) * magnitude;
   const low = Math.floor((min - Math.max(step * .7, (max - min) * .27)) / step) * step;
   const high = Math.ceil((max + Math.max(step, (max - min) * .45)) / step) * step;
   const x = time => 52 + (time - from) / (to - from) * 295;
-  const y = value => 175 - (value - low) / (high - low) * 163;
+  const plotBottom = 205;
+  const dataBottom = 180;
+  const yUnit = value => dataBottom - (value - low) / (high - low) * (dataBottom - 12);
+  const y = value => yUnit(lossMode ? lossAt(value) : value);
   const firstRadius = 4.8 * markerScale;
   const currentRadius = 5.8 * markerScale;
   const transitionRadius = 4 * markerScale;
@@ -249,6 +256,8 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     const offset = length ? Math.min(length, radius) / length : 0;
     return [startX + dx * offset, startY + dy * offset];
   }
+  const segments = [];
+  const addSegment = (a, b) => segments.push([a, b]);
   let actual = '';
   let cursor = null;
   let pauseUntil = -Infinity;
@@ -259,6 +268,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
       const endX = x(point.time), endY = y(point.value);
       const [startX, startY] = fromRim(x(cursor.time), y(cursor.value), endX, endY,
         cursor === logged[0] ? firstRadius : 0);
+      addSegment([startX, startY], [endX, endY]);
       actual += `M${startX} ${startY}L${endX} ${endY}`;
     }
     cursor = point;
@@ -275,10 +285,20 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   while (nextRest < transitions.length) connectRest(transitions[nextRest++]);
   const grid = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => {
     const value = high - i * step;
-    return `<path class="cut-chart-grid" d="M52 ${y(value)}H347"/><path class="cut-chart-axis-tick" d="M48 ${y(value)}H52"/><text x="45" y="${y(value) + 4}" text-anchor="end">${value >= 0 ? Math.round(value).toLocaleString() + ' g' : ''}</text>`;
+    return `<path class="cut-chart-grid" d="M52 ${yUnit(value)}H347"/><path class="cut-chart-axis-tick" d="M48 ${yUnit(value)}H52"/><text x="45" y="${yUnit(value) + 4}" text-anchor="end">${lossMode ? Number(value.toFixed(1)) + '%' : value >= 0 ? Math.round(value).toLocaleString() + ' g' : ''}</text>`;
   }).join('');
-  const pauses = rests.map(rest => `<rect class="cut-chart-rest-band" x="${x(rest.start)}" y="12" width="${Math.max(1, x(rest.end) - x(rest.start))}" height="163"/>${x(rest.end) - x(rest.start) >= 55 ? `<text class="cut-chart-eq-label" x="${(x(rest.start) + x(rest.end)) / 2}" y="38" text-anchor="middle">EQ rest</text>` : ''}
-    <path class="cut-chart-rest" d="M${x(rest.start)} ${y(rest.value)}H${x(rest.end)}"/><circle class="cut-chart-return" cx="${x(rest.end)}" cy="${y(rest.value)}" r="${transitionRadius}"><title>${rest.returned ? 'Returned' : 'Scheduled return'} · ${shortDate(rest.end)}</title></circle>`).join('');
+  const restLabels = rests.map(rest => ({
+    x: (x(rest.start) + x(rest.end)) / 2,
+    y: y(rest.value) - 10,
+  }));
+  const pauses = rests.map((rest, index) => {
+    const start = x(rest.start), end = x(rest.end), height = y(rest.value);
+    const label = restLabels[index];
+    addSegment([start, height], [end, height]);
+    return `<rect class="cut-chart-rest-band" x="${start}" y="12" width="${Math.max(1, end - start)}" height="${plotBottom - 12}"/>
+      <text class="cut-chart-eq-label" x="${label.x}" y="${label.y}" text-anchor="middle">EQ rest</text>
+      <path class="cut-chart-rest" d="M${start} ${height}H${end}"/><circle class="cut-chart-return" cx="${end}" cy="${height}" r="${transitionRadius}"><title>${rest.returned ? 'Returned' : 'Scheduled return'} · ${shortDate(rest.end)}</title></circle>`;
+  }).join('');
   const targetTime = reachedOn ?? (finish > (hasStage ? stageEnd : origin.time) ? finish : null);
   const targetX = targetTime == null ? 340 : x(targetTime);
   const targetY = y(metrics.targetWeight);
@@ -292,13 +312,12 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     if (distance <= targetRadius + originRadius + 1) return '';
     const ratio = 1 - (targetRadius + 1) / distance;
     const [startX, startY] = fromRim(fromX, fromY, targetX, targetY, originRadius);
+    addSegment([startX, startY], [targetX, targetY]);
     return `<path class="${classes}" d="M${startX} ${startY}L${fromX + dx * ratio} ${fromY + dy * ratio}"/>`;
   };
   const forecastRadius = origin === logged[0] ? firstRadius : origin === latest ? currentRadius : transitionRadius;
   const forecast = !hasStage && finish > origin.time ? forecastPath(x(origin.time), y(origin.value), 'cut-chart-forecast', forecastRadius) : '';
   const stageWeight = logged.findLast(point => point.time <= stageStart)?.value ?? logged[0].value;
-  const forecastStart = forecast ? { x: x(origin.time), y: y(origin.value) }
-    : hasStage && hasTarget ? { x: x(stageEnd), y: y(stageWeight) } : null;
   const previousStage = prior.map(stage =>
     `<path class="cut-chart-fermentation cut-chart-past-stage ${stage.eq ? 'cut-chart-eq-stage' : ''}" d="M${x(stage.start)} ${y(stage.weight)}H${x(stage.end)}"><title>${stage.eq ? 'Initial EQ' : 'Fermentation'} · ${shortDate(stage.start)} – ${shortDate(stage.end)}</title></path>`).join('');
   const postStage = postCure ? `
@@ -312,9 +331,13 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const dateSpan = hasStage ? stageEnd - firstTime : span;
   const tickCount = Math.min(hasStage ? 3 : 5, Math.max(2, Math.floor(dateSpan / day) + 1));
   const showTargetBox = hasTarget && reachedOn == null && !isPostCure;
-  const targetBoxTop = targetY + 10;
-  const axisBottom = showTargetBox ? Math.max(175, targetBoxTop + 39 + 5) : 175;
-  const axisY = Math.max(194, axisBottom + 15);
+  const axisBottom = plotBottom;
+  const axisY = axisBottom + 16;
+  for (const stage of [...prior, ...(postCure ? [postCure] : []),
+    ...(hasStage ? [{ start: stageStart, end: stageEnd, weight: stageWeight }] : [])]) {
+    addSegment([x(stage.start), y(stage.weight)], [x(stage.end), y(stage.weight)]);
+  }
+  if (hasTarget) addSegment([52, targetY], [targetX, targetY]);
   const scheduleTicks = Array.from({ length: tickCount }, (_, i) => firstTime + dateSpan * i / (tickCount - 1));
   const axisTimes = hasStage && finish > stageEnd
     ? [...scheduleTicks.filter((time, index) => time === stageEnd ||
@@ -334,61 +357,53 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     ...(showTargetBox ? [{ time: targetTime, value: metrics.targetWeight,
       label: 'Target', date: targetTime == null || hasStage ? '' : shortDate(targetTime), kind: 'target' }] : []),
   ];
-  const markerPoints = [...logged, ...callouts, ...(hasStage ? [{ time: stageEnd, value: stageWeight }] : [])];
-  const placed = [];
-  const labels = (showTargetBox ? [callouts.at(-1), ...callouts.slice(0, -1)] : callouts).map(point => {
-    const px = point.time == null ? 340 : x(point.time);
-    const py = y(point.value);
-    const width = point.kind === 'target' ? 73 : 63;
-    const clampX = position => Math.max(53, Math.min(346 - width, position));
-    const makesRoom = ({ left, top }) => markerPoints.every(other => {
-      if (other.time == null) return true;
-      const ox = x(other.time), oy = y(other.value);
-      return ox < left - 8 || ox > left + width + 8 || oy < top - 8 || oy > top + 36;
-    });
-    const coversForecast = ({ left, top }) => {
-      if (!forecastStart || targetX <= forecastStart.x) return false;
-      const overlapStart = Math.max(left - 2, forecastStart.x);
-      const overlapEnd = Math.min(left + width + 2, targetX);
-      if (overlapEnd < overlapStart) return false;
-      const heightAt = horizontal => forecastStart.y +
-        (targetY - forecastStart.y) * (horizontal - forecastStart.x) / (targetX - forecastStart.x);
-      const a = heightAt(overlapStart), b = heightAt(overlapEnd);
-      return Math.max(a, b) >= top - 2 && Math.min(a, b) <= top + 30;
-    };
-    const fits = ({ left, top }) => top >= 13 && top <= 143 && makesRoom({ left, top }) && !coversForecast({ left, top })
-      && Math.hypot(
-        px - Math.max(left + 10, Math.min(left + width - 10, px)),
-        py - (top < py ? top + 33 : top - 5)
-      ) >= 10 && placed.every(other =>
-      left + width + 3 <= other.left || other.left + other.width + 3 <= left ||
-      top + 32 <= other.top || other.top + other.height + 4 <= top);
-    const options = [py - 43, py - 68, 13, py + 16, py + 40].flatMap(top =>
-      [px + 6, px + 26, px + width + 8, px - width - 6, px - width / 2].map(position => ({ left: clampX(position), top })));
-    const freeSlots = Array.from({ length: 4 }, (_, i) => 25 + i * 31).flatMap(top =>
-      [53, 346 - width].map(left => ({ left, top })));
+  const markerPoints = [...logged, ...callouts, ...prior.map(stage => ({ time: stage.start, value: stage.weight })),
+    ...rests.map(rest => ({ time: rest.end, value: rest.value })),
+    ...(postCure ? [{ time: postCure.end, value: postCure.weight }] : []),
+    ...(hasStage ? [{ time: stageEnd, value: stageWeight }] : [])];
+  function drawCallout(point, placed) {
     const target = point.kind === 'target';
-    const height = target ? 39 : 28;
-    const spot = target
-      ? { left: clampX(px - width - 10), top: targetBoxTop }
-      : [...options, ...freeSlots].filter(fits).sort((a, b) => distance(a) - distance(b))[0];
-    function distance({ left, top }) {
-      const endX = Math.max(left, Math.min(left + width, px));
-      const endY = Math.max(top, Math.min(top + 28, py));
-      const crosses = placed.some(other => [0.2, 0.4, 0.6, 0.8].some(ratio => {
-        const xx = px + (endX - px) * ratio;
-        const yy = py + (endY - py) * ratio;
-        return xx >= other.left && xx <= other.left + other.width && yy >= other.top && yy <= other.top + 28;
-      }));
-      if (crosses) return 1000 + Math.hypot(endX - px, endY - py);
-      const below = top + 28 > py;
-      const leftSide = left < px;
-      return (below ? 1000 : 0) + (leftSide ? 350 : 0) + Math.hypot(endX - px, endY - py);
+    const dragging = point.kind === 'selected';
+    const px = point.time == null ? targetX : x(point.time);
+    const py = y(point.value);
+    const width = target || dragging ? 79 : 65;
+    const height = target || dragging ? 39 : 28;
+    const above = target ? lossMode : !lossMode;
+    const clampX = position => Math.max(53, Math.min(346 - width, position));
+    const fits = ({ left, top }) => {
+      if (top < 4 || top + height > axisBottom - 4) return false;
+      const right = left + width, bottom = top + height;
+      const overlaps = (x1, y1, x2, y2) => right + 5 > x1 && left - 5 < x2 && bottom + 5 > y1 && top - 5 < y2;
+      if (placed.some(box => overlaps(box.left, box.top, box.left + box.width, box.top + box.height))) return false;
+      if (restLabels.some(label => overlaps(label.x - 20, label.y - 10, label.x + 20, label.y + 3))) return false;
+      if (markerPoints.some(other => {
+        const ox = other.time == null ? targetX : x(other.time), oy = y(other.value);
+        return ox >= left - 8 && ox <= right + 8 && oy >= top - 8 && oy <= bottom + 8;
+      })) return false;
+      return !segments.some(([[x1, y1], [x2, y2]]) => {
+        const start = Math.max(left - 3, x1), end = Math.min(right + 3, x2);
+        if (start > end) return false;
+        const slope = x2 === x1 ? 0 : (y2 - y1) / (x2 - x1);
+        const first = x2 === x1 ? y1 : y1 + (start - x1) * slope;
+        const last = x2 === x1 ? y2 : y1 + (end - x1) * slope;
+        return Math.max(first, last) >= top - 4 && Math.min(first, last) <= bottom + 4;
+      });
+    };
+    const lefts = [target ? px - width - 10 : px + 6, px - width / 2, px - width - 6, px + 26,
+      ...Array.from({ length: 16 }, (_, index) => 53 + index * 15)].map(clampX);
+    const tops = [py - height - 11, py + 11, ...Array.from({ length: 32 }, (_, index) => 4 + index * 6)];
+    const spot = tops.flatMap(top => lefts.map(left => ({ left, top }))).filter(fits)
+      .sort((a, b) => score(a) - score(b))[0];
+    function score({ left, top }) {
+      const wrongSide = above ? top + height > py : top < py;
+      const endX = Math.max(left + 10, Math.min(left + width - 10, px));
+      const edgeY = top < py ? top + height : top;
+      return (wrongSide ? 350 : 0) + (target && left + width > px ? 80 : 0) + Math.hypot(endX - px, edgeY - py);
     }
     if (!spot) return '';
     placed.push({ ...spot, width, height });
     const tipX = Math.max(spot.left + 10, Math.min(spot.left + width - 10, px));
-    const edgeY = spot.top < py ? spot.top + 28 : spot.top;
+    const edgeY = spot.top < py ? spot.top + height : spot.top;
     const tipY = edgeY + (spot.top < py ? 5 : -5);
     const left = spot.left, right = left + width, top = spot.top, bottom = top + height;
     const topEdge = edgeY === top ? `H${tipX - 4}L${tipX} ${tipY}L${tipX + 4} ${top}` : '';
@@ -397,21 +412,28 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
       V${bottom - 5}Q${right} ${bottom} ${right - 5} ${bottom}${bottomEdge}H${left + 5}
       Q${left} ${bottom} ${left} ${bottom - 5}V${top + 5}Q${left} ${top} ${left + 5} ${top}Z`;
     return `<g class="cut-chart-callout cut-chart-callout--${point.kind}">
-      ${target ? `<circle class="cut-chart-target-point" cx="${px}" cy="${py}" r="${targetRadius}"/>`
-        : `<path class="cut-chart-leader" d="M${px} ${py}L${tipX} ${tipY}"/>`}
+      ${target ? '' : `<path class="cut-chart-leader" d="M${px} ${py}L${tipX} ${tipY}"/>`}
       ${target ? `<rect x="${left}" y="${top}" width="${width}" height="${height}" rx="5"/>`
         : `<path class="cut-chart-bubble" d="${outline}"/>`}
       <text x="${spot.left + width / 2}" y="${spot.top + 11}" text-anchor="middle">${weight(point.value)}</text>
       <text x="${spot.left + width / 2}" y="${spot.top + 23}" text-anchor="middle">${point.label}</text>
-      ${point.kind === 'target' ? `<text x="${spot.left + width / 2}" y="${spot.top + 34}" text-anchor="middle">${point.date || metrics.targetLossPct + '% loss'}</text>` : ''}
+      ${target || dragging ? `<text x="${spot.left + width / 2}" y="${spot.top + 34}" text-anchor="middle">${dragging ? point.loss : point.date || metrics.targetLossPct + '% loss'}</text>` : ''}
     </g>`;
-  }).join('');
+  }
+  const placed = [];
+  const labels = [...callouts].reverse().map(point => drawCallout(point, placed)).join('');
   const title = isPostCure ? 'Weight history &amp; Post-cure EQ'
     : hasStage ? fermentation.eq ? 'EQ schedule' : 'Fermentation &amp; weight target' : 'Weight history';
-  container.innerHTML = `<h3>${title}</h3><svg viewBox="0 0 360 ${axisY + 18}" role="img" aria-label="Weight history and scheduled stages">
+  const readings = logged;
+  container.innerHTML = `<div class="cut-chart-header"><h3>${title}</h3>
+    ${baseline > 0 ? `<div class="cut-chart-modes" role="group" aria-label="Chart view">
+      <button type="button" data-chart-mode="weight" aria-pressed="${!lossMode}">Weight</button>
+      <button type="button" data-chart-mode="loss" aria-pressed="${lossMode}">% Loss</button>
+    </div>` : ''}</div><svg viewBox="0 0 360 ${axisY + 18}" role="img" aria-label="${lossMode ? 'Percentage lost' : 'Weight history'} and scheduled stages">
     ${grid}${dates}<path class="cut-chart-axis" d="M52 12V${axisBottom}H347"/>${pauses}${hasTarget ? `<path class="cut-chart-target" d="M52 ${targetY}H${targetX - targetRadius}"/>` : ''}
     ${stage}${previousStage}${postStage}<path class="cut-chart-actual" d="${actual}"/>${forecast}
-    ${labels}
+    <g class="cut-chart-static-labels">${labels}</g>
+    ${showTargetBox ? `<g class="cut-chart-callout cut-chart-target-marker"><circle class="cut-chart-target-point" cx="${targetX}" cy="${targetY}" r="${targetRadius}"/></g>` : ''}
     ${prior.filter((item, index) => !logged.some(point => point.time === item.start && point.value === item.weight)
       && !prior.slice(index + 1).some(later => later.start === item.start && later.weight === item.weight))
       .map(stage => drawWeightMarker(stage.start, stage.weight, 'is-stage-entry', stage.eq ? 'eq' : 'fermentation',
@@ -428,5 +450,43 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
       ${reachedMarkerY === targetY ? '' : `<path class="cut-chart-leader" d="M${targetX} ${targetY + 6}V${reachedMarkerY - targetRadius}"/>`}
       <circle class="cut-chart-target-point is-reached" cx="${targetX}" cy="${reachedMarkerY}" r="${targetRadius}"/>
       <path class="cut-chart-target-check" d="M${targetX - 2.6} ${reachedMarkerY}l1.75 1.75 3.45 -3.5"/></g>` : ''}
-  </svg>`;
+    <g class="cut-chart-selection" aria-hidden="true"></g>
+  </svg>${readings.length ? `<div class="cut-chart-scrubber"><input type="range" aria-label="Inspect weigh-ins" min="0" max="${readings.length - 1}" value="${readings.length - 1}"></div>` : ''}`;
+  for (const button of container.querySelectorAll('[data-chart-mode]')) {
+    button.addEventListener('click', () => {
+      const stageEstimate = container.querySelector(':scope > .inspector-estimate');
+      weightChartMode = button.dataset.chartMode;
+      drawChart(container, logged, rests, metrics, fermentation, hasTarget, prior, reachedOn, completed, completedOn, hasFirstHang, postCure, isPostCure, startWeight);
+      if (stageEstimate) container.append(stageEstimate);
+      container.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+    });
+  }
+  const scrubber = container.querySelector('.cut-chart-scrubber input');
+  if (!scrubber) return;
+  const staticLabels = container.querySelector('.cut-chart-static-labels');
+  const selection = container.querySelector('.cut-chart-selection');
+  function selectReading() {
+    const reading = readings[Number(scrubber.value)];
+    if (!reading) return;
+    const label = shortDate(dateValue(reading.log?.logged_date) ?? reading.time);
+    const loss = lossAt(reading.value).toFixed(1) + '% lost';
+    staticLabels.style.display = 'none';
+    scrubber.setAttribute('aria-valuetext', [label, weight(reading.value), loss].join(', '));
+    const cursorX = x(reading.time), cursorY = y(reading.value);
+    selection.innerHTML = `<path class="cut-chart-cursor" d="M${cursorX} 12V${plotBottom}"/>
+      <circle class="cut-chart-cursor-marker" cx="${cursorX}" cy="${cursorY}" r="9"/>
+      ${drawCallout({ ...reading, label, loss, kind: 'selected' }, [])}`;
+  }
+  function releaseReading() {
+    staticLabels.style.display = '';
+    selection.replaceChildren();
+  }
+  scrubber.addEventListener('pointerdown', selectReading);
+  scrubber.addEventListener('input', selectReading);
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture', 'blur']) {
+    scrubber.addEventListener(event, releaseReading);
+  }
+  scrubber.addEventListener('change', () => {
+    if (!scrubber.matches(':focus-visible')) releaseReading();
+  });
 }
