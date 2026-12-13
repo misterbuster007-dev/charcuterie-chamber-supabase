@@ -55,6 +55,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=for
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=eq-return-forecast';
+import { readBatchDeletion, deleteConfirmedBatchCuts } from './core/batchDeletion.js';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -620,7 +621,7 @@ function getBatchCardSummary(cuts, zone) {
     };
   }
   if (zone === 'curing') {
-    let start = 0, current = 0, minLoss = 0, maxLoss = 0;
+    let start = 0, current = 0, minLoss = 0, maxLoss = 0, gramsToTarget = 0;
     for (const cut of cuts) {
       const base = Number(cut.start_weight_g);
       const weight = getLatestCutWeight(cut, cut.logs);
@@ -630,6 +631,7 @@ function getBatchCardSummary(cuts, zone) {
       current += weight;
       minLoss += base * metrics.lossMin / 100;
       maxLoss += base * metrics.lossMax / 100;
+      gramsToTarget += Math.max(0, weight - metrics.targetWeight);
     }
     if (!start) return { date, compactDate };
     const loss = start - current;
@@ -639,6 +641,7 @@ function getBatchCardSummary(cuts, zone) {
       date, compactDate, percent, tone: weightProgressColor(loss / start * 100, minLoss / start * 100, maxLoss / start * 100),
       value: `${(loss / start * 100).toFixed(1)}%`,
       detail: `${grams(current)} / ${grams(start)} g`,
+      remainingDetail: gramsToTarget > 0 ? `${Math.ceil(gramsToTarget)}g to target` : 'At target weight',
     };
   }
   const knownWeights = cuts.map(cut => getLatestCutWeight(cut, cut.logs)).filter(weight => weight > 0);
@@ -727,6 +730,7 @@ function renderCutsGrid() {
             : `<div class="cut-batch-summary">${pill}</div>`}
           ${zone === 'completed' ? renderCompletedWeights(summary.start, summary.final, summary.loss)
             : isList ? `<div class="cut-weight">${batchWeight || (zone === 'curing' ? summary.detail : '') || '—'}</div>` : ''}
+          ${isList && zone === 'curing' && summary.remainingDetail ? `<div class="cut-meta">${summary.remainingDetail}</div>` : ''}
           ${summary.detail && (!isList || zone === 'fridge' || zone === 'fermentation') ? `<div class="cut-meta">${summary.detail}</div>` : ''}
           ${view === 'list' ? renderListProgress(summary.percent, summary.tone, zone) : ''}
         </div>`}
@@ -2012,17 +2016,64 @@ let _dragGhostEl = null;
 let _dragGhostOffsetX = 0;
 let _dragGhostOffsetY = 0;
 
+async function confirmBatchTrash(batchId) {
+  try {
+    const snapshot = await readBatchDeletion(batchId);
+    if (!snapshot.cuts.length) {
+      showToast('This batch is empty.');
+      return;
+    }
+    const name = state.cuts.find(cut => cut.batch_id === batchId)?.batch_name || 'this batch';
+    const count = snapshot.cuts.length;
+    const chambers = new Set(snapshot.cuts.map(cut => cut.status === 'completed' ? 'completed' : cut.zone));
+    const across = chambers.size > 1 ? ` across ${chambers.size} chamber views` : '';
+    const confirmed = await openConfirmModal({
+      title: 'Delete entire batch?',
+      message: `Delete ${count} ${count === 1 ? 'piece' : 'pieces'} in ${name}${across}, including their weight histories? This cannot be undone.`,
+      confirmLabel: 'Delete batch',
+    });
+    if (!confirmed) return;
+
+    const { ids, error } = await deleteConfirmedBatchCuts(batchId, snapshot);
+    const deleted = new Set(ids);
+    state.cuts = state.cuts.filter(cut => !deleted.has(cut.id));
+    if (deleted.has(state.selectedCutId)) state.selectedCutId = '';
+    ensureSelectedCut();
+    renderAll();
+    if (error) showToast(`Deleted ${deleted.size} of ${count} pieces. ${error.message || 'Could not finish deleting the batch.'}`);
+    else if (deleted.size !== count) showToast('Some pieces changed batches before deletion and were kept.');
+  } catch (error) {
+    showToast(error.message || 'Could not delete the batch.');
+  }
+}
+
 function ensureDragGhost(sourceCard, clientX, clientY) {
   removeDragGhost();
   if (!sourceCard) return;
   const rect = sourceCard.getBoundingClientRect();
   const cx = Number.isFinite(clientX) ? clientX : rect.left + rect.width / 2;
   const cy = Number.isFinite(clientY) ? clientY : rect.top + rect.height / 2;
-  const w = Math.max(1, Math.round(rect.width));
-  const h = Math.max(1, Math.round(rect.height));
+  const w = Math.max(1, sourceCard.offsetWidth);
+  const h = Math.max(1, sourceCard.offsetHeight);
 
   const ghost = sourceCard.cloneNode(true);
   ghost.id = 'drag-floating-ghost';
+  ghost.setAttribute('aria-hidden', 'true');
+  ghost.removeAttribute('tabindex');
+  ghost.removeAttribute('role');
+  const layoutProperties = [
+    'display', 'grid-template-rows', 'grid-template-columns', 'grid-auto-rows', 'grid-auto-columns',
+    'grid-row', 'grid-column', 'align-items', 'align-content', 'justify-content',
+    'flex-direction', 'row-gap', 'column-gap', 'padding', 'text-align',
+  ];
+  const preserveLayout = (source, clone) => {
+    const layout = getComputedStyle(source);
+    for (const property of layoutProperties) clone.style.setProperty(property, layout.getPropertyValue(property));
+  };
+  preserveLayout(sourceCard, ghost);
+  [...sourceCard.children].forEach((child, index) => preserveLayout(child, ghost.children[index]));
+  const progress = sourceCard.querySelector('.batch-card-progress');
+  if (progress) preserveLayout(progress, ghost.querySelector('.batch-card-progress'));
   ghost.classList.remove('is-selected', 'is-dragging', 'is-wiggling', 'is-drop-target', 'is-swap-target', 'is-shoved-left', 'is-shoved-right');
   ghost.classList.add('is-floating-ghost');
   ghost.style.position = 'fixed';
@@ -2156,7 +2207,7 @@ function bindGlobalDrag() {
       if (!commit) return;
       if (d.batchId) {
         if (droppedOnTrash) {
-          showToast('Open the batch to manage its pieces.');
+          await confirmBatchTrash(d.batchId);
         } else if (landedTab !== d.sourceZone) {
           batchView.move(d.batchId, d.sourceZone, landedTab);
         } else if (await commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId)) {

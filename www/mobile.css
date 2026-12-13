@@ -890,6 +890,8 @@ body {
   z-index: 40;
 }
 
+.cut-card.is-dragging > * { visibility: hidden; }
+
 .cut-card-top {
   width: 100%;
   display: flex;
@@ -2435,11 +2437,16 @@ body.is-dragging-cut .drag-trash-zone {
   position: fixed;
   pointer-events: none;
   z-index: 95;
-  opacity: 0.94;
+  opacity: 1;
+  background: var(--bg-card);
   transition: none !important;
   transform-origin: center center;
   box-shadow: 0 14px 28px rgba(0, 0, 0, 0.52), 0 0 0 1px rgba(255, 255, 255, 0.14);
   will-change: transform;
+}
+
+:root[data-theme="light"] #drag-floating-ghost.is-floating-ghost {
+  box-shadow: 0 8px 18px rgba(24, 39, 46, 0.24);
 }
 
 #add-cut-modal .modal-card {
