@@ -8,6 +8,8 @@
   --ink: #f1f5f9;
   --muted: #94a3b8;
   --amber: #f59e0b;
+  --amber-ink: var(--amber);
+  --amber-chart: var(--amber);
   --sky: #38bdf8;
   --chamber-temperature: #c3f56a;
   --emerald: #34d399;
@@ -27,13 +29,15 @@
   --border: #becbd2;
   --ink: #18272e;
   --muted: #465e68;
-  --amber: #8a4b09;
+  --amber: #f6b600;
+  --amber-ink: var(--ink);
+  --amber-chart: #9c7200;
   --sky: #086c9a;
   --chamber-temperature: #377519;
   --emerald: #087754;
   --rose: #a52c46;
   --teal: #087168;
-  --add-button-ink: #fff;
+  --add-button-ink: #0b1120;
 }
 
 :root[data-theme="light"] .fridge-cabinet-shell {
@@ -54,7 +58,7 @@
 :root[data-theme="light"] :is(.btn-sky, .pill-badge.sky) { color: var(--sky); }
 :root[data-theme="light"] :is(.btn-emerald, .pill-badge.emerald) { color: var(--emerald); }
 :root[data-theme="light"] :is(.btn-danger, .pill-badge.rose, .error-banner) { color: var(--rose); }
-:root[data-theme="light"] .pill-badge.amber { color: var(--amber); }
+:root[data-theme="light"] .pill-badge.amber { color: var(--amber-ink); }
 :root[data-theme="light"] .pill-badge.teal { color: var(--teal); }
 
 .calendar-field {
@@ -173,7 +177,7 @@
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 6px;
-  color: var(--amber);
+  color: var(--amber-ink);
   font: inherit;
   font-weight: 700;
   padding: 3px 5px;
@@ -323,7 +327,7 @@ body {
 .eyebrow {
   font-size: 11px;
   letter-spacing: 0.12em;
-  color: var(--amber);
+  color: var(--amber-ink);
   font-weight: 700;
   font-family: ui-monospace, monospace;
 }
@@ -346,7 +350,7 @@ body {
   width: 50px;
   height: 50px;
   border: 3px solid var(--border);
-  border-top-color: var(--amber);
+  border-top-color: var(--amber-ink);
   border-radius: 50%;
   animation: auth-spin .8s linear infinite;
 }
@@ -616,7 +620,7 @@ body {
   background: radial-gradient(circle at 30px 50%, #121722 6px, transparent 7px), var(--amber);
 }
 
-.weight-loss[data-tone="amber"] { color: var(--amber); }
+.weight-loss[data-tone="amber"] { color: var(--amber-ink); }
 .weight-loss[data-tone="sky"] { color: var(--sky); }
 .weight-loss[data-tone="teal"] { color: var(--teal); }
 .weight-loss[data-tone="emerald"] { color: var(--emerald); }
@@ -1326,7 +1330,7 @@ body {
 .cut-weight {
   font-size: 12px;
   font-weight: 700;
-  color: var(--amber);
+  color: var(--amber-ink);
   font-family: ui-monospace, monospace;
   white-space: nowrap;
 }
@@ -1478,6 +1482,15 @@ body.is-dragging-cut .edge-guide {
   transition: transform 0.16s ease, box-shadow 0.16s ease;
 }
 
+:root[data-theme="light"] .bottom-nav {
+  background: radial-gradient(circle at 50% 20px, var(--bg-canvas) var(--add-notch-radius),
+    var(--bg-surface) calc(var(--add-notch-radius) + 1px));
+  box-shadow: none;
+}
+:root[data-theme="light"] .nav-fab-circle {
+  box-shadow: none;
+}
+
 .nav-fab-circle.is-swiping-up {
   transform: translateY(-18px) scale(1.06);
   box-shadow: 0 14px 26px rgba(245, 158, 11, 0.35);
@@ -1498,7 +1511,7 @@ body.is-dragging-cut .edge-guide {
 }
 
 .nav-tab.is-active {
-  color: var(--amber);
+  color: var(--amber-ink);
   background: rgba(245, 158, 11, 0.14);
   border-color: rgba(245, 158, 11, 0.45);
 }
@@ -1698,7 +1711,7 @@ button.cut-log-event { cursor: pointer; }
 .cut-log-marker::after { content: ''; position: absolute; top: 4px; left: calc(50% - 6px); width: 12px; height: 12px; border: 1px solid currentColor; border-radius: 50%; background: var(--bg-card); }
 .cut-log-event.is-latest .cut-log-marker::after { background: currentColor; border-color: var(--ink); }
 .cut-log-event:not([data-log-id], .is-baseline) .cut-log-marker { color: var(--sky); }
-.cut-log-event.is-fermentation:not([data-log-id]) .cut-log-marker { color: var(--amber); }
+.cut-log-event.is-fermentation:not([data-log-id]) .cut-log-marker { color: var(--amber-ink); }
 .cut-log-event.is-curing:not([data-log-id]) .cut-log-marker { color: var(--emerald); }
 .cut-log-event:not([data-log-id]) strong { font-size: 10px; }
 .cut-log-target .cut-log-marker::after { border-style: dashed; }
@@ -1755,13 +1768,13 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-point { fill: var(--chamber-temperature); }
 .cut-chart-weigh-marker { color: var(--chamber-temperature); }
 .cut-chart-weigh-marker.is-eq { color: var(--sky); }
-.cut-chart-weigh-marker.is-fermentation { color: var(--amber); }
+.cut-chart-weigh-marker.is-fermentation { color: var(--amber-chart); }
 .cut-chart-weigh-marker:is(.is-curing-hang, .is-eq-hang, .is-fermentation-hang) { color: var(--emerald); }
 .cut-chart-weigh-point { fill: var(--bg-card); stroke: currentColor; stroke-width: 1.15; }
 .cut-chart-weigh-point.is-start { stroke-dasharray: .7 1.85; stroke-linecap: round; }
 .cut-chart-weigh-center { fill: currentColor; pointer-events: none; }
 .cut-chart-weigh-marker.is-eq-hang .cut-chart-weigh-center { fill: var(--sky); }
-.cut-chart-weigh-marker.is-fermentation-hang .cut-chart-weigh-center { fill: var(--amber); }
+.cut-chart-weigh-marker.is-fermentation-hang .cut-chart-weigh-center { fill: var(--amber-chart); }
 .new-cut-icon { width: 18px; height: 18px; margin-inline-end: 6px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 #batch-dialog { width: min(94vw, 520px); }
 #batch-dialog .modal-head, #batch-actions { flex-shrink: 0; }
@@ -1788,7 +1801,7 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-rest, .cut-chart-return { stroke: var(--sky); }
 .cut-progress-chart svg .cut-chart-eq-label { fill: var(--sky); }
 .cut-chart-rest-band { fill: var(--sky); opacity: .18; }
-.cut-chart-fermentation, .cut-chart-fermentation-check { stroke: var(--amber); stroke-width: 2; fill: none; }
+.cut-chart-fermentation, .cut-chart-fermentation-check { stroke: var(--amber-chart); stroke-width: 2; fill: none; }
 .cut-chart-fermentation-check { fill: var(--bg-card); }
 .cut-chart-eq-stage { stroke: var(--sky); }
 .cut-chart-return { fill: var(--bg-card); stroke-width: 2; }
@@ -2075,7 +2088,7 @@ button.cut-log-event { cursor: pointer; }
 }
 
 .text-amber {
-  color: var(--amber);
+  color: var(--amber-ink);
 }
 
 .w-full {
@@ -2400,7 +2413,7 @@ body.is-dragging-cut .drag-trash-zone {
 .bottom-nav .nav-tab[data-nav-tab="fermentation"].is-active,
 .bottom-nav .nav-tab[data-nav-tab="fermentation"].is-drop-hot,
 .bottom-nav .nav-tab[data-nav-tab="fermentation"].is-edge-target {
-  color: var(--amber);
+  color: var(--amber-ink);
   background: rgba(245, 158, 11, 0.18);
   border-color: rgba(245, 158, 11, 0.65);
 }
@@ -2509,7 +2522,37 @@ input, textarea, select, [contenteditable="true"] {
 .cut-chart-scrubber input { display: block; width: 100%; margin: 0; min-height: 32px; accent-color: var(--chamber-temperature); touch-action: pan-y; }
 .cut-chart-cursor { stroke: var(--ink); stroke-width: .8; stroke-dasharray: 2 3; }
 .cut-chart-cursor-marker { fill: none; stroke: var(--ink); stroke-width: 1; }
-.cut-progress-chart svg.is-replaying :is(.cut-chart-forecast, .cut-chart-target-marker) { visibility: hidden; }
+.cut-progress-chart svg.is-replaying .cut-chart-target-marker:not(.is-projected) { visibility: hidden; }
 .cut-chart-unreplayed-markers { display: none; }
 .cut-progress-chart svg.is-replaying .cut-chart-unreplayed-markers { display: inline; }
 .cut-chart-unreplayed-markers circle { fill: none; stroke: var(--muted); stroke-width: 1.15; opacity: .8; }
+.inspector-stage-pill {
+  --stage-accent: var(--sky);
+  color: var(--ink);
+  border-color: var(--stage-accent);
+  background: color-mix(in srgb, var(--stage-accent) 10%, var(--bg-card));
+}
+.inspector-stage-pill[data-stage="curing"] { --stage-accent: var(--emerald); }
+.inspector-stage-pill[data-stage="fermentation"] { --stage-accent: var(--amber); }
+.inspector-stage-pill[data-stage="completed"] { --stage-accent: var(--muted); }
+.inspector-stage-pill[data-stage="mid-eq"] { --stage-dot: var(--rose); }
+.inspector-stage-pill[data-stage="post-eq"] { --stage-dot: var(--amber); }
+.inspector-stage-pill:is([data-stage="mid-eq"], [data-stage="post-eq"])::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 6px;
+  vertical-align: 1px;
+  border-radius: 50%;
+  background: var(--stage-dot);
+}
+.cut-card--fridge .cut-card-art--stack:has(.vac-baggie-frame) .cut-card-art-layer {
+  inset: 0;
+  transform: translateX(calc(var(--art-offset) * 13px));
+}
+.cut-card--fridge .cut-card-art--stack .vac-baggie-frame {
+  max-width: calc(100% - 26px);
+  background-color: var(--bg-card);
+  box-shadow: inset 0 1px 0 #ffffff46, 1px 1px 3px #0005;
+}

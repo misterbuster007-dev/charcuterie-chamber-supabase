@@ -50,7 +50,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=minute-history';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=chart-replay';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=forecast-replay';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=eq-return-forecast';
@@ -138,7 +138,7 @@ function formatShortDate(isoStr) {
 }
 
 const progressPalette = {
-  blue: [33, 150, 243],
+  blue: [66, 165, 245],
   teal: [0, 188, 212],
   green: [76, 175, 80],
   yellow: [255, 193, 7],
@@ -152,12 +152,12 @@ function blendProgress(from, to, fraction) {
 
 function weightProgressColor(loss, lower, upper) {
   const { blue, teal, green, yellow, red } = progressPalette;
-  const midpoint = (lower + upper) / 2;
+  const tealAt = lower / 3;
   if (loss > upper) return blendProgress(red, red, 0);
-  if (loss < lower) return blendProgress(blue, teal, loss / lower);
-  if (loss === midpoint) return blendProgress(green, green, 0);
-  if (loss < midpoint) return blendProgress(teal, green, (loss - lower) / (midpoint - lower));
-  return blendProgress(green, yellow, (loss - midpoint) / (upper - midpoint));
+  if (loss < tealAt) return blendProgress(blue, teal, loss / tealAt);
+  if (loss < lower) return blendProgress(teal, green, (loss - tealAt) / (lower - tealAt));
+  if (lower === upper) return blendProgress(green, green, 0);
+  return blendProgress(green, yellow, (loss - lower) / (upper - lower));
 }
 
 function timerProgressColor(percent, overdue) {
@@ -229,7 +229,7 @@ function renderCardArtwork(cuts, zone, view, percent, tone) {
     ${visible.map((cut, index) => {
       const art = zone === 'fridge' ? renderFridgeStage(cut) : zone === 'completed' ? renderCompletedStage(cut)
         : renderHangingStage(cut, index === visible.length - 1 ? ring : '');
-      return `<div class="cut-card-art-layer" style="--art-layer:${index}">${art}</div>`;
+      return `<div class="cut-card-art-layer" style="--art-layer:${index};--art-offset:${index - (visible.length - 1) / 2}">${art}</div>`;
     }).join('')}
     ${zone === 'fridge' ? ring : ''}
   </div>`;
@@ -627,8 +627,12 @@ function getBatchCardSummary(cuts, zone) {
   const today = todayIsoDate();
   const next = cuts.filter(cut => parseIsoDateOnly(cut.ready_date)).sort((a, b) => a.ready_date.localeCompare(b.ready_date))[0];
   const labels = new Set(cuts.map(cut => normalizeFridgeStatus(cut.sheet_status)));
+  const knownWeights = cuts.map(cut => getLatestCutWeight(cut, cut.logs)).filter(weight => weight > 0);
+  const totalWeight = knownWeights.reduce((total, weight) => total + weight, 0);
   return {
     date, compactDate, value: labels.size === 1 ? [...labels][0] : 'EQ',
+    totalWeight,
+    totalWeightLabel: knownWeights.length === cuts.length ? 'total' : 'logged',
     percent: next ? fridgeProgress(next, today) : null,
     tone: timerProgressColor(next ? fridgeProgress(next, today) : null, next?.ready_date < today),
     detail: next ? `${computeFridgeScheduleInfo(next, today).countdownLabel} · Due ${formatShortDate(next.ready_date)}` : '',
@@ -675,6 +679,8 @@ function renderCutsGrid() {
         <div class="cut-card-info cut-batch-info">
           ${view === 'list' ? `<div class="cut-name">${name}</div><div class="cut-meta">${label}</div>`
             : `<div class="cut-batch-summary">${pill}</div>`}
+          ${!isList && zone === 'fridge' && summary.totalWeight > 0
+            ? `<div class="cut-weight">${summary.totalWeight.toLocaleString(undefined, { maximumFractionDigits: 1 })} g ${summary.totalWeightLabel}</div>` : ''}
           ${summary.detail ? `<div class="cut-meta">${summary.detail}</div>` : ''}
           ${view === 'list' ? renderListProgress(summary.percent, summary.tone, zone) : ''}
         </div>
@@ -962,7 +968,10 @@ function renderInspectorSheet() {
   const detail = (label, value, caption = '') => `<div class="inspector-estimate"><span>${label}</span><div><strong>${value}</strong>${caption ? `<small>${caption}</small>` : ''}</div></div>`;
   const calendar = date => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   const loss = latest > 0 && cut.start_weight_g > 0 ? metrics.lossPct.toFixed(1) + '%' : '—';
-  byId('sheet-cut-badge').textContent = completed ? 'Completed' : fridge ? status : ferment ? 'Fermentation' : 'Curing';
+  const stageBadge = byId('sheet-cut-badge');
+  stageBadge.textContent = completed ? 'Completed' : fridge ? status : ferment ? 'Fermentation' : 'Curing';
+  stageBadge.dataset.stage = completed ? 'completed' : mid ? 'mid-eq' : post ? 'post-eq'
+    : fridge ? 'eq' : ferment ? 'fermentation' : 'curing';
   pull.classList.toggle('hidden', completed || mid);
   pull.querySelector('span').textContent = fridge ? 'Complete cut' : 'Pull / Complete';
   const overTarget = !cut.eq_only && metrics.lossPct > metrics.lossMax;
