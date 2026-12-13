@@ -782,6 +782,8 @@
     </form>
     <form id="chamber-settings-pairing" class="stack-gap">
       <p id="chamber-settings-connection" class="sheet-meta"></p>
+      <a class="btn-secondary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=misterbuster007-dev&amp;repository=curing-chamber-bridge&amp;category=integration" target="_blank" rel="noopener noreferrer">Install in Home Assistant Marketplace</a>
+      <p class="sheet-meta">Install the integration first, then generate a pairing code below. Marketplace may ask you to connect GitHub when adding the repository.</p>
       <label class="field-label">New Home Assistant connection name (optional)
         <input id="chamber-settings-pair-name" class="input-field" type="text" maxlength="60" placeholder="e.g. Basement">
       </label>
@@ -792,8 +794,13 @@
           <input id="chamber-settings-code" class="input-field mono" type="text" readonly autocomplete="off" spellcheck="false">
         </label>
         <button id="chamber-settings-copy" type="button" class="btn-secondary">Copy code</button>
-        <p class="sheet-meta">Enter this code in the bridge’s Open Web UI in Home Assistant. For the standalone bridge, open setup on the computer running it.</p>
-        <a class="btn-secondary" href="http://127.0.0.1:8124/" target="_blank" rel="noopener noreferrer">Open local bridge setup</a>
+        <p class="sheet-meta">In Home Assistant, open Curing Chamber Telemetry Bridge setup and paste this code. Then return here to choose your sensors.</p>
+        <a class="btn-secondary" href="https://my.home-assistant.io/redirect/config_flow_start/?domain=curing_chamber_bridge" target="_blank" rel="noopener noreferrer">Open integration setup</a>
+        <details>
+          <summary>Using an existing bridge?</summary>
+          <p class="sheet-meta">For the Supervisor add-on, paste the code in its Open Web UI. For a standalone bridge, enter it on the device running the bridge.</p>
+          <a class="btn-secondary" href="http://127.0.0.1:8124/" target="_blank" rel="noopener noreferrer">Open local bridge setup</a>
+        </details>
       </div>
       <label class="field-label">Sensor connection
         <select id="chamber-settings-source" class="input-field" required></select>
