@@ -284,16 +284,27 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     status.textContent = 'eWeLink connected. Choose your sensors below.';
   }
 
-  nativeOAuth?.addListener('ewelinkReturn', ({ state }) => {
+  function listenForEwelink(event, handler) {
+    if (!nativeOAuth) return;
+    try {
+      Promise.resolve(nativeOAuth.addListener(event, handler)).catch(error => {
+        console.warn('Could not register the eWeLink tab listener:', error);
+      });
+    } catch (error) {
+      console.warn('Could not register the eWeLink tab listener:', error);
+    }
+  }
+
+  listenForEwelink('ewelinkReturn', ({ state }) => {
     nativeReturn = state;
     openEwelinkReturn();
-  }).catch(() => { /* The browser version can still complete its own sign-in. */ });
+  });
 
-  nativeOAuth?.addListener('ewelinkTabClosed', () => {
+  listenForEwelink('ewelinkTabClosed', () => {
     if (userId && dialog.open && ewelinkStorage.getItem(ewelinkKey)) {
       status.textContent = 'eWeLink sign-in tab closed. Reopen it to try again.';
     }
-  }).catch(() => { /* An older Android shell may not support tab events. */ });
+  });
 
   window.addEventListener('hashchange', openEwelinkReturn);
   ewelink.addEventListener('click', async () => {
