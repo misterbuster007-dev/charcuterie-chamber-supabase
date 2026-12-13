@@ -2,6 +2,12 @@ import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
 
 const fiveMinutes = 300000;
+
+function historyReadingKey(readings) {
+  const published = Date.parse(readings?.publishedAt);
+  return Number.isFinite(published) ? String(Math.floor(published / 60000))
+    : readings?.temperature?.measuredAt ?? readings?.humidity?.measuredAt;
+}
 const labels = {
   temperature: { title: 'Temperature', unit: ' °C', css: '--chamber-temperature' },
   humidity: { title: 'Humidity', unit: '% RH', css: '--sky' },
@@ -434,7 +440,7 @@ export function bindSensorHistory() {
       if (!dialog.open) return;
       const readings = getReadings(zone);
       renderReadings(readings);
-      const latest = readings?.temperature?.measuredAt ?? readings?.humidity?.measuredAt;
+      const latest = historyReadingKey(readings);
       if (latest && latest !== readingKey) {
         readingKey = latest;
         maxGap = readings.interval * 1.5;
@@ -442,7 +448,7 @@ export function bindSensorHistory() {
       }
     },
     open(chamber, readings, ranges) {
-      readingKey = readings?.temperature?.measuredAt ?? readings?.humidity?.measuredAt;
+      readingKey = historyReadingKey(readings);
       maxGap = (readings?.interval ?? fiveMinutes) * 1.5;
       zone = chamber;
       days = 7;

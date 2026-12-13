@@ -49,7 +49,7 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=eq-history';
+import { bindChamberSettings } from './core/chamberSettings.js?v=minute-history';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-return-forecast';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';

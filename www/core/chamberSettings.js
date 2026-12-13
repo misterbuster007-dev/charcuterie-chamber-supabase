@@ -1,7 +1,7 @@
 import { updateChamberRanges } from './api.js?v=summary-timing';
 import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
-import { bindSensorHistory } from './sensorHistory.js?v=eq-history';
+import { bindSensorHistory } from './sensorHistory.js?v=minute-history';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
@@ -49,6 +49,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     return {
       ...readings,
       selectable: Boolean(choice),
+      publishedAt: bridge?.published_at,
       interval: bridge?.provider === 'ewelink' ? 60000 : 300000,
       isStale(kind) {
         const freshness = Date.now() - Date.parse(bridge ? bridge.published_at : readings[kind]?.measuredAt);
