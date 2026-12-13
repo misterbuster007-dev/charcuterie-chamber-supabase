@@ -3,6 +3,7 @@ import { currentBaselineLog, getCutEqRests, hasCuringBaseline, normalizeFridgeSt
 const day = 86400000;
 const markerScale = 1.3;
 let weightChartMode = "weight";
+let chartSequence = 0;
 const dateValue = value => parseIsoDateOnly(value)?.getTime();
 function stageDate(value) {
   if (!String(value ?? '').includes('T')) return dateValue(value);
@@ -257,7 +258,11 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     return [startX + dx * offset, startY + dy * offset];
   }
   const segments = [];
-  const addSegment = (a, b) => segments.push([a, b]);
+  const replaySegments = [];
+  const addSegment = (a, b, replay = true) => {
+    segments.push([a, b]);
+    if (replay) replaySegments.push([a, b]);
+  };
   let actual = '';
   let cursor = null;
   let pauseUntil = -Infinity;
@@ -268,7 +273,8 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
       const endX = x(point.time), endY = y(point.value);
       const [startX, startY] = fromRim(x(cursor.time), y(cursor.value), endX, endY,
         cursor === logged[0] ? firstRadius : 0);
-      addSegment([startX, startY], [endX, endY]);
+      addSegment([startX, startY], [endX, endY], false);
+      replaySegments.push([[x(cursor.time), y(cursor.value)], [endX, endY]]);
       actual += `M${startX} ${startY}L${endX} ${endY}`;
     }
     cursor = point;
@@ -291,12 +297,11 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     x: (x(rest.start) + x(rest.end)) / 2,
     y: y(rest.value) - 10,
   }));
-  const pauses = rests.map((rest, index) => {
+  const pauses = rests.map(rest => {
     const start = x(rest.start), end = x(rest.end), height = y(rest.value);
-    const label = restLabels[index];
     addSegment([start, height], [end, height]);
     return `<rect class="cut-chart-rest-band" x="${start}" y="12" width="${Math.max(1, end - start)}" height="${plotBottom - 12}"/>
-      <text class="cut-chart-eq-label" x="${label.x}" y="${label.y}" text-anchor="middle">EQ rest</text>
+
       <path class="cut-chart-rest" d="M${start} ${height}H${end}"/><circle class="cut-chart-return" cx="${end}" cy="${height}" r="${transitionRadius}"><title>${rest.returned ? 'Returned' : 'Scheduled return'} · ${shortDate(rest.end)}</title></circle>`;
   }).join('');
   const targetTime = reachedOn ?? (finish > (hasStage ? stageEnd : origin.time) ? finish : null);
@@ -312,7 +317,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     if (distance <= targetRadius + originRadius + 1) return '';
     const ratio = 1 - (targetRadius + 1) / distance;
     const [startX, startY] = fromRim(fromX, fromY, targetX, targetY, originRadius);
-    addSegment([startX, startY], [targetX, targetY]);
+    addSegment([startX, startY], [targetX, targetY], false);
     return `<path class="${classes}" d="M${startX} ${startY}L${fromX + dx * ratio} ${fromY + dy * ratio}"/>`;
   };
   const forecastRadius = origin === logged[0] ? firstRadius : origin === latest ? currentRadius : transitionRadius;
@@ -337,7 +342,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     ...(hasStage ? [{ start: stageStart, end: stageEnd, weight: stageWeight }] : [])]) {
     addSegment([x(stage.start), y(stage.weight)], [x(stage.end), y(stage.weight)]);
   }
-  if (hasTarget) addSegment([52, targetY], [targetX, targetY]);
+  if (hasTarget) addSegment([52, targetY], [targetX, targetY], false);
   const scheduleTicks = Array.from({ length: tickCount }, (_, i) => firstTime + dateSpan * i / (tickCount - 1));
   const axisTimes = hasStage && finish > stageEnd
     ? [...scheduleTicks.filter((time, index) => time === stageEnd ||
@@ -415,7 +420,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
       ${target ? '' : `<path class="cut-chart-leader" d="M${px} ${py}L${tipX} ${tipY}"/>`}
       ${target ? `<rect x="${left}" y="${top}" width="${width}" height="${height}" rx="5"/>`
         : `<path class="cut-chart-bubble" d="${outline}"/>`}
-      <text x="${spot.left + width / 2}" y="${spot.top + 11}" text-anchor="middle">${weight(point.value)}</text>
+      <text x="${spot.left + width / 2}" y="${spot.top + 11}" text-anchor="middle">${point.approximate ? '≈ ' : ''}${weight(point.value)}</text>
       <text x="${spot.left + width / 2}" y="${spot.top + 23}" text-anchor="middle">${point.label}</text>
       ${target || dragging ? `<text x="${spot.left + width / 2}" y="${spot.top + 34}" text-anchor="middle">${dragging ? point.loss : point.date || metrics.targetLossPct + '% loss'}</text>` : ''}
     </g>`;
@@ -424,16 +429,30 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const labels = [...callouts].reverse().map(point => drawCallout(point, placed)).join('');
   const title = isPostCure ? 'Weight history &amp; Post-cure EQ'
     : hasStage ? fermentation.eq ? 'EQ schedule' : 'Fermentation &amp; weight target' : 'Weight history';
-  const readings = logged;
+  const now = Date.now();
+  const replayEnd = Math.max(latest.time, ...prior.map(stage => stage.end),
+    ...rests.map(rest => rest.returned ? rest.end : Math.min(now, rest.end)),
+    ...(hasStage ? [Math.min(now, stageEnd)] : []),
+    ...(postCure ? [postCure.completed ? postCure.end : Math.min(now, postCure.end)] : []));
+  const replaySpan = replayEnd - firstTime;
+  const clipId = 'cut-chart-replay-' + ++chartSequence;
+  const replayPath = replaySegments.filter(([start, end]) => end[0] > start[0])
+    .sort(([a], [b]) => a[0] - b[0]);
   container.innerHTML = `<div class="cut-chart-header"><h3>${title}</h3>
     ${baseline > 0 ? `<div class="cut-chart-modes" role="group" aria-label="Chart view">
       <button type="button" data-chart-mode="weight" aria-pressed="${!lossMode}">Weight</button>
       <button type="button" data-chart-mode="loss" aria-pressed="${lossMode}">% Loss</button>
     </div>` : ''}</div><svg viewBox="0 0 360 ${axisY + 18}" role="img" aria-label="${lossMode ? 'Percentage lost' : 'Weight history'} and scheduled stages">
-    ${grid}${dates}<path class="cut-chart-axis" d="M52 12V${axisBottom}H347"/>${pauses}${hasTarget ? `<path class="cut-chart-target" d="M52 ${targetY}H${targetX - targetRadius}"/>` : ''}
-    ${stage}${previousStage}${postStage}<path class="cut-chart-actual" d="${actual}"/>${forecast}
+    <defs><clipPath id="${clipId}"><rect x="0" y="0" width="360" height="${axisY + 18}"/></clipPath></defs>
+    ${grid}${dates}<path class="cut-chart-axis" d="M52 12V${axisBottom}H347"/>${hasTarget ? `<path class="cut-chart-target" d="M52 ${targetY}H${targetX - targetRadius}"/>` : ''}
+    <g class="cut-chart-unreplayed-markers" aria-hidden="true"></g>
+    <g class="cut-chart-replay-path" clip-path="url(#${clipId})">
+    ${pauses}${stage}${previousStage}${postStage}<path class="cut-chart-actual" d="${actual}"/>${forecast}
+    </g>
+    ${restLabels.map(label => `<text class="cut-chart-eq-label" x="${label.x}" y="${label.y}" text-anchor="middle">EQ rest</text>`).join('')}
     <g class="cut-chart-static-labels">${labels}</g>
     ${showTargetBox ? `<g class="cut-chart-callout cut-chart-target-marker"><circle class="cut-chart-target-point" cx="${targetX}" cy="${targetY}" r="${targetRadius}"/></g>` : ''}
+    <g class="cut-chart-replay-markers">
     ${prior.filter((item, index) => !logged.some(point => point.time === item.start && point.value === item.weight)
       && !prior.slice(index + 1).some(later => later.start === item.start && later.weight === item.weight))
       .map(stage => drawWeightMarker(stage.start, stage.weight, 'is-stage-entry', stage.eq ? 'eq' : 'fermentation',
@@ -446,12 +465,13 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
         index ? current ? 3.2 : 1.65 : firstStage ? 2.4 : 0,
         `${shortDate(point.time)}: ${weight(point.value)}`);
     }).join('')}
+    </g>
     ${reachedOn != null ? `<g class="cut-chart-callout cut-chart-target-marker"><title>Target reached · ${shortDate(targetTime)}</title>
       ${reachedMarkerY === targetY ? '' : `<path class="cut-chart-leader" d="M${targetX} ${targetY + 6}V${reachedMarkerY - targetRadius}"/>`}
       <circle class="cut-chart-target-point is-reached" cx="${targetX}" cy="${reachedMarkerY}" r="${targetRadius}"/>
       <path class="cut-chart-target-check" d="M${targetX - 2.6} ${reachedMarkerY}l1.75 1.75 3.45 -3.5"/></g>` : ''}
     <g class="cut-chart-selection" aria-hidden="true"></g>
-  </svg>${readings.length ? `<div class="cut-chart-scrubber"><input type="range" aria-label="Inspect weigh-ins" min="0" max="${readings.length - 1}" value="${readings.length - 1}"></div>` : ''}`;
+  </svg>${replaySpan > 0 ? `<div class="cut-chart-scrubber"><input type="range" aria-label="Replay weight history by date" min="0" max="1000" value="0"></div>` : ''}`;
   for (const button of container.querySelectorAll('[data-chart-mode]')) {
     button.addEventListener('click', () => {
       const stageEstimate = container.querySelector(':scope > .inspector-estimate');
@@ -465,21 +485,55 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   if (!scrubber) return;
   const staticLabels = container.querySelector('.cut-chart-static-labels');
   const selection = container.querySelector('.cut-chart-selection');
+  const clip = container.querySelector('clipPath rect');
+  const svg = container.querySelector('svg');
+  const pendingMarkers = container.querySelector('.cut-chart-unreplayed-markers');
+  const coloredMarkers = container.querySelector('.cut-chart-replay-markers');
+  for (const point of svg.querySelectorAll('.cut-chart-return, .cut-chart-fermentation-check')) {
+    coloredMarkers.append(point);
+  }
+  const markers = [...coloredMarkers.children].map(element => {
+    const point = element.querySelector('.cut-chart-weigh-point') ?? element;
+    const placeholder = document.createElementNS(svg.namespaceURI, 'circle');
+    for (const attribute of ['cx', 'cy', 'r']) placeholder.setAttribute(attribute, point.getAttribute(attribute));
+    pendingMarkers.append(placeholder);
+    return { element, placeholder, x: Number(point.getAttribute('cx')) };
+  });
   function selectReading() {
-    const reading = readings[Number(scrubber.value)];
-    if (!reading) return;
-    const label = shortDate(dateValue(reading.log?.logged_date) ?? reading.time);
-    const loss = lossAt(reading.value).toFixed(1) + '% lost';
+    const time = firstTime + replaySpan * Number(scrubber.value) / 1000;
+    const exact = logged.findLast(point => Math.abs(point.time - time) <= replaySpan / 2000);
+    const cursorX = x(time);
+    const segment = replayPath.findLast(([start, end]) => cursorX >= start[0] && cursorX <= end[0]);
+    const previous = logged.findLast(point => point.time <= time);
+    const firstValue = prior[0]?.weight ?? logged[0].value;
+    const cursorY = exact ? y(exact.value) : segment
+      ? segment[0][1] + (segment[1][1] - segment[0][1]) * (cursorX - segment[0][0]) / (segment[1][0] - segment[0][0])
+      : y(previous?.value ?? firstValue);
+    const unit = low + (dataBottom - cursorY) / (dataBottom - 12) * (high - low);
+    const value = exact?.value ?? (lossMode ? baseline * (1 - unit / 100) : unit);
+    const label = shortDate(time);
+    const loss = lossAt(value).toFixed(1) + '% lost';
     staticLabels.style.display = 'none';
-    scrubber.setAttribute('aria-valuetext', [label, weight(reading.value), loss].join(', '));
-    const cursorX = x(reading.time), cursorY = y(reading.value);
+    svg.classList.add('is-replaying');
+    clip.setAttribute('width', cursorX);
+    for (const marker of markers) {
+      const ahead = marker.x > cursorX;
+      marker.element.style.visibility = ahead ? 'hidden' : '';
+      marker.placeholder.style.visibility = ahead ? 'visible' : 'hidden';
+    }
+    scrubber.setAttribute('aria-valuetext', [label, exact ? weight(value) : 'Approx. ' + weight(value), loss].join(', '));
     selection.innerHTML = `<path class="cut-chart-cursor" d="M${cursorX} 12V${plotBottom}"/>
-      <circle class="cut-chart-cursor-marker" cx="${cursorX}" cy="${cursorY}" r="9"/>
-      ${drawCallout({ ...reading, label, loss, kind: 'selected' }, [])}`;
+      <circle class="cut-chart-cursor-marker" cx="${cursorX}" cy="${cursorY}" r="6"/>
+      ${drawCallout({ time, value, label, loss, kind: 'selected', approximate: !exact }, [])}`;
   }
   function releaseReading() {
     staticLabels.style.display = '';
+    svg.classList.remove('is-replaying');
+    clip.setAttribute('width', 360);
+    for (const marker of markers) marker.element.style.visibility = '';
     selection.replaceChildren();
+    scrubber.value = '0';
+    scrubber.removeAttribute('aria-valuetext');
   }
   scrubber.addEventListener('pointerdown', selectReading);
   scrubber.addEventListener('input', selectReading);
