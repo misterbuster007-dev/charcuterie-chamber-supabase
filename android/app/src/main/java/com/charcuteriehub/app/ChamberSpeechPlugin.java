@@ -1,4 +1,4 @@
-package com.oleg.curingchamber;
+package com.charcuteriehub.app;
 
 import android.Manifest;
 import android.content.Intent;

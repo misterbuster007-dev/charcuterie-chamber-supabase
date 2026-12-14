@@ -1,4 +1,4 @@
-package com.oleg.curingchamber;
+package com.charcuteriehub.app;
 
 import android.app.Activity;
 import android.content.ClipData;

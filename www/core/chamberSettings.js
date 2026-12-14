@@ -313,8 +313,13 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     try {
       const startingUser = userId;
       const startingZone = zone.value;
+      let returnTo = nativeOAuth ? 'android' : 'web';
+      if (typeof nativeOAuth?.getReturnTarget === 'function') {
+        const target = await nativeOAuth.getReturnTarget().catch(() => null);
+        if (target?.target === 'android-charcuterie-hub') returnTo = target.target;
+      }
       const { data, error } = await supabase.functions.invoke('ewelink-oauth', {
-        body: { returnTo: nativeOAuth ? 'android' : 'web' },
+        body: { returnTo },
       });
       if (startingUser !== userId) throw new Error('Your sign-in changed. Open Chamber settings and try again.');
       if (error || !data?.url) throw new Error('Could not start eWeLink sign-in.');

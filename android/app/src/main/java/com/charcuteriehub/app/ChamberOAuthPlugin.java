@@ -1,4 +1,4 @@
-package com.oleg.curingchamber;
+package com.charcuteriehub.app;
 
 import android.content.Intent;
 import android.net.Uri;
@@ -10,7 +10,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 @CapacitorPlugin(name = "ChamberOAuth")
 public class ChamberOAuthPlugin extends Plugin {
-    static final String RETURN_SCHEME = "com.oleg.curingchamber";
+    static final String RETURN_SCHEME = "com.charcuteriehub.app";
+
+    @PluginMethod
+    public void getReturnTarget(PluginCall call) {
+        call.resolve(new JSObject().put("target", "android-charcuterie-hub"));
+    }
 
     @Override
     public void load() {
