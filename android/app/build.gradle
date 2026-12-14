@@ -7,6 +7,7 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def uploadKeystore = providers.environmentVariable('CHARCUTERIE_UPLOAD_KEYSTORE').orNull
+def closedTestBuild = providers.gradleProperty('charcuterieClosedTest').isPresent()
 
 android {
     namespace = "com.charcuteriehub.app"
@@ -37,7 +38,7 @@ android {
     buildTypes {
         release {
             if (uploadKeystore) signingConfig signingConfigs.upload
-            minifyEnabled true
+            minifyEnabled !closedTestBuild
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
