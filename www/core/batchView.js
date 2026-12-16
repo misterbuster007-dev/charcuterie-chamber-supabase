@@ -360,7 +360,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     } else if (stageEdit) body.append(lo.wrapper, hi.wrapper);
     const boxes = stageEdit ? members(id, zone).map(cut => checkbox(cut)) : [];
     body.append(...boxes.map(row => row.label));
-    actions.append(button('Back', () => open(id, zone)), button('Save edits', () => save(async () => {
+    actions.append(button('Save edits', () => save(async () => {
       if (!name.input.value.trim()) throw new Error('Enter a batch name.');
       const selected = boxes.filter(row => row.check.checked && !row.check.disabled);
       const changeTarget = lo.input.value !== '' || hi.input.value !== '';
@@ -473,7 +473,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         notify(`Moved ${selected.length} of ${cuts.length} pieces to ${chambers[destinationField.value]}.`);
       }, `Moving ${selected.length} ${selected.length === 1 ? 'piece' : 'pieces'}…`);
     }, true);
-    actions.append(button('Cancel', () => { if (!busy) dialog.close(); }), submit);
+    actions.append(submit);
     function updateCount() {
       const count = rows.filter(row => row.check.checked && !row.check.disabled).length;
       submit.disabled = !count || !destinationField.value;
