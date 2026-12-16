@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-7';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-8';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -1402,13 +1402,10 @@ function closeInspectorSheet(animated = true) {
 function dismissInspectorSheet(animated = true) {
   const reopen = returnToBatch;
   returnToBatch = null;
+  const animate = reopen ? false : animated;
   if (reopen && history.state?.batchInspector) history.back();
-  closeInspectorSheet(animated);
-  if (reopen) {
-    const run = () => reopen();
-    if (animated) setTimeout(run, 230);
-    else run();
-  }
+  closeInspectorSheet(animate);
+  if (reopen) reopen();
 }
 
 function openAddCutModal() {
@@ -2746,11 +2743,11 @@ function bindUIEvents() {
       if (!returnToCut) return;
       const reopen = returnToCut;
       returnToCut = null;
-      setTimeout(() => reopen(), 60);
+      reopen();
     },
   });
   window.addEventListener('popstate', () => {
-    if (returnToBatch && !history.state?.batchInspector) closeInspectorSheet(true);
+    if (returnToBatch && !history.state?.batchInspector) dismissInspectorSheet(true);
   });
   ensureBottomNavFourthTab();
   removeCompletedAccordionFromSheet();
