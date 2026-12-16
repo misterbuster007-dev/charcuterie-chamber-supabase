@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-12';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-13';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -67,9 +67,10 @@ let chamberSettings;
 let notifications;
 let chamberView;
 let batchView;
-let returnToBatch;
-let returnToCut = null;
-let returnToAccountMenu = null;
+const viewStack = [];
+function pushView(restore) { viewStack.push(restore); }
+function popView() { const restore = viewStack.pop(); if (restore) restore(); }
+function hasView() { return viewStack.length > 0; }
 let recipeTools;
 
 const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing', 'completed'];
@@ -1034,7 +1035,7 @@ function bindCardPressGestures(card, cutId) {
     }
     state.selectedCutId = cutId;
     gridHighlightSelected(cutId);
-    returnToBatch = null;
+    viewStack.length = 0;
     openInspectorSheet();
   });
   if (batchId) card.addEventListener('keydown', event => {
@@ -1350,7 +1351,7 @@ function switchToTabWithDirection(nextTab, explicitDir = null) {
 
 function setActiveTab(tab) {
   if (tab === 'inspector') {
-    returnToBatch = null;
+    viewStack.length = 0;
     openInspectorSheet();
     return;
   }
@@ -1379,9 +1380,6 @@ function closeInspectorSheet(animated = true) {
   const sheet = document.getElementById('inspector-sheet');
   const panel = sheet?.querySelector('.sheet-panel');
   if (!sheet || sheet.classList.contains('hidden')) return;
-  const reopenBatch = returnToBatch;
-  returnToBatch = null;
-  if (reopenBatch && history.state?.batchInspector) history.back();
   state.sheetSwipe = null;
   if (panel) panel.style.transform = '';
 
@@ -1401,12 +1399,14 @@ function closeInspectorSheet(animated = true) {
 }
 
 function dismissInspectorSheet(animated = true) {
-  const reopen = returnToBatch;
-  returnToBatch = null;
-  const animate = reopen ? false : animated;
-  if (reopen && history.state?.batchInspector) history.back();
+  const reopen = hasView() ? viewStack[viewStack.length - 1] : null;
+  // Only pop if this inspector instance owns a restore entry.
+  const ownsRestore = reopen !== null;
+  const animate = ownsRestore ? false : animated;
+  if (ownsRestore && history.state?.batchInspector) history.back();
+  if (ownsRestore) viewStack.pop();
   closeInspectorSheet(animate);
-  if (reopen) reopen();
+  if (ownsRestore && reopen) reopen();
 }
 
 function openAddCutModal() {
@@ -2730,25 +2730,22 @@ function bindUIEvents() {
       switchToTabWithDirection(cut.status === 'completed' ? 'completed' : cut.zone);
       state.selectedCutId = cut.id;
       gridHighlightSelected(cut.id);
-      returnToCut = null;
-      returnToBatch = () => {
+      pushView(() => {
         switchToTabWithDirection(sourceTab);
         reopenBatch();
-      };
+      });
       history.pushState({ ...history.state, batchInspector: true }, '');
       openInspectorSheet();
     },
     notify: showToast,
     renderPieceCard: (cut, options) => renderBatchPieceCard(cut, options),
     onDismiss: () => {
-      if (!returnToCut) return;
-      const reopen = returnToCut;
-      returnToCut = null;
-      reopen();
+      if (!hasView()) return;
+      popView();
     },
   });
   window.addEventListener('popstate', () => {
-    if (returnToBatch && !history.state?.batchInspector) dismissInspectorSheet(true);
+    if (hasView() && !history.state?.batchInspector) dismissInspectorSheet(true);
   });
   ensureBottomNavFourthTab();
   removeCompletedAccordionFromSheet();
@@ -2827,14 +2824,14 @@ function bindUIEvents() {
       if (cutId && state.cuts.some(cut => cut.id === cutId && cut.zone === zone && cut.status === 'active')) {
         state.selectedCutId = cutId;
         gridHighlightSelected(cutId);
-        returnToBatch = null;
+        viewStack.length = 0;
         openInspectorSheet();
       }
     },
   });
   bindDialogBackdrop(notifications.dialog);
   document.getElementById('btn-notifications').addEventListener('click', () => {
-    returnToAccountMenu = () => accountMenu.showModal();
+    pushView(() => accountMenu.showModal());
     accountMenu.close();
     notifications.open();
   });
@@ -2855,7 +2852,7 @@ function bindUIEvents() {
     }
   });
   document.getElementById('btn-chamber-settings').addEventListener('click', () => {
-    returnToAccountMenu = () => accountMenu.showModal();
+    pushView(() => accountMenu.showModal());
     accountMenu.close();
     chamberSettings.open();
   });
@@ -2877,10 +2874,8 @@ function bindUIEvents() {
   bindDialogBackdrop(deleteAccountDialog);
   for (const child of [document.getElementById('chamber-settings'), document.getElementById('notifications'), addEmailDialog, deleteAccountDialog]) {
     child.addEventListener('close', () => {
-      if (!returnToAccountMenu) return;
-      const reopen = returnToAccountMenu;
-      returnToAccountMenu = null;
-      reopen();
+      if (!hasView()) return;
+      popView();
     });
   }
   for (const dialog of [addEmailDialog, deleteAccountDialog]) {
@@ -2890,7 +2885,7 @@ function bindUIEvents() {
   const accountKind = document.getElementById('account-kind');
   const addEmailButton = document.getElementById('btn-add-email');
   document.getElementById('btn-account').addEventListener('click', () => {
-    returnToAccountMenu = null;
+    viewStack.length = 0;
     const guest = isGuestUser();
     accountEmail.textContent = guest ? 'Guest workspace' : (state.session?.user?.email || '');
     accountKind.textContent = guest
@@ -2904,7 +2899,7 @@ function bindUIEvents() {
   const addEmailStatus = document.getElementById('add-email-status');
   const addEmailSubmit = document.getElementById('add-email-submit');
   addEmailButton.addEventListener('click', () => {
-    returnToAccountMenu = () => accountMenu.showModal();
+    pushView(() => accountMenu.showModal());
     accountMenu.close();
     addEmailForm.reset();
     addEmailStatus.textContent = '';
@@ -2944,7 +2939,7 @@ function bindUIEvents() {
   };
   deleteInput.addEventListener('input', updateDeleteConfirm);
   document.getElementById('btn-delete-account').addEventListener('click', () => {
-    returnToAccountMenu = () => accountMenu.showModal();
+    pushView(() => accountMenu.showModal());
     accountMenu.close();
     deleteInput.value = '';
     deleteStatus.textContent = '';
@@ -2963,7 +2958,7 @@ function bindUIEvents() {
     try {
       await deleteAccount();
       await clearLocalSession().catch(() => {});
-      returnToAccountMenu = null;
+      viewStack.length = 0;
       deleteAccountDialog.close();
       await syncAuthScreen(null);
       setAuthStage();
@@ -2980,7 +2975,7 @@ function bindUIEvents() {
   signOutButton.addEventListener('click', async () => {
     signOutButton.disabled = true;
     try {
-      returnToAccountMenu = null;
+      viewStack.length = 0;
       await signOut();
       accountMenu.close();
     } catch (error) {
@@ -3302,13 +3297,13 @@ function bindUIEvents() {
   document.getElementById('btn-sheet-open-batch')?.addEventListener('click', () => {
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
     if (!cut?.batch_id) return;
-    returnToBatch = null;
     const cutId = cut.id;
-    returnToCut = () => {
+    viewStack.pop();
+    pushView(() => {
       state.selectedCutId = cutId;
       gridHighlightSelected(cutId);
       openInspectorSheet();
-    };
+    });
     if (history.state?.batchInspector) history.back();
     closeInspectorSheet(false);
     batchView.open(cut.batch_id, state.activeTab);
