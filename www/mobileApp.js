@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-14';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-15';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -2973,6 +2973,12 @@ function bindUIEvents() {
 
   const signOutButton = document.getElementById('btn-sign-out');
   signOutButton.addEventListener('click', async () => {
+    const confirmed = await openConfirmModal({
+      title: 'Sign out',
+      message: 'Sign out of this account on this device?',
+      confirmLabel: 'Sign out',
+    });
+    if (!confirmed) return;
     signOutButton.disabled = true;
     try {
       viewStack.length = 0;
