@@ -1798,8 +1798,25 @@ button.cut-log-event { cursor: pointer; }
 #batch-dialog .modal-head, #batch-actions { flex-shrink: 0; }
 #batch-dialog .modal-head { position: relative; justify-content: space-between; }
 #batch-dialog .modal-title { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 0; }
-#batch-dialog .modal-head > .inspector-cut-actions,
-#batch-dialog .modal-head > #batch-close { z-index: 2; }
+#batch-dialog .modal-head {
+  position: relative;
+  min-height: 44px;
+  justify-content: center;
+}
+#batch-dialog .modal-head > .inspector-cut-actions {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+}
+#batch-dialog .modal-head > #batch-close {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 5;
+}
 #batch-body { min-height: 0; overflow-y: auto; }
 .batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
 .batch-piece-list button { text-align: left; }
