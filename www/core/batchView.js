@@ -55,6 +55,7 @@ function completedTargetReached(cut, zone) {
 export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, openCut, notify, renderPieceCard, onDismiss }) {
   const dialog = document.getElementById('batch-dialog');
   const title = document.getElementById('batch-title');
+  const subtitle = document.getElementById('batch-subtitle');
   const body = document.getElementById('batch-body');
   const actions = document.getElementById('batch-actions');
   const status = document.getElementById('batch-status');
@@ -131,7 +132,16 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog && !busy) closeButton.click();
   });
+  dialog.addEventListener('close', () => {
+    if (batchCutActions) batchCutActions.open = false;
+  });
+  document.addEventListener('click', (event) => {
+    if (batchCutActions && batchCutActions.open && !batchCutActions.contains(event.target)) {
+      batchCutActions.open = false;
+    }
+  });
   closeButton.addEventListener('click', () => {
+    if (batchCutActions) batchCutActions.open = false;
     if (busy) return;
     if (!inMain && mainView) {
       open(mainView.id, mainView.zone, mainView.sourceZone);
@@ -174,11 +184,15 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     inMain = true;
     currentView = { id, zone, sourceZone };
     mainView = currentView;
+    if (batchCutActions) batchCutActions.open = false;
     const all = members(id);
     const cuts = members(id, zone);
     if (batchCutActions) batchCutActions.style.display = all.length ? '' : 'none';
     show(all[0]?.batch_name || 'Batch');
-    if (zone) body.append(chambers[zone] || zone);
+    if (subtitle) {
+      subtitle.textContent = zone ? (chambers[zone] || zone) : '';
+      subtitle.style.display = zone ? '' : 'none';
+    }
     const list = document.createElement('div');
     list.className = 'batch-piece-list';
     for (const cut of cuts) {

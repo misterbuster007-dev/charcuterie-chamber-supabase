@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Hub</title>
-  <link rel="stylesheet" href="./mobile.css?v=batch-mode-23" />
+  <link rel="stylesheet" href="./mobile.css?v=batch-mode-24" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -801,7 +801,10 @@
           <button id="btn-batch-delete" type="button" class="btn-danger">Delete pieces</button>
         </div>
       </details>
-      <h2 id="batch-title" class="modal-title">Batch</h2>
+      <div class="batch-title-block">
+        <h2 id="batch-title" class="modal-title">Batch</h2>
+        <p id="batch-subtitle" class="sheet-meta batch-subtitle"></p>
+      </div>
       <button id="batch-close" class="icon-btn-muted" type="button" aria-label="Close batch">✕</button>
     </div>
     <div id="batch-body" class="stack-gap"></div>
@@ -1081,6 +1084,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=batch-mode-23"></script>
+  <script type="module" src="./mobileApp.js?v=batch-mode-24"></script>
 </body>
 </html>

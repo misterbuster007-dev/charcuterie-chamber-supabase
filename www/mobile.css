@@ -1797,7 +1797,20 @@ button.cut-log-event { cursor: pointer; }
 #batch-dialog { width: min(94vw, 520px); }
 #batch-dialog .modal-head, #batch-actions { flex-shrink: 0; }
 #batch-dialog .modal-head { position: relative; justify-content: space-between; }
-#batch-dialog .modal-title { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 0; }
+#batch-dialog .modal-title { white-space: nowrap; }
+#batch-dialog .batch-title-block {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  z-index: 0;
+}
+#batch-dialog .batch-subtitle {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
 #batch-dialog .modal-head {
   position: relative;
   min-height: 44px;
