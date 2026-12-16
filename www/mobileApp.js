@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-5';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-6';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -69,6 +69,7 @@ let chamberView;
 let batchView;
 let returnToBatch;
 let returnToCut = null;
+let returnToAccountMenu = null;
 let recipeTools;
 
 const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing', 'completed'];
@@ -2834,6 +2835,7 @@ function bindUIEvents() {
   });
   bindDialogBackdrop(notifications.dialog);
   document.getElementById('btn-notifications').addEventListener('click', () => {
+    returnToAccountMenu = () => accountMenu.showModal();
     accountMenu.close();
     notifications.open();
   });
@@ -2854,6 +2856,7 @@ function bindUIEvents() {
     }
   });
   document.getElementById('btn-chamber-settings').addEventListener('click', () => {
+    returnToAccountMenu = () => accountMenu.showModal();
     accountMenu.close();
     chamberSettings.open();
   });
@@ -2873,6 +2876,14 @@ function bindUIEvents() {
   const deleteAccountDialog = document.getElementById('delete-account-dialog');
   bindDialogBackdrop(addEmailDialog);
   bindDialogBackdrop(deleteAccountDialog);
+  for (const child of [document.getElementById('chamber-settings'), document.getElementById('notifications'), addEmailDialog, deleteAccountDialog]) {
+    child.addEventListener('close', () => {
+      if (!returnToAccountMenu) return;
+      const reopen = returnToAccountMenu;
+      returnToAccountMenu = null;
+      reopen();
+    });
+  }
   for (const dialog of [addEmailDialog, deleteAccountDialog]) {
     dialog.addEventListener('cancel', event => { if (state.authInProgress) event.preventDefault(); });
   }
@@ -2893,6 +2904,7 @@ function bindUIEvents() {
   const addEmailStatus = document.getElementById('add-email-status');
   const addEmailSubmit = document.getElementById('add-email-submit');
   addEmailButton.addEventListener('click', () => {
+    returnToAccountMenu = () => accountMenu.showModal();
     accountMenu.close();
     addEmailForm.reset();
     addEmailStatus.textContent = '';
@@ -2932,6 +2944,7 @@ function bindUIEvents() {
   };
   deleteInput.addEventListener('input', updateDeleteConfirm);
   document.getElementById('btn-delete-account').addEventListener('click', () => {
+    returnToAccountMenu = () => accountMenu.showModal();
     accountMenu.close();
     deleteInput.value = '';
     deleteStatus.textContent = '';
@@ -2950,6 +2963,7 @@ function bindUIEvents() {
     try {
       await deleteAccount();
       await clearLocalSession().catch(() => {});
+      returnToAccountMenu = null;
       deleteAccountDialog.close();
       await syncAuthScreen(null);
       setAuthStage();
@@ -2966,6 +2980,7 @@ function bindUIEvents() {
   signOutButton.addEventListener('click', async () => {
     signOutButton.disabled = true;
     try {
+      returnToAccountMenu = null;
       await signOut();
       accountMenu.close();
     } catch (error) {
