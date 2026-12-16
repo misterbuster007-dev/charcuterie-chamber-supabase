@@ -52,7 +52,7 @@ function completedTargetReached(cut, zone) {
   return false;
 }
 
-export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, openCut, notify, renderPieceCard }) {
+export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, openCut, notify, renderPieceCard, onDismiss }) {
   const dialog = document.getElementById('batch-dialog');
   const title = document.getElementById('batch-title');
   const body = document.getElementById('batch-body');
@@ -106,8 +106,15 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       dialog.removeAttribute('aria-busy');
     }
   }
-  closeButton.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
+  closeButton.addEventListener('click', () => {
+    if (busy) return;
+    dialog.close();
+    onDismiss?.();
+  });
+  dialog.addEventListener('cancel', event => {
+    if (busy) { event.preventDefault(); return; }
+    onDismiss?.();
+  });
 
   function open(id, zone, sourceZone = zone ?? getActiveZone()) {
     const all = members(id);

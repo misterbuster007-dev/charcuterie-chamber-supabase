@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-4';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-5';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -68,6 +68,7 @@ let notifications;
 let chamberView;
 let batchView;
 let returnToBatch;
+let returnToCut = null;
 let recipeTools;
 
 const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing', 'completed'];
@@ -1026,6 +1027,7 @@ function bindCardPressGestures(card, cutId) {
     if (Date.now() < state.suppressClickUntil) return;
     if (state.drag) return;
     if (batchId) {
+      returnToCut = null;
       batchView.open(batchId, sourceZone);
       return;
     }
@@ -1396,6 +1398,18 @@ function closeInspectorSheet(animated = true) {
   }, 210);
 }
 
+function dismissInspectorSheet(animated = true) {
+  const reopen = returnToBatch;
+  returnToBatch = null;
+  if (reopen && history.state?.batchInspector) history.back();
+  closeInspectorSheet(animated);
+  if (reopen) {
+    const run = () => reopen();
+    if (animated) setTimeout(run, 230);
+    else run();
+  }
+}
+
 function openAddCutModal() {
   clearTimeout(state.addModalCloseTimer);
   state.addModalCloseTimer = null;
@@ -1708,7 +1722,7 @@ function bindSheetSwipeToClose() {
     const { draggingDown, deltaY } = state.sheetSwipe;
     state.sheetSwipe = null;
     if (draggingDown && deltaY > 95) {
-      closeInspectorSheet(true);
+      dismissInspectorSheet(true);
     } else {
       panel.style.transform = '';
     }
@@ -2717,6 +2731,7 @@ function bindUIEvents() {
       switchToTabWithDirection(cut.status === 'completed' ? 'completed' : cut.zone);
       state.selectedCutId = cut.id;
       gridHighlightSelected(cut.id);
+      returnToCut = null;
       returnToBatch = () => {
         switchToTabWithDirection(sourceTab);
         reopenBatch();
@@ -2726,6 +2741,12 @@ function bindUIEvents() {
     },
     notify: showToast,
     renderPieceCard: (cut, options) => renderBatchPieceCard(cut, options),
+    onDismiss: () => {
+      if (!returnToCut) return;
+      const reopen = returnToCut;
+      returnToCut = null;
+      setTimeout(() => reopen(), 60);
+    },
   });
   window.addEventListener('popstate', () => {
     if (returnToBatch && !history.state?.batchInspector) closeInspectorSheet(true);
@@ -2959,9 +2980,9 @@ function bindUIEvents() {
     btn.addEventListener('click', () => setActiveTab(btn.getAttribute('data-nav-tab')));
   });
 
-  document.getElementById('btn-close-inspector-sheet').addEventListener('click', () => closeInspectorSheet(true));
+  document.getElementById('btn-close-inspector-sheet').addEventListener('click', () => dismissInspectorSheet(true));
   document.getElementById('inspector-sheet').addEventListener('click', (e) => {
-    if (e.target.id === 'inspector-sheet') closeInspectorSheet(true);
+    if (e.target.id === 'inspector-sheet') dismissInspectorSheet(true);
   });
   document.getElementById('sheet-weight-input').addEventListener('input', () => {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
@@ -3266,6 +3287,14 @@ function bindUIEvents() {
   document.getElementById('btn-sheet-open-batch')?.addEventListener('click', () => {
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
     if (!cut?.batch_id) return;
+    returnToBatch = null;
+    const cutId = cut.id;
+    returnToCut = () => {
+      state.selectedCutId = cutId;
+      gridHighlightSelected(cutId);
+      openInspectorSheet();
+    };
+    if (history.state?.batchInspector) history.back();
     closeInspectorSheet(false);
     batchView.open(cut.batch_id, state.activeTab);
   });
