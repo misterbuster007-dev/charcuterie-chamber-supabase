@@ -190,7 +190,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     if (batchCutActions) batchCutActions.style.display = all.length ? '' : 'none';
     show(all[0]?.batch_name || 'Batch');
     if (subtitle) {
-      subtitle.textContent = zone ? (chambers[zone] || zone) : '';
+      const chamberLabels = { fridge: 'EQ Fridge', fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
+      subtitle.textContent = zone ? (chamberLabels[zone] || chambers[zone] || zone) : '';
       subtitle.style.display = zone ? '' : 'none';
     }
     const list = document.createElement('div');
