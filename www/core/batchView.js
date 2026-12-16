@@ -62,6 +62,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   let busy = false;
   let inMain = true;
   let mainView = null;
+  let currentView = null;
+  let previousView = null;
   const members = (id, zone) => getCuts().filter(cut => cut.batch_id === id && (!zone || zoneOf(cut) === zone)).sort(byPieceNumber);
 
   function button(label, click, primary = false) {
@@ -114,6 +116,13 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       open(mainView.id, mainView.zone, mainView.sourceZone);
       return;
     }
+    if (previousView) {
+      const pv = previousView;
+      previousView = null;
+      open(pv.id, pv.zone, pv.sourceZone);
+      return;
+    }
+    previousView = null;
     dialog.close();
     onDismiss?.();
   });
@@ -124,12 +133,26 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       open(mainView.id, mainView.zone, mainView.sourceZone);
       return;
     }
+    if (previousView) {
+      event.preventDefault();
+      const pv = previousView;
+      previousView = null;
+      open(pv.id, pv.zone, pv.sourceZone);
+      return;
+    }
+    previousView = null;
     onDismiss?.();
   });
 
   function open(id, zone, sourceZone = zone ?? getActiveZone()) {
+    if (currentView && currentView.id === id && currentView.zone != null && zone == null) {
+      previousView = currentView;
+    } else if (zone != null) {
+      previousView = null;
+    }
     inMain = true;
-    mainView = { id, zone, sourceZone };
+    currentView = { id, zone, sourceZone };
+    mainView = currentView;
     const all = members(id);
     const cuts = members(id, zone);
     show(all[0]?.batch_name || 'Batch');
@@ -240,7 +263,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
           }
         }
         body.append(name, options, numbered);
-        actions.append(button('Cancel', back), review);
+        actions.append(review);
         updateChoice();
       }
 
@@ -333,7 +356,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     }
     weights.forEach(row => row.input.addEventListener('input', updateCount));
     updateCount();
-    actions.append(button('Back', () => open(id, zone)), submit);
+    actions.append(submit);
   }
 
   function edit(id, zone) {
@@ -422,7 +445,6 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       rows.forEach(({ check }) => check.addEventListener('change', previewNumbers));
     }
     body.append(...rows.map(row => row.label));
-    if (id) actions.append(button('Back', () => open(id, zone)));
     actions.append(button('Save batch', () => save(async () => {
       if (id) {
         for (const { cut, check } of rows) {
@@ -598,7 +620,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     const message = document.createElement('p');
     message.textContent = `Add ${cut.name} to ${batch.batch_name || 'this batch'}?`;
     body.append(message);
-    actions.append(button('Cancel', () => dialog.close()), button('Add to batch', () => save(async () => {
+    actions.append(button('Cancel', () => open(id, zone)), button('Add to batch', () => save(async () => {
       await setCutBatch(cut.id, id);
       dialog.close();
       try { await refresh(); }
