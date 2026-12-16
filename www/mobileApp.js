@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-18';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-19';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -89,7 +89,7 @@ const state = {
   authInProgress: false,
   chambers: [],
   cuts: [],
-  activeTab: CHAMBERS_ORDER.includes(localStorage.getItem('curing-chamber.activeTab')) ? localStorage.getItem('curing-chamber.activeTab') : 'fridge',
+  activeTab: 'fridge',
   chamberSlideDir: 0,
   selectedCutId: '',
   holdState: null,
@@ -1345,7 +1345,6 @@ function switchToTabWithDirection(nextTab, explicitDir = null) {
   }
 
   state.activeTab = nextTab;
-  try { localStorage.setItem('curing-chamber.activeTab', nextTab); } catch {}
   ensureSelectedCut();
   renderAll();
 }
@@ -2870,12 +2869,15 @@ function bindUIEvents() {
   });
   bindDialogBackdrop(accountMenu);
   document.getElementById('btn-privacy-policy')?.addEventListener('click', () => {
-    try { localStorage.setItem('curing-chamber.openAccountOnLoad', '1'); } catch {}
+    try { localStorage.setItem('curing-chamber.returnContext', JSON.stringify({ tab: state.activeTab, openAccount: true })); } catch {}
   });
   try {
-    if (localStorage.getItem('curing-chamber.openAccountOnLoad') === '1') {
-      localStorage.removeItem('curing-chamber.openAccountOnLoad');
-      accountMenu.showModal();
+    const raw = localStorage.getItem('curing-chamber.returnContext');
+    if (raw) {
+      localStorage.removeItem('curing-chamber.returnContext');
+      const ctx = JSON.parse(raw);
+      if (ctx?.tab && CHAMBERS_ORDER.includes(ctx.tab)) state.activeTab = ctx.tab;
+      if (ctx?.openAccount) accountMenu.showModal();
     }
   } catch {}
   const addEmailDialog = document.getElementById('add-email-dialog');
@@ -3588,7 +3590,6 @@ function bindUIEvents() {
       document.getElementById('prep-hang-modal').classList.add('hidden');
       closeInspectorSheet(false);
       state.activeTab = zone;
-      try { localStorage.setItem('curing-chamber.activeTab', zone); } catch {}
       await refreshWorkspace();
     } catch (err) {
       showToast(err.message);
@@ -3638,7 +3639,6 @@ function bindUIEvents() {
       cut.sheet_status = normalizeFridgeStatus(mode === 'eq_post_cure' ? 'Post-Cure EQ' : 'Mid-Cure EQ');
       cut.ready_date = readyDate;
       state.activeTab = 'fridge';
-      try { localStorage.setItem('curing-chamber.activeTab', 'fridge'); } catch {}
       state.selectedCutId = cut.id;
       renderAll();
 
