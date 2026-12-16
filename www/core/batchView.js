@@ -1,5 +1,5 @@
-import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=account-guest-2';
-import { canEnterPostCureEq, formatOffsetIsoDate, getLatestCutWeight, isCuringReturn, todayIsoDate } from './curingMath.js?v=batch-mode';
+import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=account-guest-3';
+import { canEnterPostCureEq, computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, formatOffsetIsoDate, getLatestCutWeight, isCuringReturn, todayIsoDate } from './curingMath.js?v=batch-mode';
 
 import { readBatchDeletion, deleteConfirmedBatchCuts } from './batchDeletion.js?v=delete-pieces';
 
@@ -16,6 +16,41 @@ export function batchPieceLabel(cut) {
   const stem = cut.name.replace(suffix, '');
   const name = stem === cut.batch_name ? stem : cut.name;
   return `#${number} · ${name}`;
+}
+
+function movePieceDetail(cut, zone) {
+  const weight = getLatestCutWeight(cut, cut.logs);
+  if (zone === 'curing') {
+    const metrics = computeCutMetrics(cut, cut.logs);
+    return `Loss ${metrics.lossPct.toFixed(1)}% · target ${metrics.lossMin}–${metrics.lossMax}%`;
+  }
+  if (zone === 'fermentation') {
+    const timing = computeFermentationInfo(cut);
+    if (!timing || timing.remainingHours == null) return 'No fermentation start time';
+    if (timing.remainingHours === 0) return `Elapsed ${timing.elapsedHours.toFixed(1)}h of ${timing.targetHours}h · Target reached`;
+    return `Elapsed ${timing.elapsedHours.toFixed(1)}h of ${timing.targetHours}h`;
+  }
+  if (zone === 'fridge') {
+    const schedule = computeFridgeScheduleInfo(cut);
+    return `${weight > 0 ? weight + ' g' : 'No weight'} · ${schedule.countdownLabel}`;
+  }
+  return weight > 0 ? `Final weight ${weight} g` : 'No weight';
+}
+
+function completedTargetReached(cut, zone) {
+  if (zone === 'curing') {
+    const metrics = computeCutMetrics(cut, cut.logs);
+    return Number(cut.start_weight_g) > 0 && metrics.lossPct >= metrics.lossMin;
+  }
+  if (zone === 'fermentation') {
+    const timing = computeFermentationInfo(cut);
+    return Boolean(timing && timing.remainingHours === 0);
+  }
+  if (zone === 'fridge') {
+    const schedule = computeFridgeScheduleInfo(cut);
+    return schedule.daysRemaining !== null && schedule.daysRemaining <= 0;
+  }
+  return false;
 }
 
 export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, openCut, notify, renderPieceCard }) {
@@ -94,7 +129,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       });
       if (renderPieceCard) {
         item.className = `batch-piece-card cut-card cut-card--${zoneOf(cut)}`;
-        item.innerHTML = renderPieceCard(cut);
+        item.innerHTML = renderPieceCard(cut, { showChamber: !zone });
       } else {
         const grams = getLatestCutWeight(cut, cut.logs);
         item.textContent = `${batchPieceLabel(cut)} · ${grams > 0 ? grams + ' g' : 'No weight'}${zone ? '' : ' · ' + chambers[zoneOf(cut)]}`;
@@ -102,7 +137,6 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       list.append(item);
     }
     body.append(list);
-    if (zone && cuts.length !== all.length) actions.append(button(`All ${all.length} pieces`, () => open(id, undefined, sourceZone)));
     if (cuts.some(cut => zoneOf(cut) === 'curing')) actions.append(button('Log batch weigh-in', () => weigh(id, zone), true));
     if (zone && cuts.length) actions.append(button('Move pieces', () => move(id, zone)));
     if (all.length) {
@@ -114,6 +148,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       remove.className = 'btn-danger';
       actions.append(remove);
     }
+    if (zone && cuts.length !== all.length) actions.append(button(`All ${all.length} pieces`, () => open(id, undefined, sourceZone)));
   }
 
   function deletePieces(id, zone, back = () => dialog.close()) {
@@ -324,16 +359,25 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     }), true), button('Change membership', () => membership(id, zone)));
   }
 
-  function checkbox(cut, reason = '', checked = true) {
+  function checkbox(cut, reason = '', checked = true, detail = '') {
     const label = document.createElement('label');
     label.className = 'batch-check-row';
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.disabled = Boolean(reason);
     check.checked = checked && !check.disabled;
+    const wrapper = document.createElement('span');
+    wrapper.className = 'batch-check-text';
     const copy = document.createElement('span');
     copy.textContent = reason ? `${batchPieceLabel(cut)} · ${reason}` : batchPieceLabel(cut);
-    label.append(check, copy);
+    wrapper.append(copy);
+    if (detail) {
+      const meta = document.createElement('small');
+      meta.className = 'batch-check-detail';
+      meta.textContent = detail;
+      wrapper.append(meta);
+    }
+    label.append(check, wrapper);
     return { label, check, cut, copy };
   }
 
@@ -405,17 +449,18 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       }, `Moving ${selected.length} ${selected.length === 1 ? 'piece' : 'pieces'}…`);
     }, true);
     const toggleAll = button('Select all eligible', () => {
-      const available = rows.filter(row => !row.check.disabled);
-      const select = available.some(row => !row.check.checked);
-      available.forEach(row => { row.check.checked = select; });
+      const eligibleRows = rows.filter(row => row.eligible && !row.check.disabled);
+      if (eligibleRows.length && eligibleRows.every(row => row.check.checked)) rows.forEach(row => { row.check.checked = false; });
+      else eligibleRows.forEach(row => { row.check.checked = true; });
       updateCount();
     });
     actions.append(button('Cancel', () => { if (!busy) dialog.close(); }), toggleAll, submit);
     function updateCount() {
       const count = rows.filter(row => row.check.checked && !row.check.disabled).length;
-      const eligible = rows.filter(row => !row.check.disabled).length;
-      toggleAll.disabled = !eligible || !destinationField.value;
-      toggleAll.textContent = count && count === eligible ? 'Clear selection' : 'Select all eligible';
+      const eligibleRows = rows.filter(row => row.eligible && !row.check.disabled);
+      const allEligibleChecked = eligibleRows.length > 0 && eligibleRows.every(row => row.check.checked);
+      toggleAll.disabled = !eligibleRows.length || !destinationField.value;
+      toggleAll.textContent = allEligibleChecked ? 'Clear selection' : 'Select all eligible';
       submit.disabled = !count || !destinationField.value;
       submit.textContent = destinationField.value ? `Move ${count} of ${cuts.length} to ${chambers[destinationField.value]}` : 'Move pieces';
       for (const row of rows) if (row.weight) {
@@ -448,9 +493,13 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         list.replaceChildren();
         rows = cuts.map(cut => {
           const post = dest === 'fridge' && mode.value === 'eq_post_cure';
-          const reason = post && !canEnterPostCureEq(cut) ? 'Below curing target'
-            : cut.eq_only && dest !== 'completed' ? 'EQ only' : '';
-          const row = checkbox(cut, reason, false);
+          const reason = dest === 'completed' ? ''
+            : post && !canEnterPostCureEq(cut) ? 'Below curing target'
+              : cut.eq_only ? 'EQ only' : '';
+          const reached = dest === 'completed' && completedTargetReached(cut, source);
+          const detail = movePieceDetail(cut, source);
+          const row = checkbox(cut, reason, false, reached ? `${detail} · Target reached` : detail);
+          row.eligible = dest === 'completed' ? reached : !reason;
           row.check.addEventListener('change', updateCount);
           list.append(row.label);
           if ((dest === 'curing' && !isCuringReturn(cut) || dest === 'fermentation') && !reason) {

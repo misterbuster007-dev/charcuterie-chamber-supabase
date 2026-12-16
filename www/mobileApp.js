@@ -21,7 +21,7 @@ import {
   completeCut,
   createCutBatch,
   correctCutHistoryDate,
-} from './core/api.js?v=account-guest-2';
+} from './core/api.js?v=account-guest-3';
 import {
   pad2,
   formatShortSlashedDate,
@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-cards';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-2';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -622,12 +622,12 @@ function renderCompletedWeights(start, final, loss) {
   <div class="cut-meta">${loss == null ? 'Weight loss: —' : `Weight ${loss < 0 ? 'gain' : 'loss'}: ${Math.abs(loss).toFixed(1)}%`}</div>`;
 }
 
-function renderBatchPieceCard(cut) {
+function renderBatchPieceCard(cut, { showChamber = true } = {}) {
   const zone = cut.status === 'completed' ? 'completed' : cut.zone;
   const name = escapeCardName(batchPieceLabel(cut));
   const date = formatShortDate(originalCutStart(cut)) || '—';
   const w = getLatestCutWeight(cut, cut.logs);
-  const chamber = escapeCardName(getChamberMeta(zone).title);
+  const chamber = showChamber ? `<div class="cut-meta">${escapeCardName(getChamberMeta(zone).title)}</div>` : '';
   if (zone === 'completed') {
     const startWeight = Number(cut.start_weight_g);
     const weightChange = startWeight > 0 && w > 0 ? (startWeight - w) / startWeight * 100 : null;
@@ -638,7 +638,7 @@ function renderBatchPieceCard(cut) {
       <div class="cut-card-info">
         <div class="cut-name">${name}</div>
         ${renderCompletedWeights(startWeight, w, weightChange)}
-        <div class="cut-meta">${chamber}</div>
+        ${chamber}
       </div>`;
   }
   if (zone === 'fridge') {
@@ -654,7 +654,7 @@ function renderBatchPieceCard(cut) {
         <div class="cut-name">${name}</div>
         <div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>
         <div class="cut-meta cut-meta--countdown">${formattedReady ? `${sched.countdownLabel} · Target ${formattedReady}` : sched.countdownLabel}</div>
-        <div class="cut-meta">${chamber}</div>
+        ${chamber}
         ${renderListProgress(percent, tone, 'fridge')}
       </div>`;
   }
@@ -681,7 +681,7 @@ function renderBatchPieceCard(cut) {
       <div class="cut-name">${name}</div>
       ${weightHtml}
       <div class="cut-meta">${meta}</div>
-      <div class="cut-meta">${chamber}</div>
+      ${chamber}
       ${renderListProgress(completionPct, tone, zone)}
     </div>`;
 }
@@ -2725,7 +2725,7 @@ function bindUIEvents() {
       openInspectorSheet();
     },
     notify: showToast,
-    renderPieceCard: cut => renderBatchPieceCard(cut),
+    renderPieceCard: (cut, options) => renderBatchPieceCard(cut, options),
   });
   window.addEventListener('popstate', () => {
     if (returnToBatch && !history.state?.batchInspector) closeInspectorSheet(true);

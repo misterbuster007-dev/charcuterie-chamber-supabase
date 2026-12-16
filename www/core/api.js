@@ -150,9 +150,27 @@ export function onAuthStateChange(callback) {
   });
 }
 
+function friendlySignInError(error) {
+  const code = error?.code || '';
+  const message = error?.message || '';
+  if (code === 'invalid_credentials' || /invalid login credentials/i.test(message)) {
+    return 'Email or password is incorrect. Check them and try again.';
+  }
+  if (code === 'email_not_confirmed' || /email not confirmed/i.test(message)) {
+    return 'This email is not confirmed yet. Check your email for the confirmation link, then sign in.';
+  }
+  if (code === 'over_request_rate_limit' || /rate limit|too many requests/i.test(message)) {
+    return 'Too many sign-in attempts. Wait a minute and try again.';
+  }
+  if (code === 'validation_failed' || /invalid email|unable to validate email/i.test(message)) {
+    return 'Enter a valid email address.';
+  }
+  return message || 'Sign-in failed. Please try again.';
+}
+
 export async function signInWithEmail(email, password) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-  if (error) throw error;
+  if (error) throw new Error(friendlySignInError(error));
   return data;
 }
 
