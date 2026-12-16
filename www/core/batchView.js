@@ -60,6 +60,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   const status = document.getElementById('batch-status');
   const closeButton = document.getElementById('batch-close');
   let busy = false;
+  let inMain = true;
+  let mainView = null;
   const members = (id, zone) => getCuts().filter(cut => cut.batch_id === id && (!zone || zoneOf(cut) === zone)).sort(byPieceNumber);
 
   function button(label, click, primary = false) {
@@ -108,15 +110,26 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   }
   closeButton.addEventListener('click', () => {
     if (busy) return;
+    if (!inMain && mainView) {
+      open(mainView.id, mainView.zone, mainView.sourceZone);
+      return;
+    }
     dialog.close();
     onDismiss?.();
   });
   dialog.addEventListener('cancel', event => {
     if (busy) { event.preventDefault(); return; }
+    if (!inMain && mainView) {
+      event.preventDefault();
+      open(mainView.id, mainView.zone, mainView.sourceZone);
+      return;
+    }
     onDismiss?.();
   });
 
   function open(id, zone, sourceZone = zone ?? getActiveZone()) {
+    inMain = true;
+    mainView = { id, zone, sourceZone };
     const all = members(id);
     const cuts = members(id, zone);
     show(all[0]?.batch_name || 'Batch');
@@ -158,6 +171,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   }
 
   function deletePieces(id, zone, back = () => dialog.close()) {
+    inMain = false;
     if (busy) return;
     const batchName = members(id)[0]?.batch_name || 'Batch';
     show('Delete pieces');
@@ -279,6 +293,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   }
 
   function weigh(id, zone) {
+    inMain = false;
     show('Log batch weigh-in');
     const date = field('Weigh-in date', 'date', todayIsoDate());
     body.append(date.wrapper);
@@ -322,6 +337,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   }
 
   function edit(id, zone) {
+    inMain = false;
     show('Edit batch');
     const all = members(id);
     const name = field('Batch name', 'text', all[0]?.batch_name);
@@ -388,6 +404,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   }
 
   function membership(id, zone) {
+    inMain = false;
     show(id ? 'Batch membership' : 'Group into batch');
     const newBatchId = id || crypto.randomUUID();
     const name = id ? null : field('Batch name', 'text');
@@ -423,6 +440,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   }
 
   function move(id, source, destination = '') {
+    inMain = false;
     show('Move pieces');
     const cuts = members(id, source);
     const destinationField = document.createElement('select');
@@ -573,6 +591,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   }
 
   function confirmAdd(cut, id, zone) {
+    inMain = false;
     const batch = members(id, zone)[0];
     if (!batch || cut.batch_id || busy) return;
     show('Add piece to batch?');
