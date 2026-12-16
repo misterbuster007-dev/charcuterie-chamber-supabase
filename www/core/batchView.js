@@ -358,9 +358,9 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     }), true), button('Change membership', () => membership(id, zone)));
   }
 
-  function checkbox(cut, reason = '', checked = true, detail = '', ready = false) {
+  function checkbox(cut, reason = '', checked = true, detail = '') {
     const label = document.createElement('label');
-    label.className = ready ? 'batch-check-row batch-check-ready' : 'batch-check-row';
+    label.className = 'batch-check-row';
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.disabled = Boolean(reason);
@@ -497,8 +497,9 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
               : cut.eq_only ? 'EQ only' : '';
           const reached = dest === 'completed' && completedTargetReached(cut, source);
           const detail = movePieceDetail(cut, source);
-          const row = checkbox(cut, reason, false, detail, reached);
-          row.eligible = dest === 'completed' ? reached : !reason;
+          const eligible = dest === 'completed' ? reached : !reason;
+          const row = checkbox(cut, reason, eligible, detail);
+          row.eligible = eligible;
           row.check.addEventListener('change', updateCount);
           list.append(row.label);
           if ((dest === 'curing' && !isCuringReturn(cut) || dest === 'fermentation') && !reason) {

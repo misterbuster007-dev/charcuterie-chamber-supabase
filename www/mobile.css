@@ -1824,7 +1824,6 @@ button.cut-log-event { cursor: pointer; }
 .batch-select-all[data-state="all"] input { border-color: var(--ink); }
 .batch-select-all[data-state="all"] input::after { border-color: var(--ink); }
 .batch-select-all:has(input:disabled) { opacity: .5; }
-.batch-check-ready::after { content: ''; position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 3px; border-radius: 999px; background: var(--emerald); }
 .batch-check-text { display: grid; gap: 2px; min-width: 0; }
 .batch-check-detail { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
 .batch-move-options > div > .field-label { margin: 4px 0 10px 29px; }
