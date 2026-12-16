@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no" />
   <title>Charcuterie Hub</title>
-  <link rel="stylesheet" href="./mobile.css?v=ewelink-return" />
+  <link rel="stylesheet" href="./mobile.css?v=account-guest" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -28,6 +28,10 @@
           <button id="btn-sign-up" type="button" class="btn-secondary">Create Account</button>
         </div>
       </form>
+      <div class="auth-guest">
+        <button id="btn-guest" type="button" class="btn-secondary w-full">Continue as guest</button>
+        <p class="sheet-meta">Use the app without email. Add an email in Account later to sign in on other devices. If you clear app data before adding an email, you cannot recover a guest workspace.</p>
+      </div>
       <p class="sheet-meta"><a href="./privacy.html">Privacy policy</a></p>
     </div>
     <div id="auth-progress" class="auth-progress hidden" role="status" aria-live="polite">
@@ -515,15 +519,19 @@
     </details>
   </dialog>
 
-  <dialog id="account-menu" class="app-dialog" aria-labelledby="account-menu-title">
+  <dialog id="account-menu" class="app-dialog account-menu" aria-labelledby="account-menu-title">
     <div class="modal-head">
       <h2 id="account-menu-title" class="modal-title">Account</h2>
       <form method="dialog">
         <button type="submit" class="icon-btn-muted" aria-label="Close account menu" autofocus>✕</button>
       </form>
     </div>
-    <p id="account-email" class="sheet-meta"></p>
-    <section class="account-appearance" aria-labelledby="account-appearance-title">
+    <section class="account-section account-identity" aria-label="Account">
+      <p id="account-email" class="account-email"></p>
+      <p id="account-kind" class="sheet-meta"></p>
+      <button id="btn-add-email" type="button" class="btn-primary hidden">Add email to save account</button>
+    </section>
+    <section class="account-section" aria-labelledby="account-appearance-title">
       <h3 id="account-appearance-title">Appearance</h3>
       <label class="account-setting">
         <span>Play welcome animation</span>
@@ -538,13 +546,61 @@
         </div>
       </div>
     </section>
-    <button id="btn-chamber-settings" type="button" class="btn-secondary">Chamber settings</button>
-    <button id="btn-notifications" type="button" class="btn-secondary">Notifications</button>
-    <!-- Quick tour is paused while its guidance is being redesigned. -->
-    <button id="btn-workspace-export" type="button" class="btn-secondary">Export workspace to Excel</button>
-    <p id="workspace-export-status" class="sheet-meta" role="status"></p>
-    <p class="sheet-meta"><a href="./privacy.html">Privacy policy</a> · <a href="./delete-account.html">Request account deletion</a></p>
-    <button id="btn-sign-out" type="button" class="btn-secondary">Sign out</button>
+    <section class="account-section" aria-labelledby="account-tools-title">
+      <h3 id="account-tools-title">App &amp; tools</h3>
+      <button id="btn-chamber-settings" type="button" class="btn-secondary">Chamber settings</button>
+      <button id="btn-notifications" type="button" class="btn-secondary">Notifications</button>
+      <!-- Quick tour is paused while its guidance is being redesigned. -->
+    </section>
+    <section class="account-section" aria-labelledby="account-data-title">
+      <h3 id="account-data-title">Data &amp; privacy</h3>
+      <a class="btn-secondary account-link" href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a>
+      <button id="btn-workspace-export" type="button" class="btn-secondary">Export workspace to Excel</button>
+      <p id="workspace-export-status" class="sheet-meta" role="status"></p>
+    </section>
+    <section class="account-section account-danger" aria-labelledby="account-close-title">
+      <h3 id="account-close-title">Close account</h3>
+      <button id="btn-delete-account" type="button" class="btn-danger">Delete account…</button>
+      <button id="btn-sign-out" type="button" class="btn-secondary">Sign out</button>
+    </section>
+  </dialog>
+
+  <dialog id="add-email-dialog" class="app-dialog" aria-labelledby="add-email-title">
+    <div class="modal-head">
+      <h2 id="add-email-title" class="modal-title">Save your guest account</h2>
+      <form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close add email">✕</button></form>
+    </div>
+    <p class="sheet-meta">Add an email and password. Your cuts and history stay in this account, and you can sign in on other devices.</p>
+    <form id="add-email-form" class="stack-gap">
+      <label class="field-label">Email
+        <input id="guest-email" type="email" required autocomplete="email" class="input-field" placeholder="you@example.com" />
+      </label>
+      <label class="field-label">Password
+        <input id="guest-password" type="password" required minlength="6" autocomplete="new-password" class="input-field" placeholder="At least 6 characters" />
+      </label>
+      <p id="add-email-status" class="sheet-meta" role="status"></p>
+      <div class="modal-footer">
+        <button id="add-email-cancel" type="button" class="btn-secondary">Cancel</button>
+        <button id="add-email-submit" type="submit" class="btn-primary">Save email</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="delete-account-dialog" class="app-dialog" aria-labelledby="delete-account-title">
+    <div class="modal-head">
+      <h2 id="delete-account-title" class="modal-title">Delete account?</h2>
+      <form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close delete account">✕</button></form>
+    </div>
+    <p class="sheet-meta">This permanently deletes your Charcuterie Hub account and all synced data, including cuts, batches, weight logs, notes, recipes, chamber settings, sensor connections, readings, and history.</p>
+    <p class="sheet-meta">This cannot be undone. Export your workspace first if you want to keep a copy.</p>
+    <label class="field-label">Type DELETE to confirm
+      <input id="delete-account-confirmation" type="text" class="input-field" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+    </label>
+    <p id="delete-account-status" class="sheet-meta" role="status"></p>
+    <div class="modal-footer">
+      <button id="delete-account-cancel" type="button" class="btn-secondary">Cancel</button>
+      <button id="delete-account-confirm" type="button" class="btn-danger" disabled>Delete account permanently</button>
+    </div>
   </dialog>
 
   <dialog id="tools-menu" class="app-dialog" aria-labelledby="tools-title">
@@ -1020,6 +1076,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=charcuterie-hub-return"></script>
+  <script type="module" src="./mobileApp.js?v=account-guest"></script>
 </body>
 </html>

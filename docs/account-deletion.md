@@ -1,6 +1,8 @@
 # Handling Charcuterie Hub account deletion requests
 
-The public deletion page sends requests to the project inbox. Verify ownership by sending a confirmation request to the account email and waiting for the account holder to reply. For requests from a different address, verify ownership through the existing account address or an authenticated support process before acting. Never ask for a password or any integration credentials.
+The app now has an in-app deletion flow at Account → Delete account. It calls the `delete-account` Supabase Edge Function, which verifies the signed-in user and deletes that auth user with the service role. Deploy the function and confirm `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are available to Edge Functions before relying on it. Test the flow with a disposable account before release.
+
+The public deletion page remains as a fallback and sends requests to the project inbox. Verify ownership by sending a confirmation request to the account email and waiting for the account holder to reply. For requests from a different address, verify ownership through the existing account address or an authenticated support process before acting. Never ask for a password or any integration credentials.
 
 1. In Supabase Authentication, look up the exact account email and record its user UUID. Confirm the project and user UUID before making any changes.
 2. Verify the live schema's foreign keys and deletion rules for all tables referencing `auth.users`. The app's original cuts, weight logs and chambers tables predate the migrations in this repository. Check those tables explicitly.

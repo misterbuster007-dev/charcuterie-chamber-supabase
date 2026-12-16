@@ -437,7 +437,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
   const now = Date.now();
   const replayEnd = Math.max(latest.time, projectedSegment ? targetTime : 0, ...prior.map(stage => stage.end),
     ...rests.map(rest => rest.returned ? rest.end : Math.min(now, rest.end)),
-    ...(hasStage ? [Math.min(now, stageEnd)] : []),
+    ...(hasStage ? [fermentation.eq ? stageEnd : Math.min(now, stageEnd)] : []),
     ...(postCure ? [postCure.completed ? postCure.end : Math.min(now, postCure.end)] : []));
   const replaySpan = replayEnd - firstTime;
   const clipId = 'cut-chart-replay-' + ++chartSequence;

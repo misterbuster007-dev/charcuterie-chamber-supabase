@@ -4,6 +4,10 @@ import {
   onAuthStateChange,
   signInWithEmail,
   signUpWithEmail,
+  signInAsGuest,
+  addEmailToAccount,
+  deleteAccount,
+  clearLocalSession,
   signOut,
   fetchWorkspaceData,
   createCut,
@@ -17,7 +21,7 @@ import {
   completeCut,
   createCutBatch,
   correctCutHistoryDate,
-} from './core/api.js?v=eq-return-forecast';
+} from './core/api.js?v=account-guest';
 import {
   pad2,
   formatShortSlashedDate,
@@ -51,10 +55,10 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=charcuterie-hub-return';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=forecast-replay';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=delete-pieces';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-cards';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -420,8 +424,34 @@ function setAuthStage(stage = '') {
   document.getElementById('auth-progress-label').textContent = {
     verifying: 'Verifying sign-in…',
     creating: 'Creating account…',
+    guest: 'Starting guest workspace…',
     verified: 'Signed in',
   }[stage] || '';
+}
+
+function isGuestUser(user = state.session?.user) {
+  return Boolean(user && (user.is_anonymous || !user.email));
+}
+
+async function continueAsGuest() {
+  if (state.authInProgress) return;
+  state.authInProgress = true;
+  setAuthError('');
+  setAuthStage('guest');
+  try {
+    const { session } = await signInAsGuest();
+    if (!session) throw new Error('Guest mode did not return a session. Please try again.');
+    setAuthStage('verified');
+    await new Promise(resolve => setTimeout(resolve, 300));
+    await syncAuthScreen(session);
+    setAuthStage();
+    showToast('Guest workspace ready. Add an email in Account to sign in on other devices.');
+  } catch (error) {
+    setAuthStage();
+    setAuthError(error.message || 'Could not start guest mode. Please try again.');
+  } finally {
+    state.authInProgress = false;
+  }
 }
 
 async function submitAuth(createAccount = false) {
@@ -590,6 +620,70 @@ function renderCompletedWeights(start, final, loss) {
     <span class="cut-weight--final" title="Final weight">${formatWeight(final)}</span>
   </div>
   <div class="cut-meta">${loss == null ? 'Weight loss: —' : `Weight ${loss < 0 ? 'gain' : 'loss'}: ${Math.abs(loss).toFixed(1)}%`}</div>`;
+}
+
+function renderBatchPieceCard(cut) {
+  const zone = cut.status === 'completed' ? 'completed' : cut.zone;
+  const name = escapeCardName(batchPieceLabel(cut));
+  const date = formatShortDate(originalCutStart(cut)) || '—';
+  const w = getLatestCutWeight(cut, cut.logs);
+  const chamber = escapeCardName(getChamberMeta(zone).title);
+  if (zone === 'completed') {
+    const startWeight = Number(cut.start_weight_g);
+    const weightChange = startWeight > 0 && w > 0 ? (startWeight - w) / startWeight * 100 : null;
+    const completedAt = parseDateFlexible(cut.completed_at);
+    const doneDate = completedAt ? formatShortSlashedDate(completedAt) : '—';
+    return `<div class="cut-card-top"><span title="Start date">${date}</span><span class="pill-badge emerald" title="Completion date">${doneDate}</span></div>
+      ${renderListThumbnail([cut])}
+      <div class="cut-card-info">
+        <div class="cut-name">${name}</div>
+        ${renderCompletedWeights(startWeight, w, weightChange)}
+        <div class="cut-meta">${chamber}</div>
+      </div>`;
+  }
+  if (zone === 'fridge') {
+    const sched = computeFridgeScheduleInfo(cut);
+    const statusLabel = normalizeFridgeStatus(cut.sheet_status);
+    const formattedReady = cut.ready_date
+      ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date)) : '';
+    const percent = fridgeProgress(cut);
+    const tone = timerProgressColor(percent, sched.daysRemaining < 0);
+    return `<div class="cut-card-top"><span title="Start date">${date}</span>${progressPill(statusLabel, tone)}</div>
+      ${renderListThumbnail([cut])}
+      <div class="cut-card-info">
+        <div class="cut-name">${name}</div>
+        <div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>
+        <div class="cut-meta cut-meta--countdown">${formattedReady ? `${sched.countdownLabel} · Target ${formattedReady}` : sched.countdownLabel}</div>
+        <div class="cut-meta">${chamber}</div>
+        ${renderListProgress(percent, tone, 'fridge')}
+      </div>`;
+  }
+  const m = computeCutMetrics(cut, cut.logs);
+  const ferment = zone === 'fermentation' ? computeFermentationInfo(cut) : null;
+  const tone = ferment ? timerProgressColor(ferment.remainingHours == null ? null : ferment.progressPct, ferment.overdueHours > 0)
+    : weightProgressColor(m.lossPct, m.lossMin, m.lossMax);
+  const completionPct = ferment?.remainingHours === null ? null : computeCompletionPct(cut, m, ferment);
+  const startWeight = Number(cut.start_weight_g);
+  const stageValue = ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`;
+  const meta = ferment
+    ? (ferment.remainingHours == null ? 'Set a start time' : `Elapsed: ${ferment.elapsedHours.toFixed(1)}h`)
+    : (w > 0 && m.targetWeight > 0 ? (w > m.targetWeight ? `${Math.ceil(w - m.targetWeight)}g to target` : 'At target weight') : `Target: ${m.targetWeight}g`);
+  const weightHtml = ferment
+    ? `<div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>`
+    : `<div class="cut-weight">
+        <span title="Current weight">${w > 0 ? `${w}g` : '—'}</span>
+        <span class="cut-weight-reference" aria-hidden="true">/</span>
+        <span class="cut-weight-reference" title="Starting weight">${startWeight > 0 ? `${startWeight}g` : '—'}</span>
+      </div>`;
+  return `<div class="cut-card-top"><span title="Start date">${date}</span>${progressPill(stageValue, tone)}</div>
+    ${renderListThumbnail([cut])}
+    <div class="cut-card-info">
+      <div class="cut-name">${name}</div>
+      ${weightHtml}
+      <div class="cut-meta">${meta}</div>
+      <div class="cut-meta">${chamber}</div>
+      ${renderListProgress(completionPct, tone, zone)}
+    </div>`;
 }
 
 function getBatchCardSummary(cuts, zone) {
@@ -2631,6 +2725,7 @@ function bindUIEvents() {
       openInspectorSheet();
     },
     notify: showToast,
+    renderPieceCard: cut => renderBatchPieceCard(cut),
   });
   window.addEventListener('popstate', () => {
     if (returnToBatch && !history.state?.batchInspector) closeInspectorSheet(true);
@@ -2664,6 +2759,7 @@ function bindUIEvents() {
   });
 
   document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
+  document.getElementById('btn-guest').addEventListener('click', continueAsGuest);
 
   const accountMenu = document.getElementById('account-menu');
   const themeButtons = [...document.querySelectorAll('#account-theme [data-theme-mode]')];
@@ -2752,10 +2848,96 @@ function bindUIEvents() {
     }
   });
   bindDialogBackdrop(accountMenu);
+  const addEmailDialog = document.getElementById('add-email-dialog');
+  const deleteAccountDialog = document.getElementById('delete-account-dialog');
+  bindDialogBackdrop(addEmailDialog);
+  bindDialogBackdrop(deleteAccountDialog);
+  for (const dialog of [addEmailDialog, deleteAccountDialog]) {
+    dialog.addEventListener('cancel', event => { if (state.authInProgress) event.preventDefault(); });
+  }
+  const accountEmail = document.getElementById('account-email');
+  const accountKind = document.getElementById('account-kind');
+  const addEmailButton = document.getElementById('btn-add-email');
   document.getElementById('btn-account').addEventListener('click', () => {
-    document.getElementById('account-email').textContent = state.session?.user?.email || '';
+    const guest = isGuestUser();
+    accountEmail.textContent = guest ? 'Guest workspace' : (state.session?.user?.email || '');
+    accountKind.textContent = guest
+      ? 'Guest account on this device · add email to sign in on other devices'
+      : 'Signed in with email';
+    addEmailButton.classList.toggle('hidden', !guest);
     accountMenu.showModal();
   });
+
+  const addEmailForm = document.getElementById('add-email-form');
+  const addEmailStatus = document.getElementById('add-email-status');
+  const addEmailSubmit = document.getElementById('add-email-submit');
+  addEmailButton.addEventListener('click', () => {
+    accountMenu.close();
+    addEmailForm.reset();
+    addEmailStatus.textContent = '';
+    addEmailDialog.showModal();
+    document.getElementById('guest-email').focus();
+  });
+  document.getElementById('add-email-cancel').addEventListener('click', () => addEmailDialog.close());
+  addEmailForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (state.authInProgress || !addEmailForm.reportValidity()) return;
+    state.authInProgress = true;
+    addEmailSubmit.disabled = true;
+    addEmailStatus.textContent = 'Saving email…';
+    try {
+      await addEmailToAccount(document.getElementById('guest-email').value.trim(), document.getElementById('guest-password').value);
+      const session = await getSession();
+      await syncAuthScreen(session);
+      document.getElementById('guest-password').value = '';
+      addEmailDialog.close();
+      showToast('Email saved. Check your email to confirm, then sign in on other devices.');
+    } catch (error) {
+      addEmailStatus.textContent = error.message || 'Could not save your email. Please try again.';
+    } finally {
+      state.authInProgress = false;
+      addEmailSubmit.disabled = false;
+    }
+  });
+
+  const deleteInput = document.getElementById('delete-account-confirmation');
+  const deleteStatus = document.getElementById('delete-account-status');
+  const deleteConfirm = document.getElementById('delete-account-confirm');
+  const updateDeleteConfirm = () => {
+    deleteConfirm.disabled = state.authInProgress || deleteInput.value.trim().toUpperCase() !== 'DELETE';
+  };
+  deleteInput.addEventListener('input', updateDeleteConfirm);
+  document.getElementById('btn-delete-account').addEventListener('click', () => {
+    accountMenu.close();
+    deleteInput.value = '';
+    deleteStatus.textContent = '';
+    updateDeleteConfirm();
+    deleteAccountDialog.showModal();
+    deleteInput.focus();
+  });
+  document.getElementById('delete-account-cancel').addEventListener('click', () => {
+    if (!state.authInProgress) deleteAccountDialog.close();
+  });
+  deleteConfirm.addEventListener('click', async () => {
+    if (deleteInput.value.trim().toUpperCase() !== 'DELETE' || state.authInProgress) return;
+    state.authInProgress = true;
+    updateDeleteConfirm();
+    deleteStatus.textContent = 'Deleting your account…';
+    try {
+      await deleteAccount();
+      await clearLocalSession().catch(() => {});
+      deleteAccountDialog.close();
+      await syncAuthScreen(null);
+      setAuthStage();
+      setAuthError('Your account and workspace data were deleted.');
+    } catch (error) {
+      deleteStatus.textContent = error.message || 'Could not delete your account. Please try again.';
+    } finally {
+      state.authInProgress = false;
+      updateDeleteConfirm();
+    }
+  });
+
   const signOutButton = document.getElementById('btn-sign-out');
   signOutButton.addEventListener('click', async () => {
     signOutButton.disabled = true;

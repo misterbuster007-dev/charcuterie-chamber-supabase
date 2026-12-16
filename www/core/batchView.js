@@ -1,4 +1,4 @@
-import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=eq-return-forecast';
+import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=account-guest';
 import { canEnterPostCureEq, formatOffsetIsoDate, getLatestCutWeight, isCuringReturn, todayIsoDate } from './curingMath.js?v=batch-mode';
 
 import { readBatchDeletion, deleteConfirmedBatchCuts } from './batchDeletion.js?v=delete-pieces';
@@ -18,7 +18,7 @@ export function batchPieceLabel(cut) {
   return `#${number} · ${name}`;
 }
 
-export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, openCut, notify }) {
+export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, openCut, notify, renderPieceCard }) {
   const dialog = document.getElementById('batch-dialog');
   const title = document.getElementById('batch-title');
   const body = document.getElementById('batch-body');
@@ -83,8 +83,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     const list = document.createElement('div');
     list.className = 'batch-piece-list';
     for (const cut of cuts) {
-      const grams = getLatestCutWeight(cut, cut.logs);
-      list.append(button(`${batchPieceLabel(cut)} · ${grams > 0 ? grams + ' g' : 'No weight'}${zone ? '' : ' · ' + chambers[zoneOf(cut)]}`, () => {
+      const item = button('', () => {
         if (busy) return;
         const scroll = body.scrollTop;
         dialog.close();
@@ -92,7 +91,15 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
           open(id, zone, sourceZone);
           body.scrollTop = scroll;
         });
-      }));
+      });
+      if (renderPieceCard) {
+        item.className = `batch-piece-card cut-card cut-card--${zoneOf(cut)}`;
+        item.innerHTML = renderPieceCard(cut);
+      } else {
+        const grams = getLatestCutWeight(cut, cut.logs);
+        item.textContent = `${batchPieceLabel(cut)} · ${grams > 0 ? grams + ' g' : 'No weight'}${zone ? '' : ' · ' + chambers[zoneOf(cut)]}`;
+      }
+      list.append(item);
     }
     body.append(list);
     if (zone && cuts.length !== all.length) actions.append(button(`All ${all.length} pieces`, () => open(id, undefined, sourceZone)));

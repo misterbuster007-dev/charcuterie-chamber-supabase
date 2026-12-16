@@ -162,8 +162,39 @@ export async function signUpWithEmail(email, password) {
   return data;
 }
 
+export async function signInAsGuest() {
+  const { data, error } = await supabase.auth.signInAnonymously();
+  if (error) throw error;
+  return data;
+}
+
+export async function addEmailToAccount(email, password) {
+  const { data, error } = await supabase.auth.updateUser({ email, password });
+  if (error) throw error;
+  return data;
+}
+
+export async function deleteAccount() {
+  const { data, error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+  if (error) {
+    let message = 'Could not delete your account. Please try again.';
+    try {
+      const body = await error.context?.json?.();
+      message = body?.error || body?.message || message;
+    } catch { /* Keep the default message. */ }
+    throw new Error(message);
+  }
+  if (!data?.deleted) throw new Error('Could not confirm account deletion. Please try again.');
+  return data;
+}
+
 export async function signOut() {
   const { error } = await supabase.auth.signOut();
+  if (error) throw error;
+}
+
+export async function clearLocalSession() {
+  const { error } = await supabase.auth.signOut({ scope: 'local' });
   if (error) throw error;
 }
 
@@ -279,8 +310,8 @@ function newCutRow(input, chambers, userId) {
   if (isFridge && hasGreenInput && (isNaN(rawGreen) || rawGreen < 0)) {
     throw new Error('Weight must be 0g or greater.');
   }
-  if (!isFridge && (isNaN(rawStart) || rawStart <= 0)) {
-    throw new Error('Starting weight must be greater than 0g.');
+  if (!isFridge && (!Number.isFinite(rawStart) || rawStart <= 0)) {
+    throw new Error('Enter an initial hang weight greater than 0g.');
   }
   const greenWeightG = isFridge ? Math.max(0, rawGreen) : 0;
   const brineWaterG = isFridge ? Math.max(0, Number(input.brineWaterG) || 0) : 0;

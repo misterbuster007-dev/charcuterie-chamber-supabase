@@ -620,6 +620,18 @@ body {
   background: radial-gradient(circle at 30px 50%, #121722 6px, transparent 7px), var(--amber);
 }
 
+.auth-guest { display: grid; gap: 8px; }
+#account-menu { overflow-y: auto; }
+.account-section { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
+.account-section:first-of-type { padding-top: 0; border-top: 0; }
+.account-section h3 { margin: 0; font-size: 13px; color: var(--muted); }
+.account-email { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.account-identity .sheet-meta { margin: 0; }
+.account-link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.account-danger .btn-danger { inline-size: 100%; }
+#add-email-dialog .modal-footer, #delete-account-dialog .modal-footer { display: flex; gap: 8px; }
+#delete-account-dialog .modal-footer .btn-danger { flex: 1 1 auto; }
+
 .weight-loss[data-tone="amber"] { color: var(--amber-ink); }
 .weight-loss[data-tone="sky"] { color: var(--sky); }
 .weight-loss[data-tone="teal"] { color: var(--teal); }
@@ -1783,6 +1795,25 @@ button.cut-log-event { cursor: pointer; }
 #batch-body { min-height: 0; overflow-y: auto; }
 .batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
 .batch-piece-list button { text-align: left; }
+.batch-piece-list .batch-piece-card {
+  display: grid;
+  inline-size: 100%;
+  block-size: auto;
+  min-height: 74px;
+  grid-template: auto / 48px minmax(0, 1fr) max-content;
+  grid-auto-rows: auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.batch-piece-list .batch-piece-card:focus-visible { outline: 2px solid var(--sky); outline-offset: 2px; }
+.batch-piece-list .batch-piece-card .cut-list-thumbnail { grid-column: 1; grid-row: 1; }
+.batch-piece-list .batch-piece-card .cut-card-top { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.batch-piece-list .batch-piece-card .cut-card-info { grid-column: 2; grid-row: 1; align-content: center; gap: 2px; grid-template-rows: none; grid-auto-rows: auto; text-align: left; }
 .batch-check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .batch-check-row:has(:disabled) { color: var(--muted); }
 .batch-check-row input { inline-size: 19px; block-size: 19px; accent-color: var(--sky); flex: none; }
