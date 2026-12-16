@@ -57,6 +57,43 @@ class HomeAssistant(BaseHTTPRequestHandler):
 
 
 class ApiBridgeTest(unittest.TestCase):
+    def test_addon_reset_clears_current_and_legacy_pairings(self):
+        class IngressServer(ThreadingHTTPServer):
+            def get_request(self):
+                connection, (_, port) = super().get_request()
+                return connection, ("172.30.32.2", port)
+
+        with tempfile.TemporaryDirectory() as folder:
+            writer = Path(folder) / "writer"
+            legacy = Path(folder) / "legacy-writer"
+            writer.write_text("stale-writer")
+            legacy.write_text("legacy-writer")
+            server = None
+
+            def capture(_, handler):
+                nonlocal server
+                server = IngressServer(("127.0.0.1", 0), handler)
+                return server
+
+            with patch.object(bridge, "ThreadingHTTPServer", capture), patch.object(IngressServer, "serve_forever"):
+                bridge.setup_page({}, lambda: [], ingress=True)
+
+            with patch.multiple(bridge, WRITER=writer, LEGACY_WRITER=legacy), running(server) as url:
+                url += "/"
+                initial = urllib.request.urlopen(url).read().decode()
+                self.assertIn("Reset pairing", initial)
+                csrf = re.search(r'name="csrf" value="([^"]+)', initial)[1]
+                reset = urllib.parse.urlencode({"csrf": csrf, "reset": "yes"}).encode()
+                response = urllib.request.urlopen(url, data=reset).read().decode()
+                self.assertFalse(writer.exists())
+                self.assertFalse(legacy.exists())
+                self.assertIn('name="code"', response)
+                pairing = urllib.parse.urlencode({"csrf": csrf, "code": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}).encode()
+                with patch.object(bridge, "call", return_value="new-writer"):
+                    response = urllib.request.urlopen(url, data=pairing).read().decode()
+                self.assertIn("Paired successfully", response)
+                self.assertEqual(writer.read_text(), "new-writer")
+
     def test_saves_and_reloads_readings_without_following_redirects(self):
         with tempfile.TemporaryDirectory() as folder, running(ThreadingHTTPServer(("127.0.0.1", 0), HomeAssistant)) as url:
             config = Path(folder) / "api.json"
@@ -115,6 +152,16 @@ class ApiBridgeTest(unittest.TestCase):
                 self.assertIn("Paired successfully", submit(url, csrf=csrf, code=code))
                 self.assertEqual(writer.read_text(), "paired-writer")
                 call.assert_called_once_with({}, "register_home_assistant_bridge", {"code": code})
+                with self.assertRaises(urllib.error.HTTPError) as response:
+                    submit(url, csrf="wrong", reset="yes")
+                response.exception.close()
+                self.assertTrue(writer.exists())
+                reset = submit(url, csrf=csrf, reset="yes")
+                self.assertIn('name="code"', reset)
+                self.assertFalse(writer.exists())
+                self.assertTrue(config.exists())
+                self.assertIn("Found 1 temperature and 1 humidity sensors", reset)
+                self.assertIn("Paired successfully", submit(url, csrf=csrf, code=code))
 
 
 if __name__ == "__main__":

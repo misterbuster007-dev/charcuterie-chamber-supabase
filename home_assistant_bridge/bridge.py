@@ -234,6 +234,16 @@ def setup_page(settings, get_inventory=local_inventory, ingress=False, standalon
                   <input id="token" name="token" type="password" required maxlength="4000" autocomplete="off">
                   <button>Test and save connection</button>
                 </form>"""
+            reset_form = "" if not connected or not (ingress or writer_path is not None) else f"""
+                <details>
+                  <summary>Reset pairing</summary>
+                  <form method="post">
+                    <input type="hidden" name="csrf" value="{csrf}">
+                    <p>This clears the pairing on this bridge.
+                    Remove the old connection in Curing Chamber if it is still listed.</p>
+                    <button name="reset" value="yes">Reset pairing</button>
+                  </form>
+                </details>"""
             description = (
                 "Home Assistant is paired. Return to Curing Chamber to choose the sensors for each chamber."
                 if connected else
@@ -263,6 +273,7 @@ def setup_page(settings, get_inventory=local_inventory, ingress=False, standalon
                 <p>{counts(sensors)}</p>
                 {feedback}
                 {form}
+                {reset_form}
                 <a href="https://charcuterie-chamber-supabase.onrender.com/{'#pair-home-assistant' if not connected else ''}">Open Curing Chamber</a>
               </main></body></html>""".encode()
             self.send_response(400 if error else 200)
@@ -309,6 +320,14 @@ def setup_page(settings, get_inventory=local_inventory, ingress=False, standalon
                         self.show("Home Assistant connection saved.", sensors=sensors)
                     return
                 with pair_lock:
+                    if (ingress or writer_path is not None) and data.get("reset") == ["yes"]:
+                        if writer_path is not None:
+                            writer_path.unlink(missing_ok=True)
+                        else:
+                            WRITER.unlink(missing_ok=True)
+                            LEGACY_WRITER.unlink(missing_ok=True)
+                        self.show("Pairing reset. Enter a new Curing Chamber pairing code.")
+                        return
                     if paired():
                         self.show("This Home Assistant is already paired.")
                         return
