@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-11';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-12';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -2784,10 +2784,10 @@ function bindUIEvents() {
   const accountMenu = document.getElementById('account-menu');
   const themeButtons = [...document.querySelectorAll('#account-theme [data-theme-mode]')];
   const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
-  let themeMode = 'system';
+  let themeMode = 'dark';
   try {
     const saved = localStorage.getItem('curing-chamber.theme');
-    if (themeButtons.some(button => button.dataset.themeMode === saved)) themeMode = saved;
+    if (saved && themeButtons.some(button => button.dataset.themeMode === saved)) themeMode = saved;
   } catch {
     // The device preference is still available when storage is disabled.
   }
