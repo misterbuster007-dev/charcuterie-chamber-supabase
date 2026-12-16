@@ -128,6 +128,9 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       dialog.removeAttribute('aria-busy');
     }
   }
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog && !busy) closeButton.click();
+  });
   closeButton.addEventListener('click', () => {
     if (busy) return;
     if (!inMain && mainView) {

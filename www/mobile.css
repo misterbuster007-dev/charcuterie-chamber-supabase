@@ -1603,11 +1603,11 @@ body.is-dragging-cut .edge-guide {
   animation: slideDownOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-.inspector-cut-actions { position: absolute; left: 0; z-index: 4; }
+.inspector-cut-actions { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 5; }
 .inspector-cut-actions summary { list-style: none; cursor: pointer; min-width: 40px; text-align: center; }
 .inspector-cut-actions summary::-webkit-details-marker { display: none; }
 .inspector-popover {
-  position: absolute; top: calc(100% + 6px); right: 0; width: max-content;
+  position: absolute; top: calc(100% + 6px); left: 0; right: auto; width: max-content;
   display: grid; gap: 5px; padding: 6px;
   background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px;
 }
@@ -1619,8 +1619,9 @@ body.is-dragging-cut .edge-guide {
   display: flex;
   align-items: center;
   justify-content: center;
+  min-height: 44px;
 }
-.sheet-handle-row .inspector-close { position: absolute; right: 0; }
+.sheet-handle-row .inspector-close { position: absolute; right: 0; top: 50%; transform: translateY(-50%); z-index: 5; }
 
 .sheet-handle {
   position: absolute;
@@ -1796,7 +1797,9 @@ button.cut-log-event { cursor: pointer; }
 #batch-dialog { width: min(94vw, 520px); }
 #batch-dialog .modal-head, #batch-actions { flex-shrink: 0; }
 #batch-dialog .modal-head { position: relative; justify-content: space-between; }
-#batch-dialog .modal-title { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+#batch-dialog .modal-title { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; z-index: 0; }
+#batch-dialog .modal-head > .inspector-cut-actions,
+#batch-dialog .modal-head > #batch-close { z-index: 2; }
 #batch-body { min-height: 0; overflow-y: auto; }
 .batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
 .batch-piece-list button { text-align: left; }
