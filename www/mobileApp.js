@@ -21,7 +21,7 @@ import {
   completeCut,
   createCutBatch,
   correctCutHistoryDate,
-} from './core/api.js?v=account-guest';
+} from './core/api.js?v=account-guest-2';
 import {
   pad2,
   formatShortSlashedDate,
@@ -2886,12 +2886,15 @@ function bindUIEvents() {
     addEmailSubmit.disabled = true;
     addEmailStatus.textContent = 'Saving email…';
     try {
-      await addEmailToAccount(document.getElementById('guest-email').value.trim(), document.getElementById('guest-password').value);
+      const { user } = await addEmailToAccount(document.getElementById('guest-email').value.trim(), document.getElementById('guest-password').value);
+      const emailConfirmed = Boolean(user?.email_confirmed_at || user?.confirmed_at);
       const session = await getSession();
       await syncAuthScreen(session);
       document.getElementById('guest-password').value = '';
       addEmailDialog.close();
-      showToast('Email saved. Check your email to confirm, then sign in on other devices.');
+      showToast(emailConfirmed
+        ? 'Email saved. You can use it to sign in.'
+        : 'Email saved. Check your email to confirm, then sign in on other devices.');
     } catch (error) {
       addEmailStatus.textContent = error.message || 'Could not save your email. Please try again.';
     } finally {

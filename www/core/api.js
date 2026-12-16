@@ -158,7 +158,12 @@ export async function signInWithEmail(email, password) {
 
 export async function signUpWithEmail(email, password) {
   const { data, error } = await supabase.auth.signUp({ email, password });
-  if (error) throw error;
+  if (error) {
+    if (error.code === 'user_already_exists' || /already (been )?registered/i.test(error.message || '')) {
+      throw new Error('This email already has an account. Sign in instead.');
+    }
+    throw error;
+  }
   return data;
 }
 
@@ -170,7 +175,12 @@ export async function signInAsGuest() {
 
 export async function addEmailToAccount(email, password) {
   const { data, error } = await supabase.auth.updateUser({ email, password });
-  if (error) throw error;
+  if (error) {
+    if (error.code === 'email_exists' || /already (been )?registered/i.test(error.message || '')) {
+      throw new Error('This email already has an account. Use another email, or sign out and sign in with it.');
+    }
+    throw error;
+  }
   return data;
 }
 

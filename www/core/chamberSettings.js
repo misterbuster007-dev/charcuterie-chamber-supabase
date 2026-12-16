@@ -1,4 +1,4 @@
-import { updateChamberRanges } from './api.js?v=account-guest';
+import { updateChamberRanges } from './api.js?v=account-guest-2';
 import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
 import { bindSensorHistory } from './sensorHistory.js?v=minute-history';
