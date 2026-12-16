@@ -27,7 +27,6 @@ function movePieceDetail(cut, zone) {
   if (zone === 'fermentation') {
     const timing = computeFermentationInfo(cut);
     if (!timing || timing.remainingHours == null) return 'No fermentation start time';
-    if (timing.remainingHours === 0) return `Elapsed ${timing.elapsedHours.toFixed(1)}h of ${timing.targetHours}h · Target reached`;
     return `Elapsed ${timing.elapsedHours.toFixed(1)}h of ${timing.targetHours}h`;
   }
   if (zone === 'fridge') {
@@ -359,9 +358,9 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     }), true), button('Change membership', () => membership(id, zone)));
   }
 
-  function checkbox(cut, reason = '', checked = true, detail = '') {
+  function checkbox(cut, reason = '', checked = true, detail = '', ready = false) {
     const label = document.createElement('label');
-    label.className = 'batch-check-row';
+    label.className = ready ? 'batch-check-row batch-check-ready' : 'batch-check-row';
     const check = document.createElement('input');
     check.type = 'checkbox';
     check.disabled = Boolean(reason);
@@ -431,6 +430,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     body.append(options);
     let rows = [];
     let buildMove;
+    let syncSelectAll = () => {};
     const submit = button('Move pieces', () => {
       const selected = rows.filter(row => row.check.checked && !row.check.disabled);
       if (!selected.length) return;
@@ -448,25 +448,16 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         notify(`Moved ${selected.length} of ${cuts.length} pieces to ${chambers[destinationField.value]}.`);
       }, `Moving ${selected.length} ${selected.length === 1 ? 'piece' : 'pieces'}…`);
     }, true);
-    const toggleAll = button('Select all eligible', () => {
-      const eligibleRows = rows.filter(row => row.eligible && !row.check.disabled);
-      if (eligibleRows.length && eligibleRows.every(row => row.check.checked)) rows.forEach(row => { row.check.checked = false; });
-      else eligibleRows.forEach(row => { row.check.checked = true; });
-      updateCount();
-    });
-    actions.append(button('Cancel', () => { if (!busy) dialog.close(); }), toggleAll, submit);
+    actions.append(button('Cancel', () => { if (!busy) dialog.close(); }), submit);
     function updateCount() {
       const count = rows.filter(row => row.check.checked && !row.check.disabled).length;
-      const eligibleRows = rows.filter(row => row.eligible && !row.check.disabled);
-      const allEligibleChecked = eligibleRows.length > 0 && eligibleRows.every(row => row.check.checked);
-      toggleAll.disabled = !eligibleRows.length || !destinationField.value;
-      toggleAll.textContent = allEligibleChecked ? 'Clear selection' : 'Select all eligible';
       submit.disabled = !count || !destinationField.value;
       submit.textContent = destinationField.value ? `Move ${count} of ${cuts.length} to ${chambers[destinationField.value]}` : 'Move pieces';
       for (const row of rows) if (row.weight) {
         row.weight.disabled = !row.check.checked;
         row.weight.closest('label').hidden = !row.check.checked;
       }
+      syncSelectAll();
     }
     function setup() {
       options.replaceChildren();
@@ -491,6 +482,14 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       options.append(list);
       function populate() {
         list.replaceChildren();
+        const selectAll = document.createElement('label');
+        selectAll.className = 'batch-check-row batch-select-all';
+        const selectAllCheck = document.createElement('input');
+        selectAllCheck.type = 'checkbox';
+        const selectAllText = document.createElement('span');
+        selectAllText.className = 'batch-check-text';
+        selectAll.append(selectAllCheck, selectAllText);
+        list.append(selectAll);
         rows = cuts.map(cut => {
           const post = dest === 'fridge' && mode.value === 'eq_post_cure';
           const reason = dest === 'completed' ? ''
@@ -498,7 +497,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
               : cut.eq_only ? 'EQ only' : '';
           const reached = dest === 'completed' && completedTargetReached(cut, source);
           const detail = movePieceDetail(cut, source);
-          const row = checkbox(cut, reason, false, reached ? `${detail} · Target reached` : detail);
+          const row = checkbox(cut, reason, false, detail, reached);
           row.eligible = dest === 'completed' ? reached : !reason;
           row.check.addEventListener('change', updateCount);
           list.append(row.label);
@@ -513,6 +512,36 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
             list.append(weight.wrapper);
           }
           return row;
+        });
+        const enabledRows = () => rows.filter(row => !row.check.disabled);
+        const eligibleRows = () => enabledRows().filter(row => row.eligible);
+        syncSelectAll = () => {
+          const enabled = enabledRows();
+          const eligible = eligibleRows();
+          const allChecked = enabled.length > 0 && enabled.every(row => row.check.checked);
+          const eligibleChecked = eligible.length > 0 && eligible.every(row => row.check.checked);
+          const threeStep = eligible.length > 0 && eligible.length < enabled.length;
+          const stateValue = allChecked ? 'all' : threeStep && eligibleChecked ? 'eligible' : 'none';
+          selectAll.dataset.state = stateValue;
+          selectAllCheck.disabled = !enabled.length || !destinationField.value;
+          selectAllCheck.checked = stateValue !== 'none';
+          selectAllText.textContent = stateValue === 'all' ? 'Clear all' : stateValue === 'eligible' || !threeStep ? 'Select all' : 'Select eligible';
+        };
+        selectAllCheck.addEventListener('click', () => {
+          const enabled = enabledRows();
+          if (!enabled.length || !destinationField.value) return;
+          const eligible = eligibleRows();
+          const threeStep = eligible.length > 0 && eligible.length < enabled.length;
+          const stateValue = selectAll.dataset.state;
+          if (stateValue === 'all') {
+            rows.forEach(row => { row.check.checked = false; });
+          } else if (stateValue === 'none' && threeStep) {
+            const chosen = new Set(eligible);
+            rows.forEach(row => { row.check.checked = chosen.has(row) && !row.check.disabled; });
+          } else {
+            enabled.forEach(row => { row.check.checked = true; });
+          }
+          updateCount();
         });
         updateCount();
       }

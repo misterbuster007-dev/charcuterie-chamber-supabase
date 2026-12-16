@@ -1814,9 +1814,17 @@ button.cut-log-event { cursor: pointer; }
 .batch-piece-list .batch-piece-card .cut-list-thumbnail { grid-column: 1; grid-row: 1; }
 .batch-piece-list .batch-piece-card .cut-card-top { grid-column: 3; grid-row: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .batch-piece-list .batch-piece-card .cut-card-info { grid-column: 2; grid-row: 1; align-content: center; gap: 2px; grid-template-rows: none; grid-auto-rows: auto; text-align: left; }
-.batch-check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.batch-check-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .batch-check-row:has(:disabled) { color: var(--muted); }
 .batch-check-row input { inline-size: 19px; block-size: 19px; accent-color: var(--sky); flex: none; }
+.batch-select-all { font-weight: 650; }
+.batch-select-all input { appearance: none; -webkit-appearance: none; display: grid; place-content: center; margin: 0; border: 1.5px solid var(--muted); border-radius: 5px; background: transparent; }
+.batch-select-all input::after { content: ''; inline-size: 11px; block-size: 6px; border-inline-start: 2px solid transparent; border-block-end: 2px solid transparent; transform: rotate(-45deg) translate(1px, -1px); }
+.batch-select-all[data-state="eligible"] input::after { border-color: var(--muted); }
+.batch-select-all[data-state="all"] input { border-color: var(--ink); }
+.batch-select-all[data-state="all"] input::after { border-color: var(--ink); }
+.batch-select-all:has(input:disabled) { opacity: .5; }
+.batch-check-ready::after { content: ''; position: absolute; inset-inline: 0; inset-block-end: 0; block-size: 3px; border-radius: 999px; background: var(--emerald); }
 .batch-check-text { display: grid; gap: 2px; min-width: 0; }
 .batch-check-detail { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; }
 .batch-move-options > div > .field-label { margin: 4px 0 10px 29px; }
