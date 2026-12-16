@@ -1,5 +1,5 @@
 name: Curing Chamber Bridge
-version: "0.1.0"
+version: "0.1.1"
 slug: curing_chamber_bridge
 description: Connect Home Assistant temperature and humidity sensors to Curing Chamber.
 url: https://github.com/misterbuster007-dev/charcuterie-chamber-supabase
