@@ -59,6 +59,22 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   const actions = document.getElementById('batch-actions');
   const status = document.getElementById('batch-status');
   const closeButton = document.getElementById('batch-close');
+  const batchCutActions = document.getElementById('batch-cut-actions');
+  const batchEditButton = document.getElementById('btn-batch-edit');
+  const batchDeleteButton = document.getElementById('btn-batch-delete');
+  batchEditButton?.addEventListener('click', () => {
+    if (busy || !mainView) return;
+    if (batchCutActions) batchCutActions.open = false;
+    edit(mainView.id, mainView.zone);
+  });
+  batchDeleteButton?.addEventListener('click', () => {
+    if (busy || !mainView) return;
+    if (batchCutActions) batchCutActions.open = false;
+    deletePieces(mainView.id, mainView.sourceZone, () => {
+      if (!members(mainView.id).length) dialog.close();
+      else open(mainView.id, members(mainView.id, mainView.zone).length ? mainView.zone : undefined, mainView.sourceZone);
+    });
+  });
   let busy = false;
   let inMain = true;
   let mainView = null;
@@ -99,6 +115,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     busy = true;
     closeButton.disabled = true;
     body.inert = actions.inert = true;
+    if (batchCutActions) batchCutActions.inert = true;
     dialog.setAttribute('aria-busy', 'true');
     status.textContent = progress;
     try { await work(); }
@@ -107,6 +124,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       busy = false;
       closeButton.disabled = false;
       body.inert = actions.inert = false;
+      if (batchCutActions) batchCutActions.inert = false;
       dialog.removeAttribute('aria-busy');
     }
   }
@@ -155,6 +173,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     mainView = currentView;
     const all = members(id);
     const cuts = members(id, zone);
+    if (batchCutActions) batchCutActions.style.display = all.length ? '' : 'none';
     show(all[0]?.batch_name || 'Batch');
     if (zone) body.append(chambers[zone] || zone);
     const list = document.createElement('div');
@@ -181,15 +200,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     body.append(list);
     if (cuts.some(cut => zoneOf(cut) === 'curing')) actions.append(button('Log batch weigh-in', () => weigh(id, zone), true));
     if (zone && cuts.length) actions.append(button('Move pieces', () => move(id, zone)));
-    if (all.length) {
-      actions.append(button('Edit batch', () => edit(id, zone)));
-      const remove = button('Delete pieces', () => deletePieces(id, sourceZone, () => {
-        if (!members(id).length) dialog.close();
-        else open(id, members(id, zone).length ? zone : undefined, sourceZone);
-      }));
-      remove.className = 'btn-danger';
-      actions.append(remove);
-    }
+    // Edit batch and Delete pieces moved to the header three-dots menu.
     if (zone && cuts.length !== all.length) actions.append(button(`All ${all.length} pieces`, () => open(id, undefined, sourceZone)));
   }
 
