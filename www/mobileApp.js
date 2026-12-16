@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-15';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-16';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -89,7 +89,7 @@ const state = {
   authInProgress: false,
   chambers: [],
   cuts: [],
-  activeTab: 'fridge',
+  activeTab: CHAMBERS_ORDER.includes(localStorage.getItem('curing-chamber.activeTab')) ? localStorage.getItem('curing-chamber.activeTab') : 'fridge',
   chamberSlideDir: 0,
   selectedCutId: '',
   holdState: null,
@@ -1345,6 +1345,7 @@ function switchToTabWithDirection(nextTab, explicitDir = null) {
   }
 
   state.activeTab = nextTab;
+  try { localStorage.setItem('curing-chamber.activeTab', nextTab); } catch {}
   ensureSelectedCut();
   renderAll();
 }
@@ -2973,20 +2974,23 @@ function bindUIEvents() {
 
   const signOutButton = document.getElementById('btn-sign-out');
   signOutButton.addEventListener('click', async () => {
+    accountMenu.close();
     const confirmed = await openConfirmModal({
       title: 'Sign out',
       message: 'Sign out of this account on this device?',
       confirmLabel: 'Sign out',
     });
-    if (!confirmed) return;
+    if (!confirmed) {
+      accountMenu.showModal();
+      return;
+    }
     signOutButton.disabled = true;
     try {
       viewStack.length = 0;
       await signOut();
-      accountMenu.close();
     } catch (error) {
-      accountMenu.close();
       showToast(error.message || 'Could not sign out.');
+      accountMenu.showModal();
     } finally {
       signOutButton.disabled = false;
     }
@@ -3575,6 +3579,7 @@ function bindUIEvents() {
       document.getElementById('prep-hang-modal').classList.add('hidden');
       closeInspectorSheet(false);
       state.activeTab = zone;
+      try { localStorage.setItem('curing-chamber.activeTab', zone); } catch {}
       await refreshWorkspace();
     } catch (err) {
       showToast(err.message);
@@ -3624,6 +3629,7 @@ function bindUIEvents() {
       cut.sheet_status = normalizeFridgeStatus(mode === 'eq_post_cure' ? 'Post-Cure EQ' : 'Mid-Cure EQ');
       cut.ready_date = readyDate;
       state.activeTab = 'fridge';
+      try { localStorage.setItem('curing-chamber.activeTab', 'fridge'); } catch {}
       state.selectedCutId = cut.id;
       renderAll();
 
