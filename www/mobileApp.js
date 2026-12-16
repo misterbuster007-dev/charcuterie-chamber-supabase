@@ -58,7 +58,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-9';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-10';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -1034,6 +1034,7 @@ function bindCardPressGestures(card, cutId) {
     }
     state.selectedCutId = cutId;
     gridHighlightSelected(cutId);
+    returnToBatch = null;
     openInspectorSheet();
   });
   if (batchId) card.addEventListener('keydown', event => {
@@ -1349,6 +1350,7 @@ function switchToTabWithDirection(nextTab, explicitDir = null) {
 
 function setActiveTab(tab) {
   if (tab === 'inspector') {
+    returnToBatch = null;
     openInspectorSheet();
     return;
   }
@@ -1395,7 +1397,6 @@ function closeInspectorSheet(animated = true) {
     sheet.classList.remove('is-closing');
     sheet.classList.add('hidden');
     if (panel) panel.style.transform = '';
-    reopenBatch?.();
   }, 210);
 }
 
@@ -2826,6 +2827,7 @@ function bindUIEvents() {
       if (cutId && state.cuts.some(cut => cut.id === cutId && cut.zone === zone && cut.status === 'active')) {
         state.selectedCutId = cutId;
         gridHighlightSelected(cutId);
+        returnToBatch = null;
         openInspectorSheet();
       }
     },
@@ -2888,6 +2890,7 @@ function bindUIEvents() {
   const accountKind = document.getElementById('account-kind');
   const addEmailButton = document.getElementById('btn-add-email');
   document.getElementById('btn-account').addEventListener('click', () => {
+    returnToAccountMenu = null;
     const guest = isGuestUser();
     accountEmail.textContent = guest ? 'Guest workspace' : (state.session?.user?.email || '');
     accountKind.textContent = guest
