@@ -1795,6 +1795,8 @@ button.cut-log-event { cursor: pointer; }
 .new-cut-icon { width: 18px; height: 18px; margin-inline-end: 6px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 #batch-dialog { width: min(94vw, 520px); }
 #batch-dialog .modal-head, #batch-actions { flex-shrink: 0; }
+#batch-dialog .modal-head { position: relative; justify-content: space-between; }
+#batch-dialog .modal-title { position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap; }
 #batch-body { min-height: 0; overflow-y: auto; }
 .batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
 .batch-piece-list button { text-align: left; }
