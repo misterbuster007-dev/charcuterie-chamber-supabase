@@ -20,6 +20,20 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const saveName = field('chamber-settings-save-name');
   const temperatureSensor = field('chamber-settings-temperature-sensor');
   const humiditySensor = field('chamber-settings-humidity-sensor');
+  const alertsEnabled = field('chamber-alerts-enabled');
+  const alertsHumidityEnabled = field('chamber-alerts-humidity-enabled');
+  const alertsHumidityMargin = field('chamber-alerts-humidity-margin');
+  const alertsHumidityWait = field('chamber-alerts-humidity-wait');
+  const alertsTemperatureEnabled = field('chamber-alerts-temperature-enabled');
+  const alertsTemperatureMargin = field('chamber-alerts-temperature-margin');
+  const alertsTemperatureWait = field('chamber-alerts-temperature-wait');
+  const alertsSilentEnabled = field('chamber-alerts-silent-enabled');
+  const alertsSilentWait = field('chamber-alerts-silent-wait');
+  const alertsRepeat = field('chamber-alerts-repeat');
+  const alertsSave = field('chamber-alerts-save');
+  const alertsStatus = field('chamber-alerts-status');
+  const alertsHumidityBlock = field('chamber-alerts-humidity-block');
+  const alertsTemperatureBlock = field('chamber-alerts-temperature-block');
   const status = field('chamber-settings-status');
   const link = field('chamber-settings-link');
   const disconnect = field('chamber-settings-disconnect');
@@ -164,7 +178,62 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     }
     status.textContent = '';
     renderLink(true);
+    loadAlerts();
   }
+
+  async function loadAlerts() {
+    const chamber = getChambers().find(item => item.zone_key === zone.value);
+    if (!chamber || !userId) return;
+    const { data } = await supabase.from('chamber_alert_settings').select('*')
+      .eq('user_id', userId).eq('chamber_id', chamber.id).maybeSingle();
+    const s = data || { enabled: true, humidity_enabled: true, humidity_margin: 0, humidity_wait_minutes: 20,
+      temperature_enabled: true, temperature_margin: 0, temperature_wait_minutes: 10,
+      sensor_silent_enabled: true, sensor_silent_wait_minutes: 15, repeat_minutes: 60 };
+    alertsEnabled.checked = s.enabled;
+    alertsHumidityEnabled.checked = s.humidity_enabled;
+    alertsHumidityMargin.value = s.humidity_margin;
+    alertsHumidityWait.value = s.humidity_wait_minutes;
+    alertsTemperatureEnabled.checked = s.temperature_enabled;
+    alertsTemperatureMargin.value = s.temperature_margin;
+    alertsTemperatureWait.value = s.temperature_wait_minutes;
+    alertsSilentEnabled.checked = s.sensor_silent_enabled;
+    alertsSilentWait.value = s.sensor_silent_wait_minutes;
+    alertsRepeat.value = s.repeat_minutes;
+    const hasHumidity = !!parseChamberRange(chamber.humidity_range);
+    alertsHumidityBlock.style.display = hasHumidity ? '' : 'none';
+  }
+
+  alertsSave.addEventListener('click', async () => {
+    const chamber = getChambers().find(item => item.zone_key === zone.value);
+    if (!chamber || !userId) return;
+    alertsStatus.textContent = '';
+    alertsSave.disabled = true;
+    alertsSave.textContent = 'Saving…';
+    try {
+      const payload = {
+        user_id: userId,
+        chamber_id: chamber.id,
+        enabled: alertsEnabled.checked,
+        humidity_enabled: alertsHumidityEnabled.checked,
+        humidity_margin: Number(alertsHumidityMargin.value || 0),
+        humidity_wait_minutes: Number(alertsHumidityWait.value || 20),
+        temperature_enabled: alertsTemperatureEnabled.checked,
+        temperature_margin: Number(alertsTemperatureMargin.value || 0),
+        temperature_wait_minutes: Number(alertsTemperatureWait.value || 10),
+        sensor_silent_enabled: alertsSilentEnabled.checked,
+        sensor_silent_wait_minutes: Number(alertsSilentWait.value || 15),
+        repeat_minutes: Number(alertsRepeat.value || 0),
+      };
+      const { error } = await supabase.from('chamber_alert_settings').upsert(payload, { onConflict: 'user_id,chamber_id' });
+      if (error) throw error;
+      alertsStatus.textContent = 'Alerts saved.';
+    } catch (error) {
+      alertsStatus.textContent = error.message || 'Could not save alerts.';
+    } finally {
+      alertsSave.disabled = false;
+      alertsSave.textContent = 'Save alerts';
+    }
+  });
 
   zone.addEventListener('change', loadZone);
   for (const key of ['temperature', 'humidity']) {

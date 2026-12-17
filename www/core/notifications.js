@@ -1,5 +1,5 @@
 import { computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, formatOffsetIsoDate, suggestedWeighInDate } from './curingMath.js?v=inspector-followup';
-import { bindPhoneReminders } from './phoneReminders.js?v=inspector-chart';
+import { supabase } from './supabaseClient.js';
 
 const rangePattern = /^\s*([-+]?\d+(?:[.,]\d+)?)\s*(?:°\s*[CF]|%)?\s*(?:[–—-]|to)\s*([-+]?\d+(?:[.,]\d+)?)\s*(°\s*[CF]|%\s*(?:RH)?)?\s*$/i;
 
@@ -62,11 +62,15 @@ export function collectNotifications({ cuts, chambers, getReadings, now = new Da
 }
 
 export function bindNotifications({ getWorkspace, openAlert }) {
-  const phoneReminders = bindPhoneReminders({ getWorkspace, openAlert });
+  const saveButton = document.getElementById('notification-save');
+  const status = document.getElementById('notification-status');
   const dialog = document.getElementById('notifications');
   const list = document.getElementById('notification-list');
   const clear = document.getElementById('notification-clear');
   const badge = document.getElementById('notification-badge');
+  const todayButton = document.getElementById('btn-today');
+  const todayPage = document.getElementById('today-page');
+  const todayList = document.getElementById('today-list');
   const account = document.getElementById('btn-account');
   const controls = [...dialog.querySelectorAll('[data-alert-kind]')];
   const defaults = { cuts: true, fermentation: true, sensors: true };
@@ -136,8 +140,10 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       }
     }
     const unreadCount = alerts.filter(alert => !seen.has(alert.id)).length;
-    badge.hidden = !unreadCount;
-    badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+    if (badge) {
+      badge.hidden = !unreadCount;
+      badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+    }
     account.setAttribute('aria-label', unreadCount
       ? `Account and settings, ${unreadCount} unread notifications`
       : 'Account and settings');
@@ -150,11 +156,106 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       refresh();
     });
   }
+  function openToday() {
+    const alerts = currentAlerts();
+    todayList.replaceChildren();
+    if (!alerts.length) {
+      const empty = document.createElement('p');
+      empty.className = 'sheet-meta';
+      empty.textContent = 'Nothing due today.';
+      todayList.append(empty);
+    } else {
+      const groups = new Map();
+      for (const alert of alerts) {
+        const key = alert.zone || 'other';
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(alert);
+      }
+      for (const [zone, items] of groups) {
+        const heading = document.createElement('h3');
+        heading.className = 'modal-title';
+        heading.style.fontSize = '1rem';
+        heading.textContent = zone;
+        todayList.append(heading);
+        for (const alert of items) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'btn-secondary notification-item';
+          const title = document.createElement('strong');
+          const detail = document.createElement('span');
+          title.textContent = alert.title;
+          detail.textContent = alert.detail;
+          card.append(title, detail);
+          card.addEventListener('click', () => {
+            todayPage.close();
+            openAlert(alert);
+          });
+          todayList.append(card);
+        }
+      }
+    }
+    todayPage.showModal();
+  }
+  if (todayButton) todayButton.addEventListener('click', openToday);
+
+  async function loadSettings() {
+      if (!userId) return;
+      const { data } = await supabase.from('notification_settings').select('*').eq('user_id', userId).maybeSingle();
+      const s = data || { push_enabled: true, email_enabled: false, email: '', eq_enabled: true, eq_time: '09:00',
+        fermentation_enabled: true, weighin_enabled: true, weighin_time: '09:00', curing_target_enabled: true };
+      const push = document.getElementById('notification-push');
+      const emailEnabled = document.getElementById('notification-email-enabled');
+      const eqEnabled = document.getElementById('notification-eq-enabled');
+      const eqTime = document.getElementById('notification-eq-time');
+      const fermEnabled = document.getElementById('notification-fermentation-enabled');
+      const weighEnabled = document.getElementById('notification-weighin-enabled');
+      const weighTime = document.getElementById('notification-weighin-time');
+      const curingEnabled = document.getElementById('notification-curing-enabled');
+      if (push) push.checked = s.push_enabled;
+      if (emailEnabled) emailEnabled.checked = s.email_enabled;
+      if (eqEnabled) eqEnabled.checked = s.eq_enabled;
+      if (eqTime) eqTime.value = (s.eq_time || '09:00').slice(0,5);
+      if (fermEnabled) fermEnabled.checked = s.fermentation_enabled;
+      if (weighEnabled) weighEnabled.checked = s.weighin_enabled;
+      if (weighTime) weighTime.value = (s.weighin_time || '09:00').slice(0,5);
+      if (curingEnabled) curingEnabled.checked = s.curing_target_enabled;
+      const addr = document.getElementById('notification-email-address');
+      if (addr) addr.textContent = s.email ? s.email : 'Add an email in Account to receive alerts.';
+    }
+    if (saveButton) saveButton.addEventListener('click', async () => {
+      if (!userId) return;
+      if (status) status.textContent = '';
+      saveButton.disabled = true;
+      saveButton.textContent = 'Saving…';
+      try {
+        const payload = {
+          user_id: userId,
+          push_enabled: document.getElementById('notification-push')?.checked ?? true,
+          email_enabled: document.getElementById('notification-email-enabled')?.checked ?? false,
+          eq_enabled: document.getElementById('notification-eq-enabled')?.checked ?? true,
+          eq_time: document.getElementById('notification-eq-time')?.value || '09:00',
+          fermentation_enabled: document.getElementById('notification-fermentation-enabled')?.checked ?? true,
+          weighin_enabled: document.getElementById('notification-weighin-enabled')?.checked ?? true,
+          weighin_time: document.getElementById('notification-weighin-time')?.value || '09:00',
+          curing_target_enabled: document.getElementById('notification-curing-enabled')?.checked ?? true,
+        };
+        const { error } = await supabase.from('notification_settings').upsert(payload, { onConflict: 'user_id' });
+        if (error) throw error;
+        if (status) status.textContent = 'Saved.';
+      } catch (error) {
+        if (status) status.textContent = error.message || 'Could not save.';
+      } finally {
+        saveButton.disabled = false;
+        saveButton.textContent = 'Save';
+      }
+    });
+
   return {
     dialog,
     open() {
       rendered = '';
       for (const input of controls) input.checked = preferences[input.dataset.alertKind];
+      loadSettings();
       dialog.showModal();
       refresh();
     },

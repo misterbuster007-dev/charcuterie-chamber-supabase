@@ -77,12 +77,12 @@
         </div>
       </div>
       <div class="top-bar-right">
+        <button id="btn-today" type="button" class="icon-btn-muted account-trigger" aria-label="Today">Today</button>
         <button id="btn-account" type="button" class="icon-btn-muted account-trigger" aria-label="Account and settings" aria-haspopup="dialog">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
             <circle cx="12" cy="8" r="3.3" />
             <path d="M5 20v-1a7 5 0 0 1 14 0v1" />
           </svg>
-          <span id="notification-badge" class="notification-badge" hidden></span>
         </button>
       </div>
     </header>
@@ -578,6 +578,14 @@
     </section>
   </dialog>
 
+  <dialog id="today-page" class="app-dialog" aria-labelledby="today-title">
+    <div class="modal-head">
+      <h2 id="today-title" class="modal-title">Today</h2>
+      <form method="dialog"><button class="icon-btn-muted" aria-label="Close today">✕</button></form>
+    </div>
+    <div id="today-list" class="stack-gap"></div>
+  </dialog>
+
   <dialog id="add-email-dialog" class="app-dialog" aria-labelledby="add-email-title">
     <div class="modal-head">
       <h2 id="add-email-title" class="modal-title">Save your guest account</h2>
@@ -789,22 +797,27 @@
       <h2 id="notifications-title" class="modal-title">Notifications</h2>
       <form method="dialog"><button class="icon-btn-muted" aria-label="Close notifications">✕</button></form>
     </div>
-    <section id="phone-reminders" hidden>
-      <label class="account-setting">
-        <span>Phone reminders</span>
-        <input id="phone-reminders-toggle" type="checkbox" role="switch" disabled>
-      </label>
-      <p class="sheet-meta">EQ at 9 a.m. on the due date. Fermentation when the timer ends.</p>
-      <p id="phone-reminders-status" class="sheet-meta" role="status"></p>
+    <section id="notification-send" class="stack-gap">
+      <h3 class="modal-title" style="font-size:1rem;">Send to me</h3>
+      <label class="account-setting"><span>Phone push (Android)</span><input id="notification-push" type="checkbox" role="switch"></label>
+      <label class="account-setting"><span>Email</span><input id="notification-email-enabled" type="checkbox" role="switch"></label>
+      <p id="notification-email-address" class="sheet-meta"></p>
     </section>
-    <details open>
-      <summary>In-app notification settings</summary>
-      <label class="account-setting"><span>Cuts due or at target</span><input type="checkbox" data-alert-kind="cuts"></label>
-      <label class="account-setting"><span>Fermentation timer</span><input type="checkbox" data-alert-kind="fermentation"></label>
-      <label class="account-setting"><span>Temperature and humidity out of range</span><input type="checkbox" data-alert-kind="sensors"></label>
-    </details>
-    <button id="notification-clear" type="button" class="btn-secondary" disabled>Clear in-app alerts</button>
-    <div id="notification-list" class="stack-gap" aria-label="Active notifications"></div>
+    <section id="notification-cuts" class="stack-gap">
+      <h3 class="modal-title" style="font-size:1rem;">Cuts &amp; timers</h3>
+      <label class="account-setting"><span>EQ ready</span><input id="notification-eq-enabled" type="checkbox" role="switch" checked></label>
+      <label class="field-label">EQ ready time
+        <input id="notification-eq-time" class="input-field" type="time" value="09:00">
+      </label>
+      <label class="account-setting"><span>Fermentation end</span><input id="notification-fermentation-enabled" type="checkbox" role="switch" checked></label>
+      <label class="account-setting"><span>Weigh-in due</span><input id="notification-weighin-enabled" type="checkbox" role="switch" checked></label>
+      <label class="field-label">Weigh-in time
+        <input id="notification-weighin-time" class="input-field" type="time" value="09:00">
+      </label>
+      <label class="account-setting"><span>Curing target reached</span><input id="notification-curing-enabled" type="checkbox" role="switch" checked></label>
+    </section>
+    <button id="notification-save" type="button" class="btn-secondary">Save</button>
+    <p id="notification-status" class="sheet-meta" role="status"></p>
   </dialog>
 
   <dialog id="batch-dialog" class="app-dialog" aria-labelledby="batch-title">
@@ -860,6 +873,37 @@
         </div>
       </div>
       <button id="chamber-settings-save" class="btn-secondary">Save ranges</button>
+    </form>
+    <form id="chamber-settings-alerts" class="stack-gap">
+      <h3 class="modal-title" style="font-size:1rem;">Alerts for this chamber</h3>
+      <label class="account-setting"><span>Alerts on</span><input id="chamber-alerts-enabled" type="checkbox" role="switch" checked></label>
+      <div id="chamber-alerts-humidity-block">
+        <label class="account-setting"><span>Humidity alert</span><input id="chamber-alerts-humidity-enabled" type="checkbox" role="switch" checked></label>
+        <label class="field-label">Margin above/below range (%)
+          <input id="chamber-alerts-humidity-margin" class="input-field" type="number" min="0" max="20" value="0" inputmode="decimal">
+        </label>
+        <label class="field-label">Outside range for (minutes)
+          <input id="chamber-alerts-humidity-wait" class="input-field" type="number" min="1" value="20" inputmode="numeric">
+        </label>
+      </div>
+      <div id="chamber-alerts-temperature-block">
+        <label class="account-setting"><span>Temperature alert</span><input id="chamber-alerts-temperature-enabled" type="checkbox" role="switch" checked></label>
+        <label class="field-label">Margin above/below range (°C)
+          <input id="chamber-alerts-temperature-margin" class="input-field" type="number" min="0" max="20" value="0" inputmode="decimal">
+        </label>
+        <label class="field-label">Outside range for (minutes)
+          <input id="chamber-alerts-temperature-wait" class="input-field" type="number" min="1" value="10" inputmode="numeric">
+        </label>
+      </div>
+      <label class="account-setting"><span>Sensor silent (no reading)</span><input id="chamber-alerts-silent-enabled" type="checkbox" role="switch" checked></label>
+      <label class="field-label">No reading for (minutes)
+        <input id="chamber-alerts-silent-wait" class="input-field" type="number" min="1" value="15" inputmode="numeric">
+      </label>
+      <label class="field-label">Repeat while alert is open (minutes, 0 = no repeat)
+        <input id="chamber-alerts-repeat" class="input-field" type="number" min="0" value="60" inputmode="numeric">
+      </label>
+      <button id="chamber-alerts-save" type="button" class="btn-secondary">Save alerts</button>
+      <p id="chamber-alerts-status" class="sheet-meta" role="status"></p>
     </form>
     <form id="chamber-settings-pairing" class="stack-gap">
       <p id="chamber-settings-connection" class="sheet-meta"></p>

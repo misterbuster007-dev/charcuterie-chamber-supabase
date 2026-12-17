@@ -61,6 +61,7 @@ import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-26';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
+import { registerPushToken } from './core/pushNotifications.js';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
 
@@ -3802,6 +3803,7 @@ async function syncAuthScreen(session) {
   state.session = session;
   notifications?.setUser(session?.user?.id || null);
   chamberSettings?.setUser(session?.user?.id || null);
+  registerPushToken(session?.user?.id || null);
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
 
