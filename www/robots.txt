@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://charcuterie-chamber-supabase.onrender.com/sitemap.xml
