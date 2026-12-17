@@ -251,16 +251,6 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       }
     }
 
-    // Hide platform-irrelevant delivery options.
-    const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
-    const sendSection = document.getElementById('notification-send');
-    const pushLabel = document.querySelector('label[for="notification-push"]') || document.getElementById('notification-push')?.closest('label');
-    if (isAndroid) {
-      if (sendSection) sendSection.hidden = true;
-    } else if (pushLabel) {
-      pushLabel.hidden = true;
-    }
-
     // Auto-save on change/blur instead of a Save button.
     const autoSaveIds = ['notification-push', 'notification-email-enabled', 'notification-eq-enabled',
       'notification-fermentation-enabled', 'notification-weighin-enabled', 'notification-curing-enabled'];
@@ -281,6 +271,15 @@ export function bindNotifications({ getWorkspace, openAlert }) {
     open() {
       rendered = '';
       for (const input of controls) input.checked = preferences[input.dataset.alertKind];
+      const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
+      const sendSection = document.getElementById('notification-send');
+      const pushInput = document.getElementById('notification-push');
+      const pushLabel = pushInput?.closest('label');
+      if (isAndroid) {
+        if (sendSection) sendSection.hidden = true;
+      } else if (pushLabel) {
+        pushLabel.hidden = true;
+      }
       loadSettings();
       dialog.showModal();
       refresh();
