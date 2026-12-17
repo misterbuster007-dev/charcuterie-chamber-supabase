@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=auth-spacing-4" />
+  <link rel="stylesheet" href="./mobile.css?v=today-page-1" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -77,7 +77,6 @@
         </div>
       </div>
       <div class="top-bar-right">
-        <button id="btn-today" type="button" class="btn-secondary" style="padding:6px 12px;font-size:13px;">Today</button>
         <button id="btn-account" type="button" class="icon-btn-muted account-trigger" aria-label="Account and settings" aria-haspopup="dialog">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
             <circle cx="12" cy="8" r="3.3" />
@@ -539,6 +538,7 @@
       <h2 id="account-menu-title" class="modal-title">Account</h2>
       <form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close account menu">✕</button></form>
     </div>
+    <button id="btn-today" type="button" class="btn-primary w-full" style="margin-bottom:8px;">Today</button>
     <section class="account-section account-identity" aria-label="Account">
       <p id="account-email" class="account-email"></p>
       <p id="account-kind" class="sheet-meta"></p>
@@ -578,13 +578,13 @@
     </section>
   </dialog>
 
-  <dialog id="today-page" class="app-dialog" aria-labelledby="today-title">
+  <div id="today-page" class="today-page hidden" aria-labelledby="today-title">
     <div class="modal-head">
       <h2 id="today-title" class="modal-title">Today</h2>
-      <form method="dialog"><button class="icon-btn-muted" aria-label="Close today">✕</button></form>
+      <button id="btn-today-close" type="button" class="icon-btn-muted" aria-label="Close today">✕</button>
     </div>
     <div id="today-list" class="stack-gap"></div>
-  </dialog>
+  </div>
 
   <dialog id="add-email-dialog" class="app-dialog" aria-labelledby="add-email-title">
     <div class="modal-head">
@@ -1143,6 +1143,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=push-fix-2"></script>
+  <script type="module" src="./mobileApp.js?v=today-page-1"></script>
 </body>
 </html>

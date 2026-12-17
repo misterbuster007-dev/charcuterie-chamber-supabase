@@ -71,6 +71,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   const todayButton = document.getElementById('btn-today');
   const todayPage = document.getElementById('today-page');
   const todayList = document.getElementById('today-list');
+  const todayClose = document.getElementById('btn-today-close');
   const account = document.getElementById('btn-account');
   const controls = [...dialog.querySelectorAll('[data-alert-kind]')];
   const defaults = { cuts: true, fermentation: true, sensors: true };
@@ -187,16 +188,18 @@ export function bindNotifications({ getWorkspace, openAlert }) {
           detail.textContent = alert.detail;
           card.append(title, detail);
           card.addEventListener('click', () => {
-            todayPage.close();
+            todayPage.classList.add('hidden');
             openAlert(alert);
           });
           todayList.append(card);
         }
       }
     }
-    todayPage.showModal();
+    todayPage.classList.remove('hidden');
   }
   if (todayButton) todayButton.addEventListener('click', openToday);
+  if (todayClose) todayClose.addEventListener('click', () => todayPage.classList.add('hidden'));
+  if (todayPage) todayPage.classList.add('hidden');
 
   async function loadSettings() {
       if (!userId) return;
