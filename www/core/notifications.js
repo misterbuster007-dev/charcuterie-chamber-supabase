@@ -204,6 +204,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   async function loadSettings() {
       if (!userId) return;
       loadingSettings = true;
+      try {
       const { data } = await supabase.from('notification_settings').select('*').eq('user_id', userId).maybeSingle();
       const s = data || { push_enabled: true, email_enabled: false, email: '', eq_enabled: true, eq_time: '09:00',
         fermentation_enabled: true, weighin_enabled: true, weighin_time: '09:00', curing_target_enabled: true };
@@ -225,7 +226,9 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       if (curingEnabled) curingEnabled.checked = s.curing_target_enabled;
       const addr = document.getElementById('notification-email-address');
       if (addr) addr.textContent = s.email ? s.email : 'Add an email in Account to receive alerts.';
-      loadingSettings = false;
+      } finally {
+        loadingSettings = false;
+      }
     }
     async function saveSettings() {
       if (!userId || loadingSettings) return;
