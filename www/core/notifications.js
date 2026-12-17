@@ -103,7 +103,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   });
 
   function refresh() {
-    if (workspaceReady || !userId) phoneReminders.sync(userId, preferences);
+
     const alerts = currentAlerts();
     if (clear) clear.disabled = !alerts.length;
     if (dialog.open) {
