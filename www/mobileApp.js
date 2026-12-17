@@ -2785,6 +2785,7 @@ function bindUIEvents() {
     setAuthError('');
     try {
       await signInWithGoogle();
+      setTimeout(() => { state.authInProgress = false; }, 2000);
     } catch (error) {
       setAuthError(error.message || 'Could not start Google sign-in.');
       state.authInProgress = false;
