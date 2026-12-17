@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=inspector-batch-1" />
+  <link rel="stylesheet" href="./mobile.css?v=inspector-sticky-1" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -116,6 +116,7 @@
   <!-- Bottom Sheet Drawer: Cut Inspector, Weight Logger & History -->
   <div id="inspector-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-cut-name">
     <div class="sheet-panel">
+      <div class="sheet-sticky-header">
       <div class="sheet-handle-row">
         <div class="sheet-handle"></div>
         <details id="inspector-cut-actions" class="inspector-cut-actions">
@@ -137,6 +138,7 @@
           <p id="sheet-cut-meta" class="sheet-meta"></p>
         </div>
 </div>
+      </div>
 
       <div id="sheet-progress-chart" class="cut-progress-chart" hidden></div>
       <div id="sheet-metrics-box" class="metrics-box"></div>
