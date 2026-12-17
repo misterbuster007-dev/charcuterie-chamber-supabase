@@ -453,13 +453,6 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     }
   });
 
-  field('chamber-settings-history').addEventListener('click', () => {
-    const chamberZone = zone.value;
-    dialog.close();
-    history.open(chamberZone, getReadings(chamberZone),
-      getChambers().find(chamber => chamber.zone_key === chamberZone));
-  });
-
   field('chamber-settings-pairing').addEventListener('submit', async event => {
     event.preventDefault();
     if (!source.value || !temperatureSensor.value || !humiditySensor.value) {
