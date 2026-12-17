@@ -1143,6 +1143,17 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=batch-mode-26"></script>
+  <div id="boot-error" style="display:none;position:fixed;inset:0;background:#111;color:#fff;padding:16px;font-family:sans-serif;white-space:pre-wrap;z-index:9999"></div>
+<script>
+window.addEventListener('error', function (e) {
+  var box = document.getElementById('boot-error');
+  if (box) { box.style.display = 'block'; box.textContent = 'Boot error: ' + (e.message || e) + '\n' + (e.filename || '') + ':' + (e.lineno || ''); }
+});
+window.addEventListener('unhandledrejection', function (e) {
+  var box = document.getElementById('boot-error');
+  if (box) { box.style.display = 'block'; box.textContent = 'Boot error: ' + (e.reason && e.reason.message ? e.reason.message : e.reason); }
+});
+</script>
+<script type="module" src="./mobileApp.js?v=push-fix"></script>
 </body>
 </html>
