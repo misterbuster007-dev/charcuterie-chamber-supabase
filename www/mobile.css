@@ -375,11 +375,15 @@ body {
 }
 
 .auth-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
+  flex-wrap: wrap;
   gap: 16px;
   margin-top: 8px;
   margin-bottom: 16px;
+}
+.auth-actions > button {
+  flex: 1 1 40%;
+  min-width: 120px;
 }
 
 .error-banner {
