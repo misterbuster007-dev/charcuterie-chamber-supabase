@@ -3829,7 +3829,6 @@ async function syncAuthScreen(session) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-  try {
   bindUIEvents();
   const [, session] = await Promise.all([
     playWelcome(),
@@ -3849,8 +3848,4 @@ document.addEventListener('DOMContentLoaded', async () => {
   onAuthStateChange((nextSession) => {
     if (!state.authInProgress) syncAuthScreen(nextSession);
   });
-  } catch (e) {
-    var box = document.getElementById('boot-error');
-    if (box) { box.style.display = 'block'; box.textContent = 'Boot error: ' + (e && e.message ? e.message : e) + '\n' + (e && e.stack ? e.stack : ''); }
-  }
 });
