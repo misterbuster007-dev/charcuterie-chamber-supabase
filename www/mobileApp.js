@@ -5,6 +5,7 @@ import {
   signInWithEmail,
   signUpWithEmail,
   signInAsGuest,
+  signInWithGoogle,
   addEmailToAccount,
   deleteAccount,
   clearLocalSession,
@@ -58,7 +59,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-25';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-26';
 import { bindNotifications } from './core/notifications.js?v=inspector-followup';
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -2777,6 +2778,17 @@ function bindUIEvents() {
 
   document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
   document.getElementById('btn-guest').addEventListener('click', continueAsGuest);
+  document.getElementById('btn-google')?.addEventListener('click', async () => {
+    if (state.authInProgress) return;
+    state.authInProgress = true;
+    setAuthError('');
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      setAuthError(error.message || 'Could not start Google sign-in.');
+      state.authInProgress = false;
+    }
+  });
 
   const accountMenu = document.getElementById('account-menu');
   const themeButtons = [...document.querySelectorAll('#account-theme [data-theme-mode]')];

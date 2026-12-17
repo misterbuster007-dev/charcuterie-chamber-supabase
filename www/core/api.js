@@ -191,6 +191,15 @@ export async function signInAsGuest() {
   return data;
 }
 
+export async function signInWithGoogle() {
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + window.location.pathname },
+  });
+  if (error) throw new Error(error.message || 'Could not start Google sign-in.');
+  return data;
+}
+
 export async function addEmailToAccount(email, password) {
   const { data, error } = await supabase.auth.updateUser({ email, password });
   if (error) {
