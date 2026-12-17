@@ -38,6 +38,8 @@
     .hero img { width: 72px; height: 72px; border-radius: 16px; }
     .hero h1 { margin: 0; }
     .lead { font-size: 1.1rem; }
+    .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+    .action-secondary { background: transparent; color: #ffca7c; border: 1px solid #ffba54; }
     .features { padding-left: 1.2rem; }
     .faq h3 { margin-bottom: 0.25rem; }
     .faq p { margin-top: 0; }
@@ -47,14 +49,11 @@
   <main>
     <div class="hero">
       <img src="icon.png" alt="Charcuterie Hub logo" width="72" height="72">
-      <div>
-        <p class="brand">Charcuterie Hub</p>
-        <h1>Charcuterie Hub</h1>
-      </div>
+      <h1>Charcuterie Hub</h1>
     </div>
     <p class="lead">Track your charcuterie from cure to table.</p>
     <p>Charcuterie Hub helps home curers manage curing and fermentation chambers, cuts, batches, recipes, weigh-ins, pH readings and sensor history. Use it on the web or on Android, with optional Home Assistant and eWeLink sensor connections.</p>
-    <p><a class="action" href="./">Open Charcuterie Hub</a></p>
+    <p class="cta-row"><a class="action" href="./">Open Charcuterie Hub</a><a class="action action-secondary" href="#android-beta">Join the Android beta</a></p>
 
     <h2>What you can do</h2>
     <ul class="features">
@@ -70,11 +69,20 @@
 
     <h2>How it works</h2>
     <ul class="features">
-      <li><strong>Add a chamber.</strong> Set your target temperature and humidity ranges.</li>
+      <li><strong>Manage your chambers.</strong> Pick a chamber and set its target temperature and humidity ranges.</li>
       <li><strong>Add a batch or cut.</strong> Pick the stage, starting weight and recipe notes.</li>
       <li><strong>Log as you go.</strong> Record weigh-ins, pH and notes. Connect sensors to record chamber readings automatically.</li>
       <li><strong>Watch the forecast.</strong> See weight loss and where each cut is in its cure.</li>
     </ul>
+
+    <h2 id="android-beta">Try the Android beta</h2>
+    <p>Charcuterie Hub for Android is in closed testing on Google Play. Use the same Google account for all three steps.</p>
+    <ol class="features">
+      <li><a href="https://groups.google.com/g/charcuterie-hub-android-testers">Join the Google Group</a>.</li>
+      <li><a href="https://play.google.com/apps/testing/com.charcuteriehub.app">Become a tester</a> on the Google Play testing page.</li>
+      <li><a href="https://play.google.com/store/apps/details?id=com.charcuteriehub.app">Download Charcuterie Hub</a> from Google Play.</li>
+    </ol>
+    <p>Please stay opted in for 14 days and open the app a few times. Send feedback to <a href="mailto:mister.buster.007@gmail.com">mister.buster.007@gmail.com</a>.</p>
 
     <h2>Frequently asked questions</h2>
     <div class="faq">
@@ -83,9 +91,9 @@
       <h3>How do I track weight loss?</h3>
       <p>Log the starting weight of a cut, then log each weigh-in. Charcuterie Hub shows the weight loss for each cut and a forecast for the rest of the cure.</p>
       <h3>Which sensors can I use?</h3>
-      <p>You can connect sensors through Home Assistant or eWeLink and log temperature and humidity readings for your chambers. You can also add readings by hand.</p>
+      <p>You can connect sensors through Home Assistant or eWeLink to record temperature and humidity readings for your chambers.</p>
       <h3>Does Charcuterie Hub work on Android and on the web?</h3>
-      <p>Yes. Open the app in any modern web browser, or install the Android app. Sign in with Google or email to sync your workspace across devices, or start as a guest.</p>
+      <p>Yes. Open the app in any modern web browser, or join the Android beta to install the app. Sign in with Google or email to sync your workspace across devices, or start as a guest.</p>
       <h3>Is it free?</h3>
       <p>Charcuterie Hub is free to use today. You can open it at <a href="./">the app page</a>.</p>
     </div>
