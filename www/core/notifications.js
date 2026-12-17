@@ -62,7 +62,6 @@ export function collectNotifications({ cuts, chambers, getReadings, now = new Da
 }
 
 export function bindNotifications({ getWorkspace, openAlert }) {
-  const saveButton = document.getElementById('notification-save');
   const status = document.getElementById('notification-status');
   const dialog = document.getElementById('notifications');
   const list = document.getElementById('notification-list');
@@ -82,6 +81,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   let timer;
   let rendered = '';
   let workspaceReady = false;
+  let loadingSettings = false;
 
   function remember() {
     try {
@@ -203,6 +203,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
 
   async function loadSettings() {
       if (!userId) return;
+      loadingSettings = true;
       const { data } = await supabase.from('notification_settings').select('*').eq('user_id', userId).maybeSingle();
       const s = data || { push_enabled: true, email_enabled: false, email: '', eq_enabled: true, eq_time: '09:00',
         fermentation_enabled: true, weighin_enabled: true, weighin_time: '09:00', curing_target_enabled: true };
@@ -224,16 +225,16 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       if (curingEnabled) curingEnabled.checked = s.curing_target_enabled;
       const addr = document.getElementById('notification-email-address');
       if (addr) addr.textContent = s.email ? s.email : 'Add an email in Account to receive alerts.';
+      loadingSettings = false;
     }
-    if (saveButton) saveButton.addEventListener('click', async () => {
-      if (!userId) return;
+    async function saveSettings() {
+      if (!userId || loadingSettings) return;
       if (status) status.textContent = '';
-      saveButton.disabled = true;
-      saveButton.textContent = 'Saving…';
       try {
+        const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
         const payload = {
           user_id: userId,
-          push_enabled: document.getElementById('notification-push')?.checked ?? true,
+          push_enabled: isAndroid ? true : (document.getElementById('notification-push')?.checked ?? true),
           email_enabled: document.getElementById('notification-email-enabled')?.checked ?? false,
           eq_enabled: document.getElementById('notification-eq-enabled')?.checked ?? true,
           eq_time: document.getElementById('notification-eq-time')?.value || '09:00',
@@ -247,11 +248,33 @@ export function bindNotifications({ getWorkspace, openAlert }) {
         if (status) status.textContent = 'Saved.';
       } catch (error) {
         if (status) status.textContent = error.message || 'Could not save.';
-      } finally {
-        saveButton.disabled = false;
-        saveButton.textContent = 'Save';
       }
-    });
+    }
+
+    // Hide platform-irrelevant delivery options.
+    const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
+    const sendSection = document.getElementById('notification-send');
+    const pushLabel = document.querySelector('label[for="notification-push"]') || document.getElementById('notification-push')?.closest('label');
+    if (isAndroid) {
+      if (sendSection) sendSection.hidden = true;
+    } else if (pushLabel) {
+      pushLabel.hidden = true;
+    }
+
+    // Auto-save on change/blur instead of a Save button.
+    const autoSaveIds = ['notification-push', 'notification-email-enabled', 'notification-eq-enabled',
+      'notification-fermentation-enabled', 'notification-weighin-enabled', 'notification-curing-enabled'];
+    for (const id of autoSaveIds) {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', saveSettings);
+    }
+    for (const id of ['notification-eq-time', 'notification-weighin-time']) {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('blur', saveSettings);
+        el.addEventListener('change', saveSettings);
+      }
+    }
 
   return {
     dialog,

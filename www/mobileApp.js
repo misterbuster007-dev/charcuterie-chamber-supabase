@@ -54,13 +54,13 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=push-fix';
+import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-alerts-1';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-26';
-import { bindNotifications } from './core/notifications.js?v=today-page-1';
+import { bindNotifications } from './core/notifications.js?v=notif-autosave-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -366,7 +366,6 @@ function handleAndroidBack() {
   }
   const exitDelay = 2500;
   exitPromptUntil = now + exitDelay;
-  showToast('Press Back again to exit', exitDelay);
   return true;
 }
 
@@ -2756,7 +2755,7 @@ function bindUIEvents() {
     createCut: async ({ id, logId, name, zone, cutType, weightG }) => {
       const input = { name, zone, cutType, greenWeightG: weightG, startWeightG: weightG };
       await createCutBatch([{ id, logId, input }], state.chambers, state.session?.user?.id);
-      await refreshWorkspace().catch(() => showToast('Cut saved. Refresh the workspace to see it.'));
+      await refreshWorkspace().catch(() => {});
     },
     logWeight: async (cut, action) => {
       await addWeightLog(cut.id, {
@@ -2818,7 +2817,7 @@ function bindUIEvents() {
       try {
         localStorage.setItem('curing-chamber.theme', themeMode);
       } catch {
-        showToast('Theme changed for this session.');
+        // Theme preference could not be saved for this session.
       }
     });
   }
@@ -3804,7 +3803,7 @@ async function syncAuthScreen(session) {
   state.session = session;
   notifications?.setUser(session?.user?.id || null);
   chamberSettings?.setUser(session?.user?.id || null);
-  import('./core/pushNotifications.js?v=push-fix').then(m => m.registerPushToken(session?.user?.id || null)).catch(() => {});
+  import('./core/pushNotifications.js?v=push-fix-2').then(m => m.registerPushToken(session?.user?.id || null)).catch(() => {});
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
 

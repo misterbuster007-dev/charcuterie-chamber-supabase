@@ -199,8 +199,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     alertsSilentEnabled.checked = s.sensor_silent_enabled;
     alertsSilentWait.value = s.sensor_silent_wait_minutes;
     alertsRepeat.value = s.repeat_minutes;
-    const hasHumidity = !!parseChamberRange(chamber.humidity_range);
-    alertsHumidityBlock.style.display = hasHumidity ? '' : 'none';
+    alertsHumidityBlock.style.display = '';
   }
 
   if (alertsSave) alertsSave.addEventListener('click', async () => {
@@ -233,6 +232,13 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       alertsSave.disabled = false;
       alertsSave.textContent = 'Save alerts';
     }
+  });
+
+  alertsEnabled.addEventListener('change', () => {
+    const on = alertsEnabled.checked;
+    alertsHumidityEnabled.checked = on;
+    alertsTemperatureEnabled.checked = on;
+    alertsSilentEnabled.checked = on;
   });
 
   zone.addEventListener('change', loadZone);
