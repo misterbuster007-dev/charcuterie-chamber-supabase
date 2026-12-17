@@ -3,3 +3,4 @@ android/.gradle/
 android/build/
 android/app/build/
 .DS_Store
+google.env
