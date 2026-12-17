@@ -2707,3 +2707,18 @@ input, textarea, select, [contenteditable="true"] {
   overflow-y: auto;
 }
 .today-page.hidden { display: none; }
+
+/* Normalize close and menu button heights so they align in both dialogs. */
+.sheet-handle-row .inspector-close,
+#batch-dialog .modal-head > #batch-close {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.inspector-cut-actions summary {
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
