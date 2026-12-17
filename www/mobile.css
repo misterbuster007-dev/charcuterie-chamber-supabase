@@ -377,8 +377,9 @@ body {
 .auth-actions {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 12px;
   margin-top: 6px;
+  margin-bottom: 12px;
 }
 
 .error-banner {
