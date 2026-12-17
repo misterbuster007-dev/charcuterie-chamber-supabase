@@ -60,7 +60,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-26';
-import { bindNotifications } from './core/notifications.js?v=push-fix';
+import { bindNotifications } from './core/notifications.js?v=push-fix-2';
 
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
