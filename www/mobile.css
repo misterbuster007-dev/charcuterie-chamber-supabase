@@ -1961,8 +1961,12 @@ button.cut-log-event { cursor: pointer; }
   top: 0;
   background: var(--bg-surface);
   z-index: 10;
-  padding: 4px 0 8px;
+  padding: 14px 0 8px;
   margin-bottom: 8px;
+  margin-left: -14px;
+  margin-right: -14px;
+  padding-left: 14px;
+  padding-right: 14px;
 }
 
 .modal-title {
@@ -2049,7 +2053,7 @@ button.cut-log-event { cursor: pointer; }
   width: min(calc(100% - 24px), 440px);
   max-height: min(80dvh, 38rem);
   overflow-y: auto;
-  padding: 14px;
+  padding: 0 14px 14px 14px;
   color: var(--ink);
   background: var(--bg-surface);
   border: 1px solid var(--border);
