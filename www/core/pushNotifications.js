@@ -10,16 +10,16 @@ export async function registerPushToken(userId) {
     const perm = await PushNotifications.requestPermissions();
     if (perm.receive !== 'granted') return;
     await PushNotifications.register();
-    PushNotifications.addListener('registration', async (token) => {
+    Promise.resolve(PushNotifications.addListener('registration', async (token) => {
       if (!token?.value) return;
       await supabase.from('push_tokens').upsert(
         { user_id: userId, token: token.value, platform: 'android' },
         { onConflict: 'token' }
       );
-    });
-    PushNotifications.addListener('registrationError', (err) => {
+    })).catch(() => {});
+    Promise.resolve(PushNotifications.addListener('registrationError', (err) => {
       console.warn('Push registration error', err);
-    });
+    })).catch(() => {});
   } catch (error) {
     console.warn('Push registration failed', error);
   }
