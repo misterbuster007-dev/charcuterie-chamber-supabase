@@ -625,7 +625,8 @@ body {
   background: radial-gradient(circle at 30px 50%, #121722 6px, transparent 7px), var(--amber);
 }
 
-.auth-guest { display: grid; gap: 8px; }
+.auth-google { margin-bottom: 12px; }
+.auth-guest { display: grid; gap: 8px; margin-top: 12px; }
 #account-menu { overflow-y: auto; }
 .account-section { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
 .account-section:first-of-type { padding-top: 0; border-top: 0; }
@@ -1959,8 +1960,9 @@ button.cut-log-event { cursor: pointer; }
   position: sticky;
   top: 0;
   background: var(--bg-surface);
-  z-index: 2;
-  padding-bottom: 4px;
+  z-index: 10;
+  padding: 4px 0 8px;
+  margin-bottom: 8px;
 }
 
 .modal-title {
