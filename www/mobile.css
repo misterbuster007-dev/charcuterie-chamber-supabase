@@ -1621,7 +1621,7 @@ body.is-dragging-cut .edge-guide {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 24px;
+  min-height: 28px;
   position: relative;
 }
 .sheet-sticky-header {
@@ -1833,7 +1833,7 @@ button.cut-log-event { cursor: pointer; }
 }
 #batch-dialog .modal-head {
   position: relative;
-  min-height: 32px;
+  min-height: 28px;
   justify-content: center;
   padding-top: 0;
 }
