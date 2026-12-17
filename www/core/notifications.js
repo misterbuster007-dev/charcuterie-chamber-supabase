@@ -105,7 +105,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
   function refresh() {
     if (workspaceReady || !userId) phoneReminders.sync(userId, preferences);
     const alerts = currentAlerts();
-    clear.disabled = !alerts.length;
+    if (clear) clear.disabled = !alerts.length;
     if (dialog.open) {
       const unread = alerts.filter(alert => !seen.has(alert.id));
       if (unread.length) {

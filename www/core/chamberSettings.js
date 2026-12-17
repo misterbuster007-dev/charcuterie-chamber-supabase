@@ -203,7 +203,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     alertsHumidityBlock.style.display = hasHumidity ? '' : 'none';
   }
 
-  alertsSave.addEventListener('click', async () => {
+  if (alertsSave) alertsSave.addEventListener('click', async () => {
     const chamber = getChambers().find(item => item.zone_key === zone.value);
     if (!chamber || !userId) return;
     alertsStatus.textContent = '';

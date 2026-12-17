@@ -1147,7 +1147,7 @@
 <script>
 window.addEventListener('error', function (e) {
   var box = document.getElementById('boot-error');
-  if (box) { box.style.display = 'block'; box.textContent = 'Boot error: ' + (e.message || e) + '\n' + (e.filename || '') + ':' + (e.lineno || ''); }
+  if (box) { box.style.display = 'block'; box.textContent = 'Boot error: ' + (e.message || e) + '\n' + (e.filename || '') + ':' + (e.lineno || '') + '\n' + (e.error && e.error.stack ? e.error.stack : ''); }
 });
 window.addEventListener('unhandledrejection', function (e) {
   var box = document.getElementById('boot-error');
