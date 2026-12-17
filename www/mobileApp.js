@@ -54,13 +54,13 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-alerts-1';
+import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-alerts-2';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-26';
-import { bindNotifications } from './core/notifications.js?v=notif-autosave-3';
+import { bindNotifications } from './core/notifications.js?v=notif-autosave-4';
 
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';

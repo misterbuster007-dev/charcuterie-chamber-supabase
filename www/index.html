@@ -799,12 +799,6 @@
       <h2 id="notifications-title" class="modal-title">Notifications</h2>
       <form method="dialog"><button class="icon-btn-muted" aria-label="Close notifications">✕</button></form>
     </div>
-    <section id="notification-send" class="stack-gap">
-      <h3 class="modal-title" style="font-size:1rem;">Send to me</h3>
-      <label class="account-setting"><span>Phone push (Android)</span><input id="notification-push" type="checkbox" role="switch"></label>
-      <label class="account-setting"><span>Email</span><input id="notification-email-enabled" type="checkbox" role="switch"></label>
-      <p id="notification-email-address" class="sheet-meta"></p>
-    </section>
     <section id="notification-cuts" class="stack-gap">
       <h3 class="modal-title" style="font-size:1rem;">Cuts &amp; timers</h3>
       <label class="account-setting"><span>EQ ready</span><input id="notification-eq-enabled" type="checkbox" role="switch" checked></label>
@@ -881,6 +875,7 @@
     <form id="chamber-settings-alerts" class="stack-gap">
       <h3 class="modal-title" style="font-size:1rem;">Alerts for this chamber</h3>
       <label class="account-setting"><span>Alerts on</span><input id="chamber-alerts-enabled" type="checkbox" role="switch" checked></label>
+      <div id="chamber-alerts-details">
       <div id="chamber-alerts-humidity-block">
         <label class="account-setting"><span>Humidity alert</span><input id="chamber-alerts-humidity-enabled" type="checkbox" role="switch" checked></label>
         <label class="field-label">Margin above/below range (%)
@@ -906,6 +901,7 @@
       <label class="field-label">Repeat while alert is open (minutes, 0 = no repeat)
         <input id="chamber-alerts-repeat" class="input-field" type="number" min="0" value="60" inputmode="numeric">
       </label>
+      </div>
       <button id="chamber-alerts-save" type="button" class="btn-secondary">Save alerts</button>
       <p id="chamber-alerts-status" class="sheet-meta" role="status"></p>
     </form>

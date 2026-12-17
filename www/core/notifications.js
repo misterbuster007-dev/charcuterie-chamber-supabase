@@ -208,24 +208,18 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       const { data } = await supabase.from('notification_settings').select('*').eq('user_id', userId).maybeSingle();
       const s = data || { push_enabled: true, email_enabled: false, email: '', eq_enabled: true, eq_time: '09:00',
         fermentation_enabled: true, weighin_enabled: true, weighin_time: '09:00', curing_target_enabled: true };
-      const push = document.getElementById('notification-push');
-      const emailEnabled = document.getElementById('notification-email-enabled');
       const eqEnabled = document.getElementById('notification-eq-enabled');
       const eqTime = document.getElementById('notification-eq-time');
       const fermEnabled = document.getElementById('notification-fermentation-enabled');
       const weighEnabled = document.getElementById('notification-weighin-enabled');
       const weighTime = document.getElementById('notification-weighin-time');
       const curingEnabled = document.getElementById('notification-curing-enabled');
-      if (push) push.checked = s.push_enabled;
-      if (emailEnabled) emailEnabled.checked = s.email_enabled;
       if (eqEnabled) eqEnabled.checked = s.eq_enabled;
       if (eqTime) eqTime.value = (s.eq_time || '09:00').slice(0,5);
       if (fermEnabled) fermEnabled.checked = s.fermentation_enabled;
       if (weighEnabled) weighEnabled.checked = s.weighin_enabled;
       if (weighTime) weighTime.value = (s.weighin_time || '09:00').slice(0,5);
       if (curingEnabled) curingEnabled.checked = s.curing_target_enabled;
-      const addr = document.getElementById('notification-email-address');
-      if (addr) addr.textContent = s.email ? s.email : 'Add an email in Account to receive alerts.';
       } finally {
         loadingSettings = false;
       }
@@ -234,11 +228,10 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       if (!userId || loadingSettings) return;
       if (status) status.textContent = '';
       try {
-        const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
         const payload = {
           user_id: userId,
-          push_enabled: isAndroid ? true : (document.getElementById('notification-push')?.checked ?? true),
-          email_enabled: document.getElementById('notification-email-enabled')?.checked ?? false,
+          push_enabled: true,
+          email_enabled: false,
           eq_enabled: document.getElementById('notification-eq-enabled')?.checked ?? true,
           eq_time: document.getElementById('notification-eq-time')?.value || '09:00',
           fermentation_enabled: document.getElementById('notification-fermentation-enabled')?.checked ?? true,
@@ -255,7 +248,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
     }
 
     // Auto-save on change/blur instead of a Save button.
-    const autoSaveIds = ['notification-push', 'notification-email-enabled', 'notification-eq-enabled',
+    const autoSaveIds = ['notification-eq-enabled',
       'notification-fermentation-enabled', 'notification-weighin-enabled', 'notification-curing-enabled'];
     for (const id of autoSaveIds) {
       const el = document.getElementById(id);
@@ -274,15 +267,6 @@ export function bindNotifications({ getWorkspace, openAlert }) {
     open() {
       rendered = '';
       for (const input of controls) input.checked = preferences[input.dataset.alertKind];
-      const isAndroid = window.Capacitor?.getPlatform?.() === 'android';
-      const sendSection = document.getElementById('notification-send');
-      const pushInput = document.getElementById('notification-push');
-      const pushLabel = pushInput?.closest('label');
-      if (isAndroid) {
-        if (sendSection) sendSection.hidden = true;
-      } else if (pushLabel) {
-        pushLabel.hidden = true;
-      }
       loadSettings();
       dialog.showModal();
       refresh();

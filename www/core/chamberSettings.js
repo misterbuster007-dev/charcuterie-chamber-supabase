@@ -34,6 +34,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const alertsStatus = field('chamber-alerts-status');
   const alertsHumidityBlock = field('chamber-alerts-humidity-block');
   const alertsTemperatureBlock = field('chamber-alerts-temperature-block');
+  const alertsDetails = field('chamber-alerts-details');
   const status = field('chamber-settings-status');
   const link = field('chamber-settings-link');
   const disconnect = field('chamber-settings-disconnect');
@@ -190,6 +191,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       temperature_enabled: true, temperature_margin: 0, temperature_wait_minutes: 10,
       sensor_silent_enabled: true, sensor_silent_wait_minutes: 15, repeat_minutes: 60 };
     alertsEnabled.checked = s.enabled;
+    if (alertsDetails) alertsDetails.style.display = s.enabled ? '' : 'none';
     alertsHumidityEnabled.checked = s.humidity_enabled;
     alertsHumidityMargin.value = s.humidity_margin;
     alertsHumidityWait.value = s.humidity_wait_minutes;
@@ -236,6 +238,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
 
   alertsEnabled.addEventListener('change', () => {
     const on = alertsEnabled.checked;
+    if (alertsDetails) alertsDetails.style.display = on ? '' : 'none';
     alertsHumidityEnabled.checked = on;
     alertsTemperatureEnabled.checked = on;
     alertsSilentEnabled.checked = on;
