@@ -6,6 +6,8 @@
   <title>Charcuterie Hub – Free curing chamber and charcuterie tracker for home curers</title>
   <meta name="description" content="Charcuterie Hub is a free web and Android app for home curers. Track curing chambers, salami and charcuterie batches, cuts, weights, pH and sensor history. Connects to Home Assistant and eWeLink.">
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/about.html">
+  <link rel="alternate" type="text/markdown" href="https://charcuterie-chamber-supabase.onrender.com/about.md" title="Charcuterie Hub about page in Markdown">
+  <link rel="alternate" type="text/plain" href="https://charcuterie-chamber-supabase.onrender.com/llms.txt" title="Charcuterie Hub summary for AI assistants">
   <meta name="theme-color" content="#1b1712">
   <link rel="icon" type="image/png" href="icon.png">
   <meta property="og:type" content="website">
@@ -30,7 +32,49 @@
     "operatingSystem": "Web, Android",
     "browserRequirements": "Requires JavaScript",
     "image": "https://charcuterie-chamber-supabase.onrender.com/icon.png",
+    "featureList": [
+      "Follow each cut through curing, fermentation, equalisation and drying",
+      "Log weights, pH readings, notes and chamber temperature and humidity",
+      "See weight loss and a forecast for the rest of the cure",
+      "Connect Home Assistant or eWeLink sensors to record chamber readings",
+      "Sync your workspace across devices when you sign in"
+    ],
+    "author": { "@type": "Person", "name": "Mister Buster" },
+    "installUrl": "https://play.google.com/apps/testing/com.charcuteriehub.app",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is a curing chamber?",
+        "acceptedAnswer": { "@type": "Answer", "text": "A curing chamber is a fridge or cabinet where meat dries and ferments at a controlled temperature and humidity. Charcuterie Hub records the conditions and helps you follow each cut through its stages." }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I track weight loss?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Log the starting weight of a cut, then log each weigh-in. Charcuterie Hub shows the weight loss for each cut and a forecast for the rest of the cure." }
+      },
+      {
+        "@type": "Question",
+        "name": "Which sensors can I use?",
+        "acceptedAnswer": { "@type": "Answer", "text": "You can connect sensors through Home Assistant or eWeLink to record temperature and humidity readings for your chambers." }
+      },
+      {
+        "@type": "Question",
+        "name": "Does Charcuterie Hub work on Android and on the web?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. Open the app in any modern web browser, or join the Android beta to install the app. Sign in with Google or email to sync your workspace across devices, or start as a guest." }
+      },
+      {
+        "@type": "Question",
+        "name": "Is it free?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Charcuterie Hub is free to use today. You can open it at https://charcuterie-chamber-supabase.onrender.com/" }
+      }
+    ]
   }
   </script>
   <style>
@@ -53,6 +97,7 @@
     </div>
     <p class="lead">Track your charcuterie from cure to table.</p>
     <p>Charcuterie Hub helps home curers manage curing and fermentation chambers, cuts, batches, recipes, weigh-ins, pH readings and sensor history. Use it on the web or on Android, with optional Home Assistant and eWeLink sensor connections.</p>
+    <p>Charcuterie Hub is a software app, not a shop, restaurant or catering company.</p>
     <p class="cta-row"><a class="action" href="./">Open Charcuterie Hub</a><a class="action action-secondary" href="#android-beta">Join the Android beta</a></p>
 
     <h2>What you can do</h2>

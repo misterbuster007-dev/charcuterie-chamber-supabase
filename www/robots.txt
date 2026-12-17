@@ -1,4 +1,9 @@
 User-agent: *
 Allow: /
 
+# AI-readable summary of this site for assistants:
+# https://charcuterie-chamber-supabase.onrender.com/llms.txt
+# Markdown copy of the about page:
+# https://charcuterie-chamber-supabase.onrender.com/about.md
+
 Sitemap: https://charcuterie-chamber-supabase.onrender.com/sitemap.xml
