@@ -96,7 +96,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       : [];
   }
 
-  clear.addEventListener('click', () => {
+  if (clear) clear.addEventListener('click', () => {
     for (const alert of currentAlerts()) dismissed.add(alert.id);
     remember();
     refresh();
