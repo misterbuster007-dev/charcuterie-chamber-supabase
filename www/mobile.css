@@ -1618,14 +1618,11 @@ body.is-dragging-cut .edge-guide {
   background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px;
 }
 .sheet-handle-row {
-  position: sticky;
-  top: 0;
-  background: var(--bg-surface);
-  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 24px;
+  position: relative;
 }
 .sheet-sticky-header {
   position: sticky;
@@ -1836,8 +1833,9 @@ button.cut-log-event { cursor: pointer; }
 }
 #batch-dialog .modal-head {
   position: relative;
-  min-height: 44px;
+  min-height: 0;
   justify-content: center;
+  padding-top: 0;
 }
 #batch-dialog .modal-head > .inspector-cut-actions {
   position: absolute;
