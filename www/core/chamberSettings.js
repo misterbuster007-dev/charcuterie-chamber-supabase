@@ -49,6 +49,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   let generation = 0;
   let pairingRequest = 0;
   let sourcesBeforePairing = null;
+  let loadingAlerts = false;
 
   function getReadings(chamber) {
     const choice = choices.find(item => item.zone === chamber);
@@ -185,6 +186,8 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   async function loadAlerts() {
     const chamber = getChambers().find(item => item.zone_key === zone.value);
     if (!chamber || !userId) return;
+    loadingAlerts = true;
+    try {
     const { data } = await supabase.from('chamber_alert_settings').select('*')
       .eq('user_id', userId).eq('chamber_id', chamber.id).maybeSingle();
     const s = data || { enabled: true, humidity_enabled: true, humidity_margin: 0, humidity_wait_minutes: 20,
@@ -202,14 +205,15 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     alertsSilentWait.value = s.sensor_silent_wait_minutes;
     alertsRepeat.value = s.repeat_minutes;
     alertsHumidityBlock.style.display = '';
+    } finally {
+      loadingAlerts = false;
+    }
   }
 
-  if (alertsSave) alertsSave.addEventListener('click', async () => {
+  async function saveAlerts() {
     const chamber = getChambers().find(item => item.zone_key === zone.value);
-    if (!chamber || !userId) return;
+    if (!chamber || !userId || loadingAlerts) return;
     alertsStatus.textContent = '';
-    alertsSave.disabled = true;
-    alertsSave.textContent = 'Saving…';
     try {
       const payload = {
         user_id: userId,
@@ -230,11 +234,27 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       alertsStatus.textContent = 'Alerts saved.';
     } catch (error) {
       alertsStatus.textContent = error.message || 'Could not save alerts.';
-    } finally {
-      alertsSave.disabled = false;
-      alertsSave.textContent = 'Save alerts';
     }
-  });
+  }
+
+  // Auto-save on change/blur.
+  const alertAutoIds = ['chamber-alerts-enabled', 'chamber-alerts-humidity-enabled',
+    'chamber-alerts-temperature-enabled', 'chamber-alerts-silent-enabled'];
+  for (const id of alertAutoIds) {
+    const el = field(id);
+    if (el) el.addEventListener('change', saveAlerts);
+  }
+  for (const id of ['chamber-alerts-humidity-margin', 'chamber-alerts-humidity-wait',
+    'chamber-alerts-temperature-margin', 'chamber-alerts-temperature-wait',
+    'chamber-alerts-silent-wait', 'chamber-alerts-repeat']) {
+    const el = field(id);
+    if (el) {
+      el.addEventListener('blur', saveAlerts);
+      el.addEventListener('change', saveAlerts);
+    }
+  }
+  // Toggle details on master change also saves.
+  alertsEnabled.addEventListener('change', saveAlerts);
 
   alertsEnabled.addEventListener('change', () => {
     const on = alertsEnabled.checked;
