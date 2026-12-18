@@ -1841,7 +1841,7 @@ button.cut-log-event { cursor: pointer; }
   font-size: 12px;
   color: var(--ink-muted);
 }
-#batch-dialog .sheet-handle-row { min-height: 24px; }
+#batch-dialog .sheet-handle-row { min-height: 44px; }
 #batch-dialog .modal-head {
   position: relative;
   min-height: 32px;
