@@ -3762,14 +3762,14 @@ function bindUIEvents() {
     }
     const index = Number(item?.dataset.restIndex);
     const rest = cut?.eq_rests?.[index];
-    if (rest?.returned && !restDialog.open) {
+    if (rest && !restDialog.open) {
       restSelection = { cut, index };
       restStart.value = rest.started;
-      restReturn.value = rest.returned;
+      restReturn.value = rest.returned || rest.scheduled;
       document.getElementById('eq-rest-title').textContent = readOnly ? 'Mid-cure EQ' : 'Edit mid-cure EQ';
       const details = document.getElementById('eq-rest-details');
       details.textContent = 'Entered ' + parseIsoDateOnly(rest.started)?.toLocaleDateString()
-        + ' · Returned ' + parseIsoDateOnly(rest.returned)?.toLocaleDateString();
+        + ' · ' + (rest.returned ? 'Returned ' : 'Scheduled ') + parseIsoDateOnly(rest.returned || rest.scheduled)?.toLocaleDateString();
       details.hidden = !readOnly;
       restFields.hidden = readOnly;
       restFields.disabled = readOnly;

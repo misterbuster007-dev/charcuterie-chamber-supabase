@@ -163,15 +163,12 @@
           <span>Complete cut</span>
         </button>
       </div>
-      <details id="inspector-cut-actions" class="inspector-cut-actions-body">
-        <summary class="btn-secondary">More actions</summary>
-        <div class="inspector-popover-body">
-          <button id="btn-sheet-open-batch" type="button" class="btn-secondary hidden">View batch</button>
-          <button id="btn-sheet-log-ph" type="button" class="btn-secondary hidden">Log pH</button>
-          <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit cut</button>
-          <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete cut</button>
-        </div>
-      </details>
+      <div class="action-grid inspector-secondary">
+        <button id="btn-sheet-open-batch" type="button" class="btn-secondary hidden">View batch</button>
+        <button id="btn-sheet-log-ph" type="button" class="btn-secondary hidden">Log pH</button>
+        <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit cut</button>
+        <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete cut</button>
+      </div>
       <!-- Weight History List -->
       <div class="card-box">
         <div class="section-kicker">Cut history</div>
@@ -826,17 +823,14 @@
           <div id="batch-subtitle" class="pill-badge batch-chamber-pill"></div>
         </div>
       </div>
-      <details id="batch-cut-actions" class="inspector-cut-actions-body">
-        <summary class="btn-secondary">More actions</summary>
-        <div class="inspector-popover-body">
-          <button id="btn-batch-edit" type="button" class="btn-secondary">Edit batch</button>
-          <button id="btn-batch-delete" type="button" class="btn-danger">Delete pieces</button>
-        </div>
-      </details>
     </div>
     <div id="batch-body" class="stack-gap"></div>
     <p id="batch-status" class="sheet-meta" role="status"></p>
     <div id="batch-actions" class="action-grid"></div>
+    <div id="batch-secondary-actions" class="action-grid">
+      <button id="btn-batch-edit" type="button" class="btn-secondary">Edit batch</button>
+      <button id="btn-batch-delete" type="button" class="btn-danger">Delete pieces</button>
+    </div>
   </dialog>
 
   <dialog id="chamber-settings" class="app-dialog" aria-labelledby="chamber-settings-title">
