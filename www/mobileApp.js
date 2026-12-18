@@ -765,7 +765,7 @@ function getBatchCardSummary(cuts, zone) {
     };
   }
   const today = todayIsoDate();
-  const next = cuts.filter(cut => parseIsoDateOnly(cut.ready_date)).sort((a, b) => a.ready_date.localeCompare(b.ready_date))[0];
+  const next = cuts.filter(cut => parseIsoDateOnly(cut.ready_date)).sort((a, b) => a.ready_date.localeCompare(b.ready_date)).at(-1);
   const labels = new Set(cuts.map(cut => normalizeFridgeStatus(cut.sheet_status)));
   const countdown = next ? computeFridgeScheduleInfo(next, today).countdownLabel : '';
   const readyDate = next ? formatShortDate(next.ready_date) : '';
