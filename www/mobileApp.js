@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-33';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-34';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -814,6 +814,15 @@ function renderWorkshop() {
     if (weighIn && weighIn <= today) return true;
     return metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin;
   }
+  function workshopActionKey(cut) {
+    if (cut.zone === 'fridge') return cut.sheet_status === 'Mid-Cure EQ' ? 'return' : 'complete';
+    if (cut.zone === 'fermentation') return 'hang';
+    const metrics = computeCutMetrics(cut, cut.logs);
+    const weighIn = suggestedWeighInDate(cut, metrics);
+    if (weighIn && weighIn <= today) return 'weigh';
+    if (metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin) return 'complete';
+    return 'open';
+  }
   const due = state.cuts.filter(isDueToday).slice(0, 6);
   const done = state.cuts.filter((c) => c.status === 'completed').slice(0, 8);
   const featured = due[0];
@@ -828,11 +837,11 @@ function renderWorkshop() {
           <div class="name">${escapeCardName(featured.name)}</div>
           <div class="meta">${escapeCardName(featured.zone === 'fridge' ? 'EQ Fridge' : featured.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • ${escapeCardName(workshopActionLabel(featured))}</div>
           <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
-          <button class="action" type="button" data-cut-id="${featured.id}" data-action="open">${escapeCardName(workshopActionLabel(featured))}</button>
+          <button class="action" type="button" data-cut-id="${featured.id}" data-workshop-action="${workshopActionKey(featured)}">${escapeCardName(workshopActionLabel(featured))}</button>
         </div>
         <div class="art">${featuredDim ? renderCutArtwork(featuredDim.artwork, featuredDim.widthPx, featuredDim.heightPx) : ''}</div>
       </div>` : ''}
-      ${due.slice(1).map((c) => { const d = computeVisualDimensions(c); return `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • ${escapeCardName(workshopActionLabel(c))}</div></div><div class="action">${escapeCardName(workshopActionLabel(c))}</div></div>`; }).join('')}
+      ${due.slice(1).map((c) => { const d = computeVisualDimensions(c); return `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • ${escapeCardName(workshopActionLabel(c))}</div></div><div class="action" data-cut-id="${c.id}" data-workshop-action="${workshopActionKey(c)}">${escapeCardName(workshopActionLabel(c))}</div></div>`; }).join('')}
       <div class="workshop-archive">
         <h3>Archive</h3>
         ${done.length ? done.map((c) => `<div class="item" data-cut-id="${c.id}" data-action="open"><span>${escapeCardName(c.name)}</span><span>${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')}</span></div>`).join('') : '<div class="item"><span>No completed cuts yet</span></div>'}
@@ -850,6 +859,26 @@ function renderWorkshop() {
       pushView(() => switchToTabWithDirection(sourceTab));
       history.pushState({ ...history.state }, '');
       openInspectorSheet();
+    });
+  });
+  grid.querySelectorAll('[data-workshop-action]').forEach((el) => {
+    el.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const cutId = el.getAttribute('data-cut-id');
+      const cut = state.cuts.find((c) => c.id === cutId);
+      if (!cut) return;
+      const action = el.getAttribute('data-workshop-action');
+      if (action === 'weigh') window.workshopWeighIn?.(cutId);
+      else if (action === 'hang' || action === 'return') window.workshopPrepHang?.(cutId, 'curing');
+      else if (action === 'complete') window.workshopComplete?.(cutId);
+      else {
+        const sourceTab = state.activeTab;
+        if (cut.status !== 'completed') switchToTabWithDirection(cut.zone);
+        state.selectedCutId = cut.id;
+        pushView(() => switchToTabWithDirection(sourceTab));
+        history.pushState({ ...history.state }, '');
+        openInspectorSheet();
+      }
     });
   });
 }
@@ -4446,6 +4475,19 @@ function bindUIEvents() {
       confirmTouchStartY = null;
     }, { passive: true });
   }
+
+  window.workshopWeighIn = (cutId) => {
+    const cut = state.cuts.find((c) => c.id === cutId);
+    if (cut) { state.selectedCutId = cutId; openWeighIn(cut); }
+  };
+  window.workshopPrepHang = (cutId, zone) => {
+    const cut = state.cuts.find((c) => c.id === cutId);
+    if (cut) { state.selectedCutId = cutId; openPrepHangModalForCut(cut, zone || 'curing'); }
+  };
+  window.workshopComplete = (cutId) => {
+    const cut = state.cuts.find((c) => c.id === cutId);
+    if (cut) completeCutWithConfirm(cut);
+  };
 
   bindGlobalDrag();
   bindChamberHorizontalSwipe();
