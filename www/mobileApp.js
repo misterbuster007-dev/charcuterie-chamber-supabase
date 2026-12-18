@@ -54,10 +54,11 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-alerts-6';
+import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-alerts-7';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels-3';
+import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-27';
 import { bindNotifications } from './core/notifications.js?v=notif-autosave-7';
@@ -2784,6 +2785,7 @@ function bindCutPickers() {
 
 function bindUIEvents() {
   bindCalendar();
+  bindNumberPicker();
   chamberView = bindChamberView({ getZone: () => state.activeTab, onChange: () => {
     renderCutsGrid();
     document.getElementById('cuts-grid').scrollTop = 0;

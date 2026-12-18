@@ -1027,6 +1027,27 @@
     <form method="dialog"><button class="btn-secondary" style="inline-size:100%;margin-top:8px;">Cancel</button></form>
   </dialog>
 
+  <dialog id="app-number-picker" class="app-dialog" aria-labelledby="number-picker-title">
+    <div class="modal-head">
+      <h2 id="number-picker-title" class="modal-title">Choose number</h2>
+      <form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close number picker" autofocus>✕</button></form>
+    </div>
+    <div class="number-picker-body">
+      <div id="number-picker-wheel-panel" class="calendar-wheel-frame">
+        <div id="number-picker-wheel" class="calendar-wheel" tabindex="0" role="spinbutton" aria-label="Number, 0 to 100"></div>
+      </div>
+      <div id="number-picker-typing" class="calendar-time-controls" role="group" aria-label="Number, 0 to 100" hidden>
+        <input id="number-picker-input" class="input-field mono" type="number" min="0" max="100" inputmode="numeric" aria-label="Number, 0 to 100" disabled>
+      </div>
+      <p id="number-picker-error" class="sheet-meta" role="status" hidden></p>
+    </div>
+    <div class="number-picker-actions">
+      <button id="number-picker-mode" type="button" class="btn-secondary">Type</button>
+      <button id="number-picker-clear" type="button" class="btn-secondary">Clear</button>
+      <button id="number-picker-tick" type="button" class="btn-primary" hidden>✓ Save</button>
+    </div>
+  </dialog>
+
   <dialog id="cut-picker" class="app-dialog" aria-labelledby="cut-picker-title">
     <div class="modal-head">
       <h2 id="cut-picker-title" class="modal-title"></h2>

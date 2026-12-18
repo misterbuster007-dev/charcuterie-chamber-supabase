@@ -2,6 +2,7 @@ import { updateChamberRanges } from './api.js?v=account-guest-3';
 import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
 import { bindSensorHistory } from './sensorHistory.js?v=minute-history';
+import { mountNumberPicker } from './numberPicker.js?v=number-picker-1';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
@@ -10,6 +11,9 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const rangeInputs = Object.fromEntries(['temperature', 'humidity'].map(metric => [
     metric, ['low', 'high'].map(bound => field('chamber-settings-' + metric + '-' + bound)),
   ]));
+  for (const metric of ['temperature', 'humidity']) {
+    for (const input of rangeInputs[metric]) if (input) mountNumberPicker(input);
+  }
   const code = field('chamber-settings-code');
   const pairingCode = field('chamber-settings-pairing-code');
   const pairButton = field('chamber-settings-pair');

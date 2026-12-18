@@ -133,6 +133,9 @@
   color: var(--ink);
   font-weight: 700;
 }
+.number-picker-body { display: grid; gap: 12px; }
+.number-picker-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.number-picker-actions .btn-primary, .number-picker-actions .btn-secondary { min-width: 0; }
 .calendar-heading {
   display: flex;
   justify-content: space-between;
