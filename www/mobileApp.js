@@ -786,6 +786,8 @@ function renderWorkshop() {
     cabinet.parentNode.insertBefore(grid, cabinet);
     cabinet.remove();
   }
+  grid.style.display = 'block';
+  grid.style.gridTemplateColumns = '1fr';
   const due = state.cuts.filter((c) => c.status === 'active').slice(0, 6);
   const done = state.cuts.filter((c) => c.status === 'completed').slice(0, 8);
   const featured = due[0];
@@ -832,6 +834,10 @@ function renderCutsGrid() {
     return;
   }
   const grid = document.getElementById('cuts-grid');
+  if (grid) {
+    grid.style.display = '';
+    grid.style.gridTemplateColumns = '';
+  }
   const { view } = chamberView.get();
   const batches = new Map();
   const cuts = chamberView.sort(cutsForTab(state.activeTab)).filter(cut => {
