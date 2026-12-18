@@ -1618,7 +1618,7 @@ body.is-dragging-cut .edge-guide {
   animation: slideDownOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-.inspector-cut-actions { position: absolute; left: 0; top: calc(50% + 7px); transform: translateY(-50%); z-index: 5; }
+.inspector-cut-actions { position: absolute; left: 0; top: calc(50% + 3px); transform: translateY(-50%); z-index: 5; }
 .inspector-cut-actions summary { list-style: none; cursor: pointer; min-width: 40px; text-align: center; }
 .inspector-cut-actions summary::-webkit-details-marker { display: none; }
 .inspector-popover {
@@ -1632,7 +1632,7 @@ body.is-dragging-cut .edge-guide {
   justify-content: center;
   min-height: 44px;
   position: relative;
-  margin-bottom: -4px;
+  margin-bottom: -8px;
 }
 .sheet-sticky-header {
   position: sticky;
@@ -1648,7 +1648,7 @@ body.is-dragging-cut .edge-guide {
 .sheet-handle-row .inspector-close {
   position: absolute;
   right: 0;
-  top: calc(50% + 7px);
+  top: calc(50% + 3px);
   transform: translateY(-50%);
   z-index: 5;
 }
