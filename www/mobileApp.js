@@ -899,7 +899,9 @@ function openWorkshopArchive() {
   const overlay = document.getElementById('workshop-archive-overlay');
   const list = document.getElementById('workshop-archive-list');
   if (!overlay || !list) return;
-  overlay.style.top = '0px';
+  const welcome = document.querySelector('.workshop-welcome');
+  const rect = welcome?.getBoundingClientRect();
+  overlay.style.top = rect ? `${Math.max(0, Math.round(rect.top))}px` : '0';
   list.replaceChildren();
   const completed = state.cuts.filter((c) => c.status === 'completed');
   if (!completed.length) {
@@ -2791,7 +2793,7 @@ function closeConfirmModal(result = false) {
 }
 
 const COMPLETE_TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>';
-const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="m8 21h8"/><path d="M5 7h14"/><path d="m5 7-2 6a3 3 0 0 0 6 0l-2-6"/><path d="m19 7-2 6a3 3 0 0 0 6 0l-2-6"/></svg>';
+const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h18"/></svg>';
 const MOVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
 
 function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', danger = true, complete = false } = {}) {

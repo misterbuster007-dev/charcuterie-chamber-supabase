@@ -1608,12 +1608,12 @@ body.is-dragging-cut .edge-guide {
 .workshop-featured .meta { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .workshop-featured .metrics { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .workshop-featured .metrics span { background: var(--bg-canvas); padding: 3px 7px; border-radius: 8px; font-size: 11px; color: var(--ink); }
-.workshop-featured .action { display: flex; align-items: center; justify-content: center; gap: 6px; border: none; border-radius: 8px; padding: 8px; font-size: 13px; font-weight: 700; width: 100%; }
+.workshop-featured .action { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
 .workshop-featured .art { width: 80px; height: 100px; background: var(--bg-canvas); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; }
 .workshop-small { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; justify-content: space-between; align-items: center; }
 .workshop-small .name { font-weight: 700; font-size: 14px; }
 .workshop-small .meta { color: var(--muted); font-size: 12px; }
-.workshop-small .action { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; font-size: 11px; border: 1px solid var(--border); }
+.workshop-small .action { display: inline-flex; align-items: center; gap: 6px; }
 .workshop-archive { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 .workshop-archive h3 { margin: 0 0 8px; font-size: 14px; }
 .workshop-archive .item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
@@ -2357,8 +2357,8 @@ button.cut-log-event { cursor: pointer; }
 }
 
 .btn-scale svg {
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
   flex: none;
 }
 
