@@ -59,7 +59,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=time-wheels-3';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-26';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-27';
 import { bindNotifications } from './core/notifications.js?v=notif-autosave-7';
 
 import { exportWorkspace } from './core/workspaceExport.js';

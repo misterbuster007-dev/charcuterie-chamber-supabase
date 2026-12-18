@@ -1430,6 +1430,16 @@ body {
   background: rgba(45, 212, 191, 0.16);
   border-color: rgba(45, 212, 191, 0.42);
 }
+.pill-badge.sky {
+  color: var(--sky);
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+.pill-badge.muted {
+  color: var(--muted);
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.4);
+}
 
 /* Edge-Drag Chamber Switch Guides */
 .edge-guide {

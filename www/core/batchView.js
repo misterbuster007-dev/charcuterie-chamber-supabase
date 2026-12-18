@@ -191,6 +191,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     show(all[0]?.batch_name || 'Batch');
     if (subtitle) {
       const chamberLabels = { fridge: 'EQ Fridge', fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
+      const colorClass = { fridge: 'sky', fermentation: 'amber', curing: 'emerald', completed: 'muted' }[zone] || 'sky';
+      subtitle.className = `pill-badge batch-chamber-pill ${colorClass}`;
       subtitle.textContent = zone ? (chamberLabels[zone] || chambers[zone] || zone) : '';
       subtitle.style.display = zone ? '' : 'none';
     }
