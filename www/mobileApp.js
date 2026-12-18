@@ -55,7 +55,7 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-3';
+import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-4';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
