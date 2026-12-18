@@ -142,7 +142,7 @@ Deno.serve(async (request) => {
 
   const fcmToken = await getFcmAccessToken();
 
-  async function sendPush(userId: string, title: string, body: string) {
+  async function sendPush(userId: string, title: string, body: string, data: any = { type: 'chamber_alert' }) {
     if (!fcmToken || !sa) return;
     const userTokens = tokens.filter((t: any) => t.user_id === userId);
     const ns = notificationSettings.find((n: any) => n.user_id === userId);
@@ -156,7 +156,7 @@ Deno.serve(async (request) => {
             message: {
               token: t.token,
               notification: { title, body },
-              data: { type: 'chamber_alert' },
+              data: data || { type: 'chamber_alert' },
             },
           }),
         });
@@ -436,7 +436,7 @@ Deno.serve(async (request) => {
           details: { id: a.id, title: a.title, body: a.body },
         }).select().single();
         if (inserted) openEpisodes.push(inserted);
-        await sendPush(cut.user_id, a.title, a.body);
+        await sendPush(cut.user_id, a.title, a.body, { type: 'cut_alert', cutId: cut.id });
         if (inserted) {
           await admin.from('alert_episodes').update({ last_notified_at: now.toISOString() }).eq('id', inserted.id);
           const idx = openEpisodes.findIndex((e: any) => e.id === inserted.id);

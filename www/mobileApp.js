@@ -1374,6 +1374,20 @@ function openInspectorSheet() {
   sheet.classList.add('is-rising');
 }
 
+window.openCutFromNotification = function (cutId) {
+  const cut = state.cuts.find(item => item.id === cutId && item.status === 'active');
+  if (!cut) return;
+  setActiveTab(cut.zone);
+  state.selectedCutId = cutId;
+  gridHighlightSelected(cutId);
+  viewStack.length = 0;
+  openInspectorSheet();
+};
+window.addEventListener('open-cut', (event) => {
+  const cutId = event?.detail?.cutId;
+  if (cutId) window.openCutFromNotification(cutId);
+});
+
 function closeInspectorSheet(animated = true) {
   document.getElementById('inspector-cut-actions').open = false;
   clearTimeout(state.sheetCloseTimer);
@@ -3803,7 +3817,7 @@ async function syncAuthScreen(session) {
   state.session = session;
   notifications?.setUser(session?.user?.id || null);
   chamberSettings?.setUser(session?.user?.id || null);
-  import('./core/pushNotifications.js?v=push-fix-2').then(m => m.registerPushToken(session?.user?.id || null)).catch(() => {});
+  import('./core/pushNotifications.js?v=push-fix-3').then(m => m.registerPushToken(session?.user?.id || null)).catch(() => {});
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
 

@@ -21,6 +21,16 @@ export async function registerPushToken(userId) {
     plugin.addListener('registrationError', (err) => {
       console.warn('Push registration error', err);
     });
+    plugin.addListener('pushNotificationActionPerformed', (event) => {
+      const data = event?.notification?.data;
+      if (data?.type === 'cut_alert' && data?.cutId) {
+        if (typeof window.openCutFromNotification === 'function') {
+          window.openCutFromNotification(data.cutId);
+        } else {
+          window.dispatchEvent(new CustomEvent('open-cut', { detail: { cutId: data.cutId } }));
+        }
+      }
+    });
   } catch (error) {
     console.warn('Push registration failed', error);
   }
