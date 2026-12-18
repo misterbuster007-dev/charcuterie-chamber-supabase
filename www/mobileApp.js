@@ -788,7 +788,7 @@ function renderWorkshop() {
   const due = state.cuts.filter((c) => c.status === 'active').slice(0, 6);
   const done = state.cuts.filter((c) => c.status === 'completed').slice(0, 8);
   const featured = due[0];
-  const name = state.session?.user?.user_metadata?.name || state.session?.user?.email?.split('@')[0] || 'Guest';
+  const name = state.session?.user?.email?.split('@')[0] || 'Guest';
   const featuredDim = due[0] ? computeVisualDimensions(due[0]) : null;
   grid.innerHTML = `
     <div class="workshop-view">
