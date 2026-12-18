@@ -43,6 +43,17 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const alertsTemperatureBlock = field('chamber-alerts-temperature-block');
   const alertsDetails = field('chamber-alerts-details');
   const status = field('chamber-settings-status');
+  const menu = field('chamber-settings-menu');
+  const sectionView = field('chamber-settings-section');
+  const sectionTitle = field('chamber-settings-section-title');
+  const backButton = field('chamber-settings-back');
+  const rangeStatus = field('chamber-settings-range-status');
+  const sections = {
+    ranges: field('chamber-settings-ranges'),
+    connect: field('chamber-settings-connect'),
+    alarms: field('chamber-settings-alerts'),
+  };
+  const sectionNames = { ranges: 'Range', connect: 'Connect chamber', alarms: 'Alarms' };
   const link = field('chamber-settings-link');
   const disconnect = field('chamber-settings-disconnect');
   const removeConnection = field('chamber-settings-remove-connection');
@@ -57,6 +68,22 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   let pairingRequest = 0;
   let sourcesBeforePairing = null;
   let loadingAlerts = false;
+
+  function showSection(name) {
+    const active = name && sections[name] ? name : null;
+    menu.classList.toggle('hidden', Boolean(active));
+    sectionView.classList.toggle('hidden', !active);
+    for (const [key, element] of Object.entries(sections)) element.classList.toggle('hidden', key !== active);
+    sectionTitle.textContent = active ? sectionNames[active] : '';
+    if (active) {
+      const body = dialog.querySelector('.sheet-body');
+      if (body) body.scrollTop = 0;
+    }
+  }
+  for (const button of dialog.querySelectorAll('[data-chamber-section]')) {
+    button.addEventListener('click', () => showSection(button.dataset.chamberSection));
+  }
+  backButton.addEventListener('click', () => showSection(null));
 
   function getReadings(chamber) {
     const choice = choices.find(item => item.zone === chamber);
@@ -187,6 +214,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       rangeInputs[metric].forEach((input, index) => { input.value = pair?.[index] ?? ''; });
     }
     status.textContent = '';
+    if (rangeStatus) rangeStatus.textContent = '';
     renderLink(true);
     loadAlerts();
   }
@@ -316,7 +344,9 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       onRangesSaved(updated);
       dialog.close();
     } catch (error) {
-      if (requestGeneration === generation) status.textContent = error.message || 'Could not save chamber ranges.';
+      if (requestGeneration === generation) {
+        if (rangeStatus) rangeStatus.textContent = error.message || 'Could not save chamber ranges.';
+      }
     } finally {
       button.disabled = false;
       button.textContent = 'Save ranges';
@@ -406,6 +436,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
 
     ewelinkStorage.removeItem(ewelinkKey);
     openSettings(pending.zone);
+    showSection('connect');
     status.textContent = 'eWeLink connected. Choose your sensors below.';
   }
 
@@ -558,7 +589,10 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     const current = requestedZone || getZone();
     zone.value = current === 'completed' ? 'curing' : current;
     loadZone();
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+      showSection(null);
+      dialog.showModal();
+    }
     refresh();
   }
 
@@ -572,11 +606,13 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     if (queryMatch) url.searchParams.delete('pair');
     window.history.replaceState(window.history.state, '', url.href);
     openSettings();
+    showSection('connect');
     pairName.focus();
   }
 
   window.addEventListener('hashchange', openPairingLink);
   dialog.addEventListener('close', () => {
+    showSection(null);
     pairingRequest += 1;
     sourcesBeforePairing = null;
     pairButton.disabled = false;

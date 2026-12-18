@@ -640,6 +640,24 @@ body {
 .auth-google { margin-bottom: 12px; }
 .auth-guest { display: grid; gap: 8px; margin-top: 12px; }
 #account-menu { overflow-y: auto; }
+#account-menu, #notifications, #chamber-settings {
+  height: min(80dvh, 38rem);
+  max-height: min(80dvh, 38rem);
+}
+.chamber-settings-menu-btn {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 12px;
+  text-align: left;
+}
+.chamber-settings-menu-btn span { font-size: 14px; font-weight: 700; }
+.chamber-settings-menu-btn small { color: var(--muted); font-size: 12px; }
+.chamber-settings-section { display: flex; flex-direction: column; gap: 12px; }
+.chamber-settings-section-head { display: flex; align-items: center; gap: 10px; }
+.chamber-settings-section-head .modal-title { font-size: 1rem; }
+.chamber-settings-section-head .btn-secondary { min-height: 40px; }
+.chamber-settings-section-head ~ * { min-height: 0; }
 .account-section { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border); }
 .account-section:first-of-type { padding-top: 0; border-top: 0; }
 .account-section h3 { margin: 0; font-size: 13px; color: var(--muted); }
@@ -1631,7 +1649,7 @@ body.is-dragging-cut .edge-guide {
   animation: slideDownOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-.inspector-cut-actions { position: absolute; left: 0; top: calc(50% + 5px); transform: translateY(-50%); z-index: 20; }
+.inspector-cut-actions { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 20; }
 .inspector-cut-actions summary { list-style: none; cursor: pointer; min-width: 40px; text-align: center; }
 .inspector-cut-actions summary::-webkit-details-marker { display: none; }
 .inspector-popover {
@@ -1643,9 +1661,9 @@ body.is-dragging-cut .edge-guide {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 44px;
+  min-height: 60px;
   position: relative;
-  margin-bottom: -8px;
+  margin-bottom: 6px;
 }
 .sheet-sticky-header {
   position: sticky;
@@ -1661,7 +1679,7 @@ body.is-dragging-cut .edge-guide {
 .sheet-handle-row .inspector-close {
   position: absolute;
   right: 0;
-  top: calc(50% + 5px);
+  top: 50%;
   transform: translateY(-50%);
   z-index: 20;
 }
@@ -1669,17 +1687,18 @@ body.is-dragging-cut .edge-guide {
 .sheet-handle {
   position: absolute;
   left: 50%;
-  transform: translateX(-50%);
+  top: 50%;
+  transform: translate(-50%, -50%);
   width: 40px;
   height: 4px;
   border-radius: 999px;
   background: #475569;
 }
 
-#inspector-sheet .sheet-header-block { justify-content: center; text-align: center; }
-#inspector-sheet .sheet-title { font-size: clamp(20px, 5.6vw, 29px); text-wrap: balance; margin: 0 0 -3px; }
-#batch-dialog .sheet-header-block { justify-content: center; text-align: center; }
-#batch-dialog .sheet-title { font-size: clamp(20px, 5.6vw, 29px); text-wrap: balance; margin: 0 0 -3px; }
+#inspector-sheet .sheet-header-block { justify-content: center; text-align: center; padding-inline: 52px; }
+#inspector-sheet .sheet-title { font-size: clamp(20px, 5.6vw, 29px); text-wrap: balance; overflow-wrap: anywhere; margin: 0 0 -3px; }
+#batch-dialog .sheet-header-block { justify-content: center; text-align: center; padding-inline: 52px; }
+#batch-dialog .sheet-title { font-size: clamp(20px, 5.6vw, 29px); text-wrap: balance; overflow-wrap: anywhere; margin: 0 0 -3px; }
 #sheet-cut-meta:empty { display: none; }
 .inspector-primary button:not([hidden]):not(.hidden) { display: flex; align-items: center; justify-content: center; gap: 7px; }
 .inspector-primary svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -2256,6 +2275,24 @@ button.cut-log-event { cursor: pointer; }
   font-size: 13px;
 }
 
+.btn-tick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.btn-tick svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.completion-list { display: grid; }
+.completion-footer { display: flex; gap: 8px; margin-top: 4px; }
+.completion-footer button { flex: 1 1 0; min-height: 44px; }
+.completion-footer button:disabled { opacity: .55; cursor: default; }
+
 .btn-danger {
   padding: 10px 12px;
   background: rgba(251, 113, 133, 0.15);
@@ -2704,6 +2741,7 @@ input, textarea, select, [contenteditable="true"] {
 .batch-delete-options { min-inline-size: 0; margin: 0; padding: 0; border: 0; }
 .batch-delete-options legend { color: var(--muted); font-size: 12px; }
 .batch-delete-group { color: var(--muted); font-size: 13px; margin: 12px 0 0; }
+.completion-single { margin: 0; }
 .batch-delete-summary { margin: 0; padding-inline-start: 20px; }
 .batch-delete-summary li + li { margin-block-start: 6px; }
 .home-assistant-tutorial summary {

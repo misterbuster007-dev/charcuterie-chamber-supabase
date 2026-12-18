@@ -52,7 +52,7 @@ function completedTargetReached(cut, zone) {
   return false;
 }
 
-export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, openCut, notify, renderPieceCard, onDismiss }) {
+export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, openCut, notify, renderPieceCard, onDismiss, afterBatchWeighIn }) {
   const dialog = document.getElementById('batch-dialog');
   const title = document.getElementById('batch-title');
   const subtitle = document.getElementById('batch-subtitle');
@@ -377,6 +377,12 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         requestId,
       });
       await refresh();
+      await afterBatchWeighIn?.({
+        cutIds: values.map(({ cutId }) => cutId),
+        total: weights.length,
+        batchId: id,
+        zone,
+      });
       open(id, zone);
       notify(`Saved ${values.length} weigh-in${values.length === 1 ? '' : 's'}.`);
     }), true);

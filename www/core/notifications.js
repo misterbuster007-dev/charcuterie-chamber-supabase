@@ -282,10 +282,10 @@ export function bindNotifications({ getWorkspace, openAlert }) {
     async open() {
       rendered = '';
       for (const input of controls) input.checked = preferences[input.dataset.alertKind];
+      if (!dialog.open) dialog.showModal();
+      refresh();
       await loadSettings();
       saveSettings();
-      dialog.showModal();
-      refresh();
     },
     refresh,
     workspaceLoaded() { workspaceReady = true; },

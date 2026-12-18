@@ -36,6 +36,7 @@ import {
   getLatestCutWeight,
   getCutEqRests,
   isCuringReturn,
+  hasCuringBaseline,
   suggestedWeighInDate,
   currentBaselineLog,
   isInitialWeightLog,
@@ -46,7 +47,7 @@ import {
   computeFermentationInfo,
   getFermentationStart,
   WEIGHT_LOSS_ALERT_BUFFER,
-} from './core/curingMath.js?v=batch-list-layout';
+} from './core/curingMath.js?v=completion-prompt-1';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -54,14 +55,14 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=dialog-buttons-1';
+import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-1';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-27';
-import { bindNotifications } from './core/notifications.js?v=notif-fix-1';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-28';
+import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
@@ -1332,6 +1333,7 @@ async function refreshWorkspace() {
   ensureSelectedCut();
   renderAll();
   chamberSettings?.openEwelinkReturn();
+  if (state.activeTab === 'fridge') scheduleReadyEqCompletionPrompt(450);
 }
 
 function switchToTabWithDirection(nextTab, explicitDir = null) {
@@ -1349,6 +1351,7 @@ function switchToTabWithDirection(nextTab, explicitDir = null) {
   state.activeTab = nextTab;
   ensureSelectedCut();
   renderAll();
+  if (nextTab === 'fridge') scheduleReadyEqCompletionPrompt();
 }
 
 function setActiveTab(tab) {
@@ -1358,6 +1361,7 @@ function setActiveTab(tab) {
     return;
   }
   switchToTabWithDirection(tab, null);
+  if (tab === 'fridge') scheduleReadyEqCompletionPrompt();
 }
 
 function openInspectorSheet() {
@@ -1373,6 +1377,7 @@ function openInspectorSheet() {
   sheet.classList.remove('is-closing', 'is-rising', 'hidden');
   void sheet.offsetWidth;
   sheet.classList.add('is-rising');
+  scheduleReadyEqCompletionPrompt();
 }
 
 window.openCutFromNotification = function (cutId) {
@@ -2552,14 +2557,24 @@ function closeConfirmModal(result = false) {
   }
 }
 
-function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', danger = true } = {}) {
+const COMPLETE_TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+
+function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', danger = true, complete = false } = {}) {
   const modal = document.getElementById('confirm-modal');
   if (!modal) return Promise.resolve(window.confirm(message || title));
   document.getElementById('confirm-modal-title').textContent = title;
   document.getElementById('confirm-modal-message').textContent = message;
   const accept = document.getElementById('btn-accept-confirm-modal');
-  accept.textContent = confirmLabel;
-  accept.className = danger ? 'btn-danger' : 'btn-primary';
+  if (complete) {
+    accept.className = 'btn-emerald btn-tick';
+    accept.innerHTML = COMPLETE_TICK_SVG;
+    const label = document.createElement('span');
+    label.textContent = confirmLabel;
+    accept.append(label);
+  } else {
+    accept.textContent = confirmLabel;
+    accept.className = danger ? 'btn-danger' : 'btn-primary';
+  }
   modal.classList.remove('hidden');
   return new Promise((resolve) => {
     _confirmResolver = resolve;
@@ -2645,6 +2660,261 @@ function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {})
   pm.classList.remove('hidden');
 }
 
+let completionPromptBusy = false;
+let completionPromptTimer = null;
+let completionPromptMemory = {};
+
+function completionPromptKey() {
+  return 'curing-chamber.completion-prompt.' + (state.session?.user?.id || 'local');
+}
+
+function completionSignature(cut) {
+  const logs = (cut.logs || []).map(log => [log.id || '', Number(log.weight_g), log.logged_date || ''].join(':'))
+    .sort().join('|');
+  return [
+    cut.zone, cut.status, cut.sheet_status || '', cut.eq_only ? '1' : '0',
+    cut.start_weight_g || '', cut.current_weight_g || '', cut.green_weight_g || '',
+    cut.target_min_pct ?? '', cut.target_max_pct ?? '',
+    cut.chamber_start_date || '', cut.start_date || '', cut.ready_date || '',
+    JSON.stringify(cut.eq_rests || []), logs,
+  ].join('~');
+}
+
+function readCompletionPromptAsked() {
+  try {
+    const value = JSON.parse(localStorage.getItem(completionPromptKey()) || '{}');
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return completionPromptMemory;
+  }
+}
+
+function markCompletionPromptAsked(cuts) {
+  const asked = readCompletionPromptAsked();
+  for (const cut of cuts) asked[cut.id] = completionSignature(cut);
+  completionPromptMemory = asked;
+  try { localStorage.setItem(completionPromptKey(), JSON.stringify(asked)); } catch { /* Keep it in memory. */ }
+}
+
+function isCompletionPromptAsked(cut) {
+  return readCompletionPromptAsked()[cut.id] === completionSignature(cut);
+}
+
+function isCutReadyToComplete(cut, source = 'curing') {
+  if (!cut || cut.status !== 'active' || !(Number(cut.start_weight_g) > 0)) return false;
+  if (source === 'fridge') {
+    if (cut.zone !== 'fridge' || cut.eq_only || !hasCuringBaseline(cut)) return false;
+    const schedule = computeFridgeScheduleInfo(cut);
+    if (schedule.daysRemaining == null || schedule.daysRemaining > 0) return false;
+  } else if (cut.zone !== 'curing') return false;
+  const metrics = computeCutMetrics(cut, cut.logs);
+  return metrics.lossPct >= metrics.lossMin;
+}
+
+function completionPromptDetail(cut, source) {
+  const latest = getLatestCutWeight(cut, cut.logs);
+  const metrics = computeCutMetrics(cut, cut.logs);
+  const range = metrics.lossMin === metrics.lossMax ? `${metrics.lossMin}%` : `${metrics.lossMin}–${metrics.lossMax}%`;
+  return `${latest > 0 ? latest + ' g' : 'No weight'} · Loss ${metrics.lossPct.toFixed(1)}% · Target ${range}${source === 'fridge' ? ' · EQ done' : ''}`;
+}
+
+function openCompletionPrompt(readyCuts, { total = null, source = 'curing', groupBatches = false } = {}) {
+  if (!readyCuts.length || completionPromptBusy) return Promise.resolve(false);
+  completionPromptBusy = true;
+  markCompletionPromptAsked(readyCuts);
+  const multi = readyCuts.length > 1 || (Number.isFinite(total) && total > 1);
+  const chamber = source === 'fridge' ? 'EQ Fridge' : 'curing';
+  return new Promise(resolve => {
+    const dialog = document.createElement('dialog');
+    dialog.id = 'completion-prompt-dialog';
+    dialog.className = 'app-dialog';
+    dialog.setAttribute('aria-labelledby', 'completion-prompt-title');
+
+    const head = document.createElement('div');
+    head.className = 'modal-head';
+    const title = document.createElement('h2');
+    title.className = 'modal-title';
+    title.id = 'completion-prompt-title';
+    title.textContent = multi ? 'Ready to complete' : 'Move to Completed?';
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.className = 'icon-btn-muted';
+    close.setAttribute('aria-label', 'Close move to completed');
+    close.textContent = '✕';
+    head.append(title, close);
+
+    const message = document.createElement('p');
+    message.className = 'sheet-meta';
+    if (multi) {
+      const count = readyCuts.length;
+      const one = count === 1;
+      if (source === 'fridge') {
+        message.textContent = `${count} piece${one ? '' : 's'} finished EQ and ${one ? 'is' : 'are'} ready to complete. Uncheck ${one ? 'the piece' : 'pieces'} to keep in ${chamber}.`;
+      } else {
+        message.textContent = `${count} of ${total ?? count} piece${one ? '' : 's'} ${one ? 'is' : 'are'} ready to complete. Uncheck ${one ? 'the piece' : 'pieces'} to keep in curing.`;
+      }
+    } else {
+      message.textContent = source === 'fridge'
+        ? 'Your cut finished EQ and is within target range. Move it to Completed?'
+        : 'Your cut is within curing range. Move it to Completed?';
+    }
+    dialog.append(head, message);
+
+    let rows = [];
+    if (multi) {
+      const list = document.createElement('div');
+      list.className = 'completion-list';
+      const groups = new Map();
+      const sorted = [...readyCuts].sort((a, b) =>
+        String(a.batch_name || '').localeCompare(String(b.batch_name || ''), undefined, { numeric: true })
+        || batchPieceLabel(a).localeCompare(batchPieceLabel(b), undefined, { numeric: true }));
+      if (groupBatches) {
+        for (const cut of sorted) {
+          const key = cut.batch_id || '__single';
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(cut);
+        }
+      } else {
+        groups.set('__all', sorted);
+      }
+      for (const [key, cuts] of groups) {
+        if (groupBatches) {
+          const heading = document.createElement('h3');
+          heading.className = 'batch-delete-group';
+          heading.textContent = key === '__single' ? 'Single cuts' : (cuts[0].batch_name || 'Batch');
+          list.append(heading);
+        }
+        for (const cut of cuts) {
+          const row = document.createElement('label');
+          row.className = 'batch-check-row';
+          const check = document.createElement('input');
+          check.type = 'checkbox';
+          check.checked = true;
+          const copy = document.createElement('span');
+          copy.className = 'batch-check-text';
+          const name = document.createElement('span');
+          name.textContent = batchPieceLabel(cut);
+          const detail = document.createElement('small');
+          detail.className = 'batch-check-detail';
+          detail.textContent = completionPromptDetail(cut, source);
+          copy.append(name, detail);
+          row.append(check, copy);
+          list.append(row);
+          rows.push({ cut, check });
+        }
+      }
+      dialog.append(list);
+    } else {
+      const detail = document.createElement('p');
+      detail.className = 'sheet-meta completion-single';
+      detail.textContent = `${batchPieceLabel(readyCuts[0])} · ${completionPromptDetail(readyCuts[0], source)}`;
+      dialog.append(detail);
+    }
+
+    const status = document.createElement('p');
+    status.className = 'error-banner hidden';
+    status.setAttribute('role', 'status');
+    const footer = document.createElement('div');
+    footer.className = 'completion-footer';
+    const keep = document.createElement('button');
+    keep.type = 'button';
+    keep.className = 'btn-secondary';
+    keep.textContent = source === 'fridge' ? 'Keep in EQ Fridge' : 'Keep in curing';
+    const confirm = document.createElement('button');
+    confirm.type = 'button';
+    confirm.className = 'btn-emerald btn-tick';
+    confirm.innerHTML = COMPLETE_TICK_SVG;
+    const confirmLabel = document.createElement('span');
+    confirmLabel.textContent = 'Move to Completed';
+    confirm.append(confirmLabel);
+    footer.append(keep, confirm);
+    dialog.append(status, footer);
+    document.body.append(dialog);
+    bindDialogBackdrop(dialog);
+
+    let saving = false;
+    let settled = false;
+    let result = false;
+    const updateConfirm = () => {
+      if (!rows.length) {
+        confirm.disabled = saving;
+        return;
+      }
+      const count = rows.filter(row => row.check.checked).length;
+      confirm.disabled = saving || count === 0;
+      confirmLabel.textContent = count === 0 ? 'Move to Completed' : `Move ${count} to Completed`;
+      keep.disabled = saving;
+      close.disabled = saving;
+    };
+    for (const row of rows) row.check.addEventListener('change', updateConfirm);
+    updateConfirm();
+
+    close.onclick = () => { if (!saving) dialog.close(); };
+    keep.onclick = () => { if (!saving) dialog.close(); };
+    dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+    dialog.addEventListener('close', () => {
+      if (dialog.isConnected) dialog.remove();
+      if (settled) return;
+      settled = true;
+      completionPromptBusy = false;
+      resolve(result);
+    }, { once: true });
+
+    confirm.onclick = async () => {
+      if (saving) return;
+      const selected = rows.length
+        ? rows.filter(row => row.check.checked).map(row => row.cut)
+        : [readyCuts[0]];
+      if (!selected.length) return;
+      saving = true;
+      updateConfirm();
+      status.classList.add('hidden');
+      try {
+        for (const cut of selected) await completeCut(cut, cut.notes || '');
+        result = true;
+        if (dialog.open) dialog.close();
+        if (selected.some(cut => cut.id === state.selectedCutId)) closeInspectorSheet(false);
+        await refreshWorkspace();
+        showToast(selected.length === 1 ? 'Moved cut to Completed.' : `Moved ${selected.length} cuts to Completed.`);
+      } catch (error) {
+        saving = false;
+        updateConfirm();
+        status.textContent = error.message || 'Could not move the cut to Completed.';
+        status.classList.remove('hidden');
+        refreshWorkspace().catch(() => {});
+      }
+    };
+    dialog.showModal();
+  });
+}
+
+function maybePromptReadyCuts(cuts, { total = null, source = 'curing', groupBatches = false } = {}) {
+  const ready = cuts.filter(cut => cut && isCutReadyToComplete(cut, source) && !isCompletionPromptAsked(cut));
+  if (!ready.length) return Promise.resolve(false);
+  return openCompletionPrompt(ready, { total, source, groupBatches });
+}
+
+function scheduleReadyEqCompletionPrompt(delay = 350) {
+  clearTimeout(completionPromptTimer);
+  completionPromptTimer = setTimeout(() => {
+    completionPromptTimer = null;
+    if (document.hidden || state.drag || completionPromptBusy) return;
+    if (document.querySelector('dialog[open], .modal-backdrop:not(.hidden)')) return;
+    const sheet = document.getElementById('inspector-sheet');
+    const sheetOpen = sheet && !sheet.classList.contains('hidden');
+    if (sheetOpen) {
+      const cut = state.cuts.find(item => item.id === state.selectedCutId && item.status === 'active');
+      if (cut && cut.zone === 'fridge' && isCutReadyToComplete(cut, 'fridge') && !isCompletionPromptAsked(cut)) {
+        openCompletionPrompt([cut], { source: 'fridge', total: 1 });
+      }
+      return;
+    }
+    if (state.activeTab !== 'fridge') return;
+    const ready = state.cuts.filter(cut => isCutReadyToComplete(cut, 'fridge') && !isCompletionPromptAsked(cut));
+    if (ready.length) openCompletionPrompt(ready, { source: 'fridge', groupBatches: true });
+  }, delay);
+}
+
 async function completeCutWithConfirm(cut) {
   if (!cut || cut.status === 'completed') return;
   const confirmed = await openConfirmModal({
@@ -2652,6 +2922,7 @@ async function completeCutWithConfirm(cut) {
     message: `Mark "${cut.name}" as completed?`,
     confirmLabel: 'Complete cut',
     danger: false,
+    complete: true,
   });
   if (!confirmed) return;
   try {
@@ -2949,6 +3220,10 @@ function bindUIEvents() {
     },
     notify: showToast,
     renderPieceCard: (cut, options) => renderBatchPieceCard(cut, options),
+    afterBatchWeighIn: async ({ cutIds, total }) => {
+      const cuts = cutIds.map(id => state.cuts.find(cut => cut.id === id)).filter(Boolean);
+      await maybePromptReadyCuts(cuts, { source: 'curing', total });
+    },
     onDismiss: () => {
       if (!hasView()) return;
       popView();
@@ -3515,12 +3790,17 @@ function bindUIEvents() {
       loggedDate: document.getElementById('sheet-log-date').value || todayIsoDate(),
       note: document.getElementById('sheet-log-note').value.trim(),
     };
+    const editingInitial = isInitialWeightLog(editingLog);
     logSave.disabled = true;
     try {
       if (editingLog) await updateWeightLog(editingLog.id, entry);
       else await addWeightLog(cut.id, entry);
       weighDialog.close();
       await refreshWorkspace();
+      if (!editingInitial) {
+        const updated = state.cuts.find(item => item.id === cut.id);
+        if (updated) await maybePromptReadyCuts([updated], { source: 'curing', total: 1 });
+      }
     } catch (error) {
       showToast(error.message || 'Could not save the weigh-in.');
     } finally {

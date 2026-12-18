@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=inspector-actions-1" />
+  <link rel="stylesheet" href="./mobile.css?v=header-settings-1" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -160,8 +160,8 @@
       <div class="action-grid inspector-primary">
         <button id="btn-sheet-move-chamber" type="button" class="btn-secondary hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"/></svg><span>Move chamber</span></button>
         <button id="btn-sheet-prep-hang" type="button" class="btn-primary hidden"><span>Hang cut</span></button>
-        <button id="btn-sheet-pull-complete" type="button" class="btn-emerald">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg>
+        <button id="btn-sheet-pull-complete" type="button" class="btn-emerald btn-tick">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>
           <span>Complete cut</span>
         </button>
       </div>
@@ -855,7 +855,26 @@
         <option value="fridge">EQ Fridge</option>
       </select>
     </label>
-    <form id="chamber-settings-ranges" class="stack-gap">
+    <div id="chamber-settings-menu" class="chamber-settings-menu stack-gap">
+      <button type="button" class="btn-secondary chamber-settings-menu-btn" data-chamber-section="ranges">
+        <span>Range</span>
+        <small>Temperature and humidity limits</small>
+      </button>
+      <button type="button" class="btn-secondary chamber-settings-menu-btn" data-chamber-section="connect">
+        <span>Connect chamber</span>
+        <small>Home Assistant, eWeLink, and sensors</small>
+      </button>
+      <button type="button" class="btn-secondary chamber-settings-menu-btn" data-chamber-section="alarms">
+        <span>Alarms</span>
+        <small>Alerts for this chamber</small>
+      </button>
+    </div>
+    <div id="chamber-settings-section" class="chamber-settings-section hidden">
+      <div class="chamber-settings-section-head">
+        <button id="chamber-settings-back" type="button" class="btn-secondary">Back</button>
+        <h3 id="chamber-settings-section-title" class="modal-title"></h3>
+      </div>
+    <form id="chamber-settings-ranges" class="stack-gap hidden">
       <div class="field-label" role="group" aria-labelledby="temperature-range-label">
         <span id="temperature-range-label">Temperature range</span>
         <div class="chamber-range-inputs">
@@ -874,10 +893,10 @@
           <span class="chamber-range-unit" aria-hidden="true">% RH</span>
         </div>
       </div>
-      <button id="chamber-settings-save" class="btn-secondary">Save ranges</button>
+      <p id="chamber-settings-range-status" class="sheet-meta" role="status"></p>
+      <button id="chamber-settings-save" class="btn-primary">Save ranges</button>
     </form>
-    <form id="chamber-settings-alerts" class="stack-gap">
-      <h3 class="modal-title" style="font-size:1rem;">Alerts for this chamber</h3>
+    <form id="chamber-settings-alerts" class="stack-gap hidden">
       <label class="account-setting"><span>Alerts on</span><input id="chamber-alerts-enabled" type="checkbox" role="switch" checked></label>
       <div id="chamber-alerts-details">
       <div id="chamber-alerts-humidity-block">
@@ -908,6 +927,7 @@
       </div>
 
     </form>
+    <div id="chamber-settings-connect" class="stack-gap hidden">
     <form id="chamber-settings-pairing" class="stack-gap">
       <p id="chamber-settings-connection" class="sheet-meta"></p>
       <a class="btn-secondary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=misterbuster007-dev&amp;repository=curing-chamber-bridge&amp;category=integration" target="_blank" rel="noopener noreferrer">Install in Home Assistant Marketplace</a>
@@ -959,6 +979,8 @@
     <button id="chamber-settings-disconnect" type="button" class="btn-secondary" hidden>Disconnect feed</button>
     <button id="chamber-settings-remove-connection" type="button" class="btn-danger" hidden>Remove selected connection</button>
     <p id="chamber-settings-status" class="sheet-meta" role="status"></p>
+    </div>
+    </div>
     </div>
   </dialog>
 
@@ -1169,6 +1191,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=inspector-actions-1"></script>
+  <script type="module" src="./mobileApp.js?v=header-settings-1"></script>
 </body>
 </html>
