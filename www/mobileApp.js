@@ -789,6 +789,7 @@ function renderWorkshop() {
   grid.style.display = 'block';
   grid.style.gridTemplateColumns = '1fr';
   grid.style.paddingTop = '0';
+  document.getElementById('workshop-archive-bar')?.classList.remove('hidden');
   const today = todayIsoDate();
   const nowMs = Date.now();
   function workshopActionLabel(cut) {
@@ -843,11 +844,6 @@ function renderWorkshop() {
         <div class="art">${featuredDim ? renderCutArtwork(featuredDim.artwork, featuredDim.widthPx, featuredDim.heightPx) : ''}</div>
       </div>` : ''}
       ${due.slice(1).map((c) => { const d = computeVisualDimensions(c); return `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • ${escapeCardName(workshopActionLabel(c))}</div></div><div class="action" data-cut-id="${c.id}" data-workshop-action="${workshopActionKey(c)}">${escapeCardName(workshopActionLabel(c))}</div></div>`; }).join('')}
-      <button id="btn-open-workshop-archive" type="button" class="workshop-archive-btn">
-        <svg class="archive-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
-        <span>Open Archive</span>
-        <svg class="archive-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
-      </button>
     </div>
   `;
   grid.querySelectorAll('[data-action="open"]').forEach((el) => {
@@ -863,19 +859,6 @@ function renderWorkshop() {
       openInspectorSheet();
     });
   });
-  const openArchiveBtn = document.getElementById('btn-open-workshop-archive');
-  if (openArchiveBtn) {
-    openArchiveBtn.addEventListener('click', () => openWorkshopArchive());
-    let archiveBtnStartY = null;
-    openArchiveBtn.addEventListener('touchstart', (event) => {
-      archiveBtnStartY = event.changedTouches?.[0]?.clientY ?? null;
-    }, { passive: true });
-    openArchiveBtn.addEventListener('touchend', (event) => {
-      const endY = event.changedTouches?.[0]?.clientY;
-      if (archiveBtnStartY != null && endY != null && archiveBtnStartY - endY > 24) openWorkshopArchive();
-      archiveBtnStartY = null;
-    }, { passive: true });
-  }
   grid.querySelectorAll('[data-workshop-action]').forEach((el) => {
     el.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -938,6 +921,8 @@ function openWorkshopArchive() {
       list.append(item);
     }
   }
+  const panel = overlay.querySelector('.archive-panel');
+  if (panel) panel.scrollTop = 0;
   overlay.classList.remove('hidden');
   void overlay.offsetWidth;
   overlay.classList.add('is-open');
@@ -954,6 +939,7 @@ function renderCutsGrid() {
     renderWorkshop();
     return;
   }
+  document.getElementById('workshop-archive-bar')?.classList.add('hidden');
   const grid = document.getElementById('cuts-grid');
   if (grid) {
     grid.style.display = '';
@@ -4412,20 +4398,40 @@ function bindUIEvents() {
   document.getElementById('btn-close-edit-cut').addEventListener('click', () => document.getElementById('edit-cut-modal').classList.add('hidden'));
   document.getElementById('btn-cancel-edit-cut').addEventListener('click', () => document.getElementById('edit-cut-modal').classList.add('hidden'));
   const editCutModal = document.getElementById('edit-cut-modal');
+  const editCutCard = editCutModal.querySelector('.modal-card');
   editCutModal.addEventListener('click', (event) => {
     if (event.target === editCutModal) editCutModal.classList.add('hidden');
   });
   let editCutTouchStartY = null;
+  let editCutDragging = false;
   editCutModal.addEventListener('touchstart', (event) => {
-    editCutTouchStartY = event.changedTouches?.[0]?.clientY ?? null;
+    editCutTouchStartY = null;
+    editCutDragging = false;
+    if (event.touches.length !== 1) return;
+    if (editCutCard && editCutCard.scrollTop > 2) return;
+    if (event.target.closest('input, textarea, select')) return;
+    editCutTouchStartY = event.touches[0].clientY;
   }, { passive: true });
-  editCutModal.addEventListener('touchend', (event) => {
+  editCutModal.addEventListener('touchmove', (event) => {
+    if (editCutTouchStartY == null) return;
+    if (editCutCard && editCutCard.scrollTop > 2) {
+      editCutTouchStartY = null;
+      editCutDragging = false;
+      return;
+    }
+    const t = event.touches?.[0];
+    if (t && t.clientY - editCutTouchStartY > 10) editCutDragging = true;
+  }, { passive: true });
+  const finishEditCutSwipe = (event) => {
     const endY = event.changedTouches?.[0]?.clientY;
-    if (editCutTouchStartY != null && endY != null && endY - editCutTouchStartY > 80) {
+    if (event.type === 'touchend' && editCutDragging && editCutTouchStartY != null && endY != null && endY - editCutTouchStartY > 100 && !(editCutCard && editCutCard.scrollTop > 2)) {
       editCutModal.classList.add('hidden');
     }
     editCutTouchStartY = null;
-  }, { passive: true });
+    editCutDragging = false;
+  };
+  editCutModal.addEventListener('touchend', finishEditCutSwipe, { passive: true });
+  editCutModal.addEventListener('touchcancel', finishEditCutSwipe, { passive: true });
 
   document.getElementById('edit-cut-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -4531,16 +4537,35 @@ function bindUIEvents() {
       if (ev.target === confirmBackdrop) closeConfirmModal(false);
     });
     let confirmTouchStartY = null;
+    let confirmDragging = false;
+    const confirmCard = confirmBackdrop.querySelector('.modal-card');
     confirmBackdrop.addEventListener('touchstart', (event) => {
-      confirmTouchStartY = event.changedTouches?.[0]?.clientY ?? null;
+      confirmTouchStartY = null;
+      confirmDragging = false;
+      if (event.touches.length !== 1) return;
+      if (confirmCard && confirmCard.scrollTop > 2) return;
+      confirmTouchStartY = event.touches[0].clientY;
     }, { passive: true });
-    confirmBackdrop.addEventListener('touchend', (event) => {
+    confirmBackdrop.addEventListener('touchmove', (event) => {
+      if (confirmTouchStartY == null) return;
+      if (confirmCard && confirmCard.scrollTop > 2) {
+        confirmTouchStartY = null;
+        confirmDragging = false;
+        return;
+      }
+      const t = event.touches?.[0];
+      if (t && t.clientY - confirmTouchStartY > 10) confirmDragging = true;
+    }, { passive: true });
+    const finishConfirmSwipe = (event) => {
       const endY = event.changedTouches?.[0]?.clientY;
-      if (confirmTouchStartY != null && endY != null && endY - confirmTouchStartY > 80) {
+      if (event.type === 'touchend' && confirmDragging && confirmTouchStartY != null && endY != null && endY - confirmTouchStartY > 100 && !(confirmCard && confirmCard.scrollTop > 2)) {
         closeConfirmModal(false);
       }
       confirmTouchStartY = null;
-    }, { passive: true });
+      confirmDragging = false;
+    };
+    confirmBackdrop.addEventListener('touchend', finishConfirmSwipe, { passive: true });
+    confirmBackdrop.addEventListener('touchcancel', finishConfirmSwipe, { passive: true });
   }
 
   window.workshopWeighIn = (cutId) => {
@@ -4556,22 +4581,61 @@ function bindUIEvents() {
     if (cut) completeCutWithConfirm(cut);
   };
 
+  const openArchiveBtn = document.getElementById('btn-open-workshop-archive');
+  if (openArchiveBtn && !openArchiveBtn.dataset.archiveBound) {
+    openArchiveBtn.dataset.archiveBound = '1';
+    openArchiveBtn.addEventListener('click', () => openWorkshopArchive());
+    let archiveBtnStartY = null;
+    openArchiveBtn.addEventListener('touchstart', (event) => {
+      archiveBtnStartY = event.changedTouches?.[0]?.clientY ?? null;
+    }, { passive: true });
+    openArchiveBtn.addEventListener('touchend', (event) => {
+      const endY = event.changedTouches?.[0]?.clientY;
+      if (archiveBtnStartY != null && endY != null && archiveBtnStartY - endY > 24) openWorkshopArchive();
+      archiveBtnStartY = null;
+    }, { passive: true });
+  }
+
   const archiveOverlay = document.getElementById('workshop-archive-overlay');
   const archiveClose = document.getElementById('btn-close-workshop-archive');
   if (archiveClose) archiveClose.addEventListener('click', closeWorkshopArchive);
-  if (archiveOverlay) {
+  if (archiveOverlay && !archiveOverlay.dataset.swipeBound) {
+    archiveOverlay.dataset.swipeBound = '1';
+    const archivePanel = archiveOverlay.querySelector('.archive-panel');
+    const archiveAtTop = () => !archivePanel || archivePanel.scrollTop <= 2;
     archiveOverlay.addEventListener('click', (event) => {
       if (event.target === archiveOverlay) closeWorkshopArchive();
     });
     let archiveStartY = null;
+    let archiveDragging = false;
     archiveOverlay.addEventListener('touchstart', (event) => {
-      archiveStartY = event.changedTouches?.[0]?.clientY ?? null;
-    }, { passive: true });
-    archiveOverlay.addEventListener('touchend', (event) => {
-      const endY = event.changedTouches?.[0]?.clientY;
-      if (archiveStartY != null && endY != null && endY - archiveStartY > 80) closeWorkshopArchive();
       archiveStartY = null;
+      archiveDragging = false;
+      if (!archiveOverlay.classList.contains('is-open') || event.touches.length !== 1) return;
+      if (!archiveAtTop()) return;
+      if (event.target.closest('input, textarea, select')) return;
+      archiveStartY = event.touches[0].clientY;
     }, { passive: true });
+    archiveOverlay.addEventListener('touchmove', (event) => {
+      if (archiveStartY == null) return;
+      if (!archiveAtTop()) {
+        archiveStartY = null;
+        archiveDragging = false;
+        return;
+      }
+      const t = event.touches?.[0];
+      if (t && t.clientY - archiveStartY > 10) archiveDragging = true;
+    }, { passive: true });
+    const finishArchiveSwipe = (event) => {
+      const endY = event.changedTouches?.[0]?.clientY;
+      if (event.type === 'touchend' && archiveDragging && archiveStartY != null && endY != null && endY - archiveStartY > 100 && archiveAtTop()) {
+        closeWorkshopArchive();
+      }
+      archiveStartY = null;
+      archiveDragging = false;
+    };
+    archiveOverlay.addEventListener('touchend', finishArchiveSwipe, { passive: true });
+    archiveOverlay.addEventListener('touchcancel', finishArchiveSwipe, { passive: true });
   }
 
   bindGlobalDrag();

@@ -6,3 +6,4 @@ Use the requesting-code-review and verification-before-completion skills for del
 
 - Nested windows and sections: the close (✕) button returns to the previous level. It closes the dialog only at the top level.
 - Window headers: title is left-aligned. One ✕ close control sits at the top right, at the same offset in every window.
+- Swipe-down dismiss: a sheet, dialog, or overlay closes on swipe down only when its scrollable content is at the top (scrollTop 2 or less) at the start of the gesture. If the content is scrolled, the swipe scrolls first. The user must release, scroll back to the top, then swipe again to close.

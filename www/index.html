@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=workshop-28" />
+  <link rel="stylesheet" href="./mobile.css?v=workshop-29" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -96,6 +96,14 @@
     <main id="chamber-scroll-area" class="chamber-scroll-area">
       <div id="cuts-grid" class="cuts-grid"></div>
     </main>
+
+    <div id="workshop-archive-bar" class="workshop-archive-bar hidden">
+      <button id="btn-open-workshop-archive" type="button" class="workshop-archive-btn">
+        <svg class="archive-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+        <span>Open Archive</span>
+        <svg class="archive-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg>
+      </button>
+    </div>
 
     <div id="drag-trash-zone" class="drag-trash-zone" aria-label="Delete Cut" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></div>
     <div id="drag-complete-zone" class="drag-complete-zone" aria-label="Complete Cut" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg></div>
@@ -1193,6 +1201,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=workshop-28"></script>
+  <script type="module" src="./mobileApp.js?v=workshop-29"></script>
 </body>
 </html>

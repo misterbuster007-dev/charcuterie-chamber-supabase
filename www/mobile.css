@@ -1601,8 +1601,8 @@ body.is-dragging-cut .edge-guide {
 }
 .workshop-view { display: grid; gap: 12px; touch-action: pan-y; }
 .workshop-welcome { touch-action: pan-y; }
-.workshop-welcome { font-size: 20px; font-weight: 700; position: sticky; top: 0; margin: 0; padding: 8px 0; width: 100%; background: var(--bg-canvas); z-index: 10; }
-.workshop-sub { color: var(--muted); font-size: 13px; }
+.workshop-welcome { font-size: 20px; font-weight: 700; line-height: 24px; height: 40px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: sticky; top: 0; margin: 0; padding: 8px 0; width: 100%; background: var(--bg-canvas); z-index: 10; }
+.workshop-sub { color: var(--muted); font-size: 13px; position: sticky; top: 40px; z-index: 9; margin-top: -12px; padding: 0 0 8px; background: var(--bg-canvas); }
 .workshop-featured { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: 1fr 80px; gap: 10px; align-items: center; }
 .workshop-featured .name { font-size: 16px; font-weight: 700; }
 .workshop-featured .meta { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
@@ -1621,7 +1621,8 @@ body.is-dragging-cut .edge-guide {
 .workshop-archive-overlay { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.45); display: flex; align-items: stretch; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 .workshop-archive-overlay.is-open { opacity: 1; pointer-events: auto; }
 .workshop-archive-overlay .archive-panel { width: 100%; height: 100%; background: var(--bg-canvas); padding: 12px 12px 24px; overflow-y: auto; transform: translateY(100%); transition: transform .25s ease; }
-.workshop-archive-btn { position: sticky; bottom: 8px; z-index: 11; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; border: 1px solid var(--border); background: var(--bg-surface); color: var(--ink); border-radius: 12px; padding: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+.workshop-archive-bar { flex-shrink: 0; padding: 0 14px; background: var(--bg-canvas); }
+.workshop-archive-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 60px; border: 1px solid var(--border); border-bottom: 0; background: var(--bg-surface); color: var(--ink); border-radius: 16px 16px 0 0; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
 .workshop-archive-btn .archive-arrow { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .archive-item { display: grid; grid-template-columns: 56px 1fr; grid-template-rows: auto auto; gap: 6px 10px; width: 100%; text-align: left; border: 1px solid var(--border); background: var(--bg-surface); color: var(--ink); border-radius: 12px; padding: 10px; cursor: pointer; }
 .archive-item-top { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); }
