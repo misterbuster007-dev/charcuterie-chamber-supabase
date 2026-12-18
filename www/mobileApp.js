@@ -787,7 +787,7 @@ function renderWorkshop() {
     cabinet.remove();
   }
   grid.style.display = 'block';
-  grid.style.gridTemplateColumns = '1fr';
+  grid.style.gridTemplateColumns = 'minmax(0, 1fr)';
   grid.style.paddingTop = '0';
   document.getElementById('workshop-archive-bar')?.classList.remove('hidden');
   const today = todayIsoDate();

@@ -1599,7 +1599,7 @@ body.is-dragging-cut .edge-guide {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.workshop-view { display: grid; grid-template-columns: 1fr; gap: 12px; touch-action: pan-y; }
+.workshop-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; touch-action: pan-y; }
 .workshop-welcome { touch-action: pan-y; }
 .workshop-welcome { font-size: 20px; font-weight: 700; line-height: 24px; height: 40px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: sticky; top: 0; margin: 0; padding: 8px 0; width: 100%; background: var(--bg-canvas); z-index: 10; }
 .workshop-sub { color: var(--muted); font-size: 13px; position: sticky; top: 40px; z-index: 9; margin-top: -12px; padding: 0 0 8px; background: var(--bg-canvas); }
