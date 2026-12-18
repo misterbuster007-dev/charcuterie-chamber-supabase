@@ -809,7 +809,7 @@ function renderWorkshop() {
     }
     if (cut.zone === 'fermentation') {
       const timing = computeFermentationInfo(cut, nowMs);
-      return timing?.remainingHours === 0;
+      return timing?.remainingHours != null && timing.remainingHours <= 0;
     }
     const metrics = computeCutMetrics(cut, cut.logs);
     const weighIn = suggestedWeighInDate(cut, metrics);
@@ -825,7 +825,7 @@ function renderWorkshop() {
     if (metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin) return 'complete';
     return 'open';
   }
-  const due = state.cuts.filter(isDueToday).slice(0, 6);
+  const due = state.cuts.filter(isDueToday);
 
   function workshopZoneLabel(cut) { return cut.zone === 'fridge' ? 'EQ Fridge' : cut.zone === 'fermentation' ? 'Fermentation' : 'Curing'; }
   function workshopActionIcon(key) {
@@ -3281,17 +3281,12 @@ function bindSwipeDownToClose(dialog) {
     reset();
     if (event.type === 'touchend' && dragging && deltaY > 100) {
       state.suppressClickUntil = Date.now() + 450;
-      const closeBtn = dialog.querySelector('.modal-head .icon-btn-muted, form[method="dialog"] button, .icon-btn-muted');
-      if (closeBtn) {
-        const sectionView = dialog.querySelector('#chamber-settings-section');
-        const hadSection = !!sectionView && !sectionView.classList.contains('hidden');
-        closeBtn.click();
-        if (dialog.open) {
-          const sectionClosed = hadSection && sectionView.classList.contains('hidden');
-          if (!sectionClosed) dialog.close();
-        }
+      if (typeof dialog._swipeClose === 'function') {
+        dialog._swipeClose();
       } else {
-        dialog.close();
+        const closeBtn = dialog.querySelector('.modal-head .icon-btn-muted, form[method="dialog"] button, .icon-btn-muted');
+        if (closeBtn) closeBtn.click();
+        if (dialog.open) dialog.close();
       }
     }
   };

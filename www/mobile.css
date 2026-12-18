@@ -1603,17 +1603,20 @@ body.is-dragging-cut .edge-guide {
 .workshop-welcome { touch-action: pan-y; }
 .workshop-welcome { font-size: 20px; font-weight: 700; line-height: 24px; height: 40px; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; position: sticky; top: 0; margin: 0; padding: 8px 0; width: 100%; background: var(--bg-canvas); z-index: 10; }
 .workshop-sub { color: var(--muted); font-size: 13px; position: sticky; top: 40px; z-index: 9; margin-top: -12px; padding: 0 0 8px; background: var(--bg-canvas); }
-.workshop-featured { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: 1fr 80px; gap: 10px; align-items: center; }
-.workshop-featured .name { font-size: 16px; font-weight: 700; }
+.workshop-featured { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr) 80px; gap: 10px; align-items: center; }
+.workshop-featured > div:first-child { min-width: 0; }
+.workshop-featured .name { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workshop-featured .meta { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .workshop-featured .metrics { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .workshop-featured .metrics span { background: var(--bg-canvas); padding: 3px 7px; border-radius: 8px; font-size: 11px; color: var(--ink); }
 .workshop-featured .action { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
 .workshop-featured .art { width: 80px; height: 100px; background: var(--bg-canvas); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; }
-.workshop-small { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; justify-content: space-between; align-items: center; }
-.workshop-small .name { font-weight: 700; font-size: 14px; }
-.workshop-small .meta { color: var(--muted); font-size: 12px; }
-.workshop-small .action { display: inline-flex; align-items: center; gap: 6px; }
+.workshop-small { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; align-items: center; gap: 10px; }
+.workshop-small .thumb { flex: 0 0 auto; }
+.workshop-small > div { flex: 1 1 auto; min-width: 0; }
+.workshop-small .name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workshop-small .meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workshop-small .action { flex: 0 0 auto; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .workshop-archive { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 .workshop-archive h3 { margin: 0 0 8px; font-size: 14px; }
 .workshop-archive .item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
@@ -1621,7 +1624,7 @@ body.is-dragging-cut .edge-guide {
 .workshop-archive-overlay { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.45); display: flex; align-items: stretch; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
 .workshop-archive-overlay.is-open { opacity: 1; pointer-events: auto; }
 .workshop-archive-overlay .archive-panel { width: 100%; height: 100%; background: var(--bg-canvas); padding: 0 12px 24px; overflow-y: auto; transform: translateY(100%); transition: transform .25s ease; }
-.workshop-archive-overlay .modal-head { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+.workshop-archive-overlay .modal-head { position: sticky; top: 0; z-index: 2; background: var(--bg-canvas); margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; padding-top: env(safe-area-inset-top, 0px); padding-bottom: 8px; }
 .workshop-archive-bar { flex-shrink: 0; padding: 0 14px; background: var(--bg-canvas); }
 .workshop-archive-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 60px; border: 1px solid var(--border); border-bottom: 0; background: var(--bg-surface); color: var(--ink); border-radius: 16px 16px 0 0; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
 .workshop-archive-btn .archive-arrow { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }

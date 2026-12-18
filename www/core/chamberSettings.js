@@ -89,6 +89,11 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       }
     });
   }
+  dialog._swipeClose = () => {
+    const sectionOpen = !sectionView.classList.contains('hidden');
+    if (sectionOpen) showSection(null);
+    else dialog.close();
+  };
 
   function getReadings(chamber) {
     const choice = choices.find(item => item.zone === chamber);
