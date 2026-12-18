@@ -188,8 +188,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     if (batchSecondaryActions) batchSecondaryActions.open = false;
     const all = members(id);
     const cuts = members(id, zone);
-    if (batchSecondaryActions) batchSecondaryActions.style.display = all.length ? '' : 'none';
     show(all[0]?.batch_name || 'Batch');
+    if (batchSecondaryActions) batchSecondaryActions.style.display = all.length ? '' : 'none';
     if (subtitle) {
       const chamberLabels = { fridge: 'EQ Fridge', fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
       const colorClass = { fridge: 'sky', fermentation: 'amber', curing: 'emerald', completed: 'muted' }[zone] || 'sky';

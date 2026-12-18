@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-29';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-30';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -4289,6 +4289,21 @@ function bindUIEvents() {
   /* Edit Cut Modal */
   document.getElementById('btn-close-edit-cut').addEventListener('click', () => document.getElementById('edit-cut-modal').classList.add('hidden'));
   document.getElementById('btn-cancel-edit-cut').addEventListener('click', () => document.getElementById('edit-cut-modal').classList.add('hidden'));
+  const editCutModal = document.getElementById('edit-cut-modal');
+  editCutModal.addEventListener('click', (event) => {
+    if (event.target === editCutModal) editCutModal.classList.add('hidden');
+  });
+  let editCutTouchStartY = null;
+  editCutModal.addEventListener('touchstart', (event) => {
+    editCutTouchStartY = event.changedTouches?.[0]?.clientY ?? null;
+  }, { passive: true });
+  editCutModal.addEventListener('touchend', (event) => {
+    const endY = event.changedTouches?.[0]?.clientY;
+    if (editCutTouchStartY != null && endY != null && endY - editCutTouchStartY > 80) {
+      editCutModal.classList.add('hidden');
+    }
+    editCutTouchStartY = null;
+  }, { passive: true });
 
   document.getElementById('edit-cut-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -4393,6 +4408,17 @@ function bindUIEvents() {
     confirmBackdrop.addEventListener('click', (ev) => {
       if (ev.target === confirmBackdrop) closeConfirmModal(false);
     });
+    let confirmTouchStartY = null;
+    confirmBackdrop.addEventListener('touchstart', (event) => {
+      confirmTouchStartY = event.changedTouches?.[0]?.clientY ?? null;
+    }, { passive: true });
+    confirmBackdrop.addEventListener('touchend', (event) => {
+      const endY = event.changedTouches?.[0]?.clientY;
+      if (confirmTouchStartY != null && endY != null && endY - confirmTouchStartY > 80) {
+        closeConfirmModal(false);
+      }
+      confirmTouchStartY = null;
+    }, { passive: true });
   }
 
   bindGlobalDrag();
