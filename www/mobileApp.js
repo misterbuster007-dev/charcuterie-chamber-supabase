@@ -1750,6 +1750,7 @@ function bindSheetSwipeToClose() {
 /* Swipe Down on Batch Dialog to Close */
 function bindBatchSwipeToClose() {
   const dialog = document.getElementById('batch-dialog');
+  const body = document.getElementById('batch-body');
   if (!dialog) return;
   dialog.addEventListener(
     'touchstart',
@@ -1758,7 +1759,7 @@ function bindBatchSwipeToClose() {
       const t = e.touches[0];
       state.batchSwipe = {
         startY: t.clientY,
-        startScrollTop: dialog.scrollTop,
+        startScrollTop: body ? body.scrollTop : 0,
         draggingDown: false,
         deltaY: 0,
       };
@@ -1773,7 +1774,7 @@ function bindBatchSwipeToClose() {
       const t = e.touches[0];
       const dy = t.clientY - state.batchSwipe.startY;
 
-      if (dialog.scrollTop <= 2 && dy > 10) {
+      if ((body ? body.scrollTop : dialog.scrollTop) <= 2 && dy > 10) {
         state.batchSwipe.draggingDown = true;
         state.batchSwipe.deltaY = dy;
         dialog.style.transform = `translateY(${Math.min(260, dy)}px)`;
