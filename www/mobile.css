@@ -1664,7 +1664,7 @@ body.is-dragging-cut .edge-guide {
 }
 
 #inspector-sheet .sheet-header-block { justify-content: center; text-align: center; }
-#inspector-sheet .sheet-title { font-size: clamp(20px, 5.6vw, 29px); text-wrap: balance; margin: 0 0 6px; }
+#inspector-sheet .sheet-title { font-size: clamp(20px, 5.6vw, 29px); text-wrap: balance; margin: 0 0 -3px; }
 #sheet-cut-meta:empty { display: none; }
 .inspector-primary button:not([hidden]):not(.hidden) { display: flex; align-items: center; justify-content: center; gap: 7px; }
 .inspector-primary svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -1688,7 +1688,7 @@ body.is-dragging-cut .edge-guide {
 }
 
 .sheet-title {
-  margin: 4px 0 -7px;
+  margin: 4px 0 2px;
   font-size: 18px;
 }
 
