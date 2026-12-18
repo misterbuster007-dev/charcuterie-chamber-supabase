@@ -1841,7 +1841,7 @@ button.cut-log-event { cursor: pointer; }
 #batch-dialog .batch-chamber-pill {
   font-size: 9px;
 }
-#batch-body { min-height: 0; overflow-y: auto; margin-top: 0; }
+#batch-body { min-height: 0; margin-top: 0; }
 .batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
 .batch-piece-list button { text-align: left; }
 .batch-piece-list .batch-piece-card {
