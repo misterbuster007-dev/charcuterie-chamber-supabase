@@ -788,6 +788,7 @@ function renderWorkshop() {
   }
   grid.style.display = 'block';
   grid.style.gridTemplateColumns = '1fr';
+  console.log('renderWorkshop style set', grid.id, grid.style.display, grid.style.gridTemplateColumns);
   const due = state.cuts.filter((c) => c.status === 'active').slice(0, 6);
   const done = state.cuts.filter((c) => c.status === 'completed').slice(0, 8);
   const featured = due[0];
