@@ -1127,7 +1127,7 @@ function renderInspectorSheet() {
   byId('sheet-cut-name').textContent = cut ? batchPieceLabel(cut) : 'No cut selected';
   byId('sheet-cut-meta').hidden = !cut;
   byId('sheet-cut-badge').hidden = !cut;
-  byId('inspector-cut-actions').hidden = !cut;
+  byId('inspector-secondary-actions')?.classList.toggle('hidden', !cut);
   byId('btn-sheet-open-batch')?.classList.toggle('hidden', !cut?.batch_id);
   pull.hidden = !cut;
   chart.hidden = next.hidden = true;
@@ -1442,7 +1442,7 @@ window.addEventListener('open-cut', (event) => {
 });
 
 function closeInspectorSheet(animated = true) {
-  document.getElementById('inspector-cut-actions').open = false;
+      document.getElementById('inspector-secondary-actions')?.classList.remove('hidden');
   clearTimeout(state.sheetCloseTimer);
   state.sheetCloseTimer = null;
   const sheet = document.getElementById('inspector-sheet');
@@ -3867,7 +3867,6 @@ function bindUIEvents() {
     completeCutWithConfirm(cut);
   });
 
-  const cutActions = document.getElementById('inspector-cut-actions');
   document.getElementById('btn-sheet-open-batch')?.addEventListener('click', () => {
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
     if (!cut?.batch_id) return;
@@ -3912,9 +3911,6 @@ function bindUIEvents() {
       save.disabled = false;
     }
   };
-  cutActions.closest('.sheet-panel').addEventListener('click', event => {
-    if (!cutActions.contains(event.target)) cutActions.open = false;
-  });
   document.getElementById('btn-sheet-edit-cut').addEventListener('click', () => {
     cutActions.open = false;
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
