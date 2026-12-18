@@ -2648,15 +2648,15 @@ body.is-dragging-cut .drag-trash-zone {
 
 /* Per-chamber active & drag-drop highlight colors on bottom nav buttons */
 .bottom-nav .nav-tab[data-nav-tab="fridge"].is-active {
-  color: #00d4ff;
-  background: rgba(0, 212, 255, 0.24);
-  border-color: rgba(0, 212, 255, 0.8);
+  color: #00ffff;
+  background: rgba(0, 255, 255, 0.12);
+  border-color: rgba(0, 255, 255, 0.85);
 }
 .bottom-nav .nav-tab[data-nav-tab="fridge"].is-drop-hot,
 .bottom-nav .nav-tab[data-nav-tab="fridge"].is-edge-target {
-  color: #00d4ff;
-  background: rgba(0, 212, 255, 0.24);
-  border-color: rgba(0, 212, 255, 0.8);
+  color: #00ffff;
+  background: rgba(0, 255, 255, 0.12);
+  border-color: rgba(0, 255, 255, 0.85);
 }
 
 .bottom-nav .nav-tab[data-nav-tab="curing"].is-active,
