@@ -168,33 +168,74 @@ def native_state_dir():
     return Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "curing-chamber-bridge"
 
 
-def publish(settings, get_inventory=local_inventory, writer_path=None):
+def saved_writer(writer_path=None):
+    path = writer_path or (WRITER if WRITER.is_file() else LEGACY_WRITER)
+    try:
+        return path.read_text().strip()
+    except FileNotFoundError:
+        return None
+
+
+class AddonPairing:
+    rejected_writer = None
+
+
+def publish(settings, get_inventory=local_inventory, writer_path=None, addon_pairing=None):
     previous = None
     last_publish = 0
+    active_writer = None
+    retry_at = 0
+    retry_delay = 10
     while True:
         try:
-            writer_file = writer_path or (WRITER if WRITER.is_file() else LEGACY_WRITER)
-            if writer_file.is_file():
-                writer = writer_file.read_text().strip()
+            writer = saved_writer(writer_path)
+            if writer != active_writer:
+                active_writer = writer
+                retry_at, retry_delay = 0, 10
+                previous = None
+            now = time.monotonic()
+            rejected = addon_pairing is not None and writer == addon_pairing.rejected_writer
+            if writer and not rejected and now >= retry_at:
                 sample = get_inventory()
-                now = time.monotonic()
                 if (writer, sample) != previous or now - last_publish >= 60:
-                    if call(settings, "publish_home_assistant_sensors", {"token": writer, "sample": sample}):
+                    try:
+                        result = call(settings, "publish_home_assistant_sensors", {"token": writer, "sample": sample})
+                    except urllib.error.HTTPError as error:
+                        if addon_pairing is None or error.code not in (401, 403):
+                            raise
+                        error.close()
+                        result = False
+                    if addon_pairing is not None and result is False:
+                        addon_pairing.rejected_writer = writer
+                        print("Curing Chamber pairing rejected. Open the add-on Web UI to reconnect.", flush=True)
+                    elif result:
                         previous = (writer, sample)
-                        last_publish = now
+                        last_publish = time.monotonic()
+                        retry_at, retry_delay = 0, 10
+                    elif addon_pairing is not None:
+                        raise ValueError("Unexpected publish response")
         except (OSError, sqlite3.Error, ValueError) as error:
             print(type(error).__name__, flush=True)
+            if addon_pairing is not None:
+                retry_at = time.monotonic() + retry_delay
+                retry_delay = min(retry_delay * 2, 180)
         time.sleep(10)
 
 
-def setup_page(settings, get_inventory=local_inventory, ingress=False, standalone=False, api=None, writer_path=None):
+def setup_page(settings, get_inventory=local_inventory, ingress=False, standalone=False, api=None,
+               writer_path=None, addon_pairing=None):
     allowed_hosts = {"127.0.0.1:8124", "localhost:8124"}
     allowed_origins = {None, "null", *(f"http://{host}" for host in allowed_hosts)}
     csrf = secrets.token_urlsafe(32)
     pair_lock = threading.Lock()
 
     def paired():
-        return writer_path.is_file() if writer_path else WRITER.is_file() or LEGACY_WRITER.is_file()
+        writer = saved_writer(writer_path)
+        return bool(writer and (addon_pairing is None or writer != addon_pairing.rejected_writer))
+
+    def pairing_expired():
+        return (addon_pairing is not None and addon_pairing.rejected_writer is not None
+                and saved_writer(writer_path) == addon_pairing.rejected_writer)
 
     def counts(sensors):
         return f"Found {sum(sensor['kind'] == 'temperature' for sensor in sensors)} temperature and {sum(sensor['kind'] == 'humidity' for sensor in sensors)} humidity sensors."
@@ -215,6 +256,8 @@ def setup_page(settings, get_inventory=local_inventory, ingress=False, standalon
                 except (OSError, sqlite3.Error, ValueError):
                     sensors = []
             connected = paired()
+            if not message and pairing_expired():
+                message = "Pairing expired. Generate a new pairing code in Charcuterie Hub and enter it below."
             configured = api is None or api.path.is_file()
             feedback = f'<p class="feedback" role="status">{html.escape(message)}</p>' if message else ""
             form = "" if connected or not configured else f"""
@@ -370,8 +413,10 @@ if __name__ == "__main__":
     elif args.setup:
         setup_page(settings)
     elif args.addon:
-        threading.Thread(target=publish, args=(settings, supervisor_inventory), daemon=True).start()
-        setup_page(settings, supervisor_inventory, ingress=True)
+        addon_pairing = AddonPairing()
+        threading.Thread(target=publish, args=(settings, supervisor_inventory),
+                         kwargs={"addon_pairing": addon_pairing}, daemon=True).start()
+        setup_page(settings, supervisor_inventory, ingress=True, addon_pairing=addon_pairing)
     elif args.standalone:
         threading.Thread(target=publish, args=(settings,), daemon=True).start()
         setup_page(settings, standalone=True)

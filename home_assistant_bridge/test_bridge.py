@@ -57,6 +57,102 @@ class HomeAssistant(BaseHTTPRequestHandler):
 
 
 class ApiBridgeTest(unittest.TestCase):
+    def test_addon_reconnects_and_resumes_publishing_after_revocation(self):
+        class IngressServer(ThreadingHTTPServer):
+            def get_request(self):
+                connection, (_, port) = super().get_request()
+                return connection, ("172.30.32.2", port)
+
+        with tempfile.TemporaryDirectory() as folder:
+            writer = Path(folder) / "writer"
+            legacy = Path(folder) / "legacy-writer"
+            legacy.write_text("revoked")
+            pairing = bridge.AddonPairing()
+            sample = [{"kind": "temperature", "value": 13.4}]
+            server = None
+
+            def capture(_, handler):
+                nonlocal server
+                server = IngressServer(("127.0.0.1", 0), handler)
+                return server
+
+            with patch.object(bridge, "ThreadingHTTPServer", capture), patch.object(IngressServer, "serve_forever"):
+                bridge.setup_page({}, lambda: sample, ingress=True, addon_pairing=pairing)
+
+            published = []
+
+            def call(_, method, data):
+                if method == "register_home_assistant_bridge":
+                    return "replacement"
+                published.append(data)
+                return data["token"] == "replacement"
+
+            with patch.multiple(bridge, WRITER=writer, LEGACY_WRITER=legacy), running(server) as url:
+                url += "/"
+                ticks = 0
+
+                def tick(_):
+                    nonlocal ticks
+                    ticks += 1
+                    if ticks == 2:
+                        page = urllib.request.urlopen(url).read().decode()
+                        self.assertIn("Pairing expired", page)
+                        self.assertIn('name="code"', page)
+                        csrf = re.search(r'name="csrf" value="([^"]+)', page)[1]
+                        data = urllib.parse.urlencode({
+                            "csrf": csrf, "code": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+                        }).encode()
+                        response = urllib.request.urlopen(url, data=data).read().decode()
+                        self.assertIn("Paired successfully", response)
+                    if ticks == 3:
+                        raise StopIteration
+
+                with patch.object(bridge, "call", side_effect=call), patch.object(bridge.time, "sleep", side_effect=tick):
+                    with self.assertRaises(StopIteration):
+                        bridge.publish({}, lambda: sample, addon_pairing=pairing)
+
+            self.assertEqual(published, [
+                {"token": "revoked", "sample": sample},
+                {"token": "replacement", "sample": sample},
+            ])
+
+    def test_addon_stops_on_http_auth_errors_and_backs_off_transient_failures(self):
+        for status in (401, 403):
+            with self.subTest(status=status):
+                pairing = bridge.AddonPairing()
+                error = urllib.error.HTTPError("https://example.test", status, "", {}, None)
+                with patch.object(bridge, "saved_writer", return_value="writer"), patch.object(
+                    bridge, "call", side_effect=error
+                ) as call, patch.object(bridge.time, "sleep", side_effect=[None, StopIteration]):
+                    with self.assertRaises(StopIteration):
+                        bridge.publish({}, lambda: [], addon_pairing=pairing)
+                self.assertEqual(pairing.rejected_writer, "writer")
+                call.assert_called_once()
+
+        clock = 0
+        attempted_at = []
+
+        def sleep(seconds):
+            nonlocal clock
+            clock += seconds
+            if clock > 510:
+                raise StopIteration
+
+        def publish_sample(*_):
+            attempted_at.append(clock)
+            if clock == 490:
+                return True
+            raise TimeoutError
+
+        with patch.object(bridge, "saved_writer", return_value="writer"), patch.object(
+            bridge, "call", side_effect=publish_sample
+        ), patch.object(bridge.time, "sleep", side_effect=sleep), patch.object(
+            bridge.time, "monotonic", side_effect=lambda: clock
+        ):
+            with self.assertRaises(StopIteration):
+                bridge.publish({}, lambda: [clock], addon_pairing=bridge.AddonPairing())
+        self.assertEqual(attempted_at, [0, 10, 30, 70, 150, 310, 490, 500, 510])
+
     def test_addon_reset_clears_current_and_legacy_pairings(self):
         class IngressServer(ThreadingHTTPServer):
             def get_request(self):
