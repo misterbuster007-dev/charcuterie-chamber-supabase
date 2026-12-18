@@ -21,6 +21,13 @@ export function bindCalendar() {
   let selected;
   let month;
   const clearTimeError = () => { timeError.hidden = true; };
+  function returnToScroll() {
+    if (typingPanel.hidden) return;
+    if (!hour.reportValidity() || !minute.reportValidity()) return;
+    showTyping(false);
+    wheels[0].select(Number(hour.value));
+    wheels[1].select(Number(minute.value));
+  }
   const twoDigits = value => String(value).padStart(2, '0');
   const wheels = [bindWheel('hour', 24), bindWheel('minute', 60)];
 
@@ -55,7 +62,14 @@ export function bindCalendar() {
     wheel.addEventListener('scroll', highlight, { passive: true });
     wheel.addEventListener('click', event => {
       const index = items.indexOf(event.target);
-      if (index >= 0) select(index, 'smooth');
+      if (index < 0) return;
+      if (index === value()) {
+        [hour.value, minute.value] = wheels.map(wheel => twoDigits(wheel.value()));
+        showTyping(true);
+        hour.focus();
+      } else {
+        select(index, 'smooth');
+      }
     });
     wheel.addEventListener('keydown', event => {
       const next = { ArrowUp: value() - 1, ArrowDown: value() + 1, Home: 0, End: size - 1 }[event.key];
@@ -70,10 +84,10 @@ export function bindCalendar() {
     wheelPanel.hidden = enabled;
     typingPanel.hidden = !enabled;
     hour.disabled = minute.disabled = !enabled;
-    timeMode.textContent = enabled ? 'Scroll time' : 'Type time';
+    if (timeMode) timeMode.textContent = enabled ? 'Scroll time' : 'Type time';
   }
 
-  timeMode.addEventListener('click', () => {
+  if (timeMode) timeMode.addEventListener('click', () => {
     if (typingPanel.hidden) {
       [hour.value, minute.value] = wheels.map(wheel => twoDigits(wheel.value()));
       showTyping(true);
@@ -83,7 +97,7 @@ export function bindCalendar() {
       showTyping(false);
       wheels[0].select(Number(hour.value));
       wheels[1].select(Number(minute.value));
-      timeMode.focus();
+      if (timeMode) timeMode.focus();
     }
     clearTimeError();
   });
@@ -199,6 +213,16 @@ export function bindCalendar() {
       clearTimeError();
     });
     field.addEventListener('focus', () => field.select());
+    field.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (document.activeElement === hour || document.activeElement === minute) return;
+        if (typingPanel.hidden) return;
+        if (!hour.reportValidity() || !minute.reportValidity()) return;
+        showTyping(false);
+        wheels[0].select(Number(hour.value));
+        wheels[1].select(Number(minute.value));
+      }, 100);
+    });
     field.addEventListener('paste', event => {
       const value = event.clipboardData?.getData('text').trim();
       const clock = value?.match(/^(\d{1,2}):(\d{2})$/) || value?.match(/^(\d{2})(\d{2})$/);

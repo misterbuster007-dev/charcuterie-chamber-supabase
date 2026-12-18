@@ -220,6 +220,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       if (weighEnabled) weighEnabled.checked = s.weighin_enabled;
       if (weighTime) weighTime.value = (s.weighin_time || '09:00').slice(0,5);
       if (curingEnabled) curingEnabled.checked = s.curing_target_enabled;
+      toggleTimeRows();
       } finally {
         loadingSettings = false;
       }
@@ -251,6 +252,16 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       }
     }
 
+    function toggleTimeRows() {
+      const eqEnabled = document.getElementById('notification-eq-enabled');
+      const eqRow = document.getElementById('notification-eq-time-row');
+      const weighEnabled = document.getElementById('notification-weighin-enabled');
+      const weighRow = document.getElementById('notification-weighin-time-row');
+      if (eqRow) eqRow.style.display = eqEnabled?.checked ? '' : 'none';
+      if (weighRow) weighRow.style.display = weighEnabled?.checked ? '' : 'none';
+    }
+    document.getElementById('notification-eq-enabled')?.addEventListener('change', toggleTimeRows);
+    document.getElementById('notification-weighin-enabled')?.addEventListener('change', toggleTimeRows);
     // Auto-save on change/blur instead of a Save button.
     const autoSaveIds = ['notification-eq-enabled',
       'notification-fermentation-enabled', 'notification-weighin-enabled', 'notification-curing-enabled'];

@@ -802,12 +802,12 @@
     <section id="notification-cuts" class="stack-gap">
       <h3 class="modal-title" style="font-size:1rem;">Cuts &amp; timers</h3>
       <label class="account-setting"><span>EQ ready</span><input id="notification-eq-enabled" type="checkbox" role="switch" checked></label>
-      <label class="field-label">EQ ready time
+      <label class="field-label" id="notification-eq-time-row">EQ ready time
         <input id="notification-eq-time" class="input-field" type="time" value="09:00">
       </label>
       <label class="account-setting"><span>Fermentation end</span><input id="notification-fermentation-enabled" type="checkbox" role="switch" checked></label>
       <label class="account-setting"><span>Weigh-in due</span><input id="notification-weighin-enabled" type="checkbox" role="switch" checked></label>
-      <label class="field-label">Weigh-in time
+      <label class="field-label" id="notification-weighin-time-row">Weigh-in time
         <input id="notification-weighin-time" class="input-field" type="time" value="09:00">
       </label>
       <label class="account-setting"><span>Curing target reached</span><input id="notification-curing-enabled" type="checkbox" role="switch" checked></label>
@@ -1008,7 +1008,7 @@
         <input id="calendar-minute" class="input-field mono" type="text" inputmode="numeric" aria-label="Minutes, 0 to 59" maxlength="2" pattern="[0-5]?[0-9]" required disabled>
       </div>
       <p id="calendar-time-error" class="sheet-meta" role="status" hidden></p>
-      <button id="calendar-time-mode" type="button" class="btn-secondary">Type time</button>
+
       <button id="calendar-set-time" class="btn-primary">Set date and time</button>
     </form>
     <div class="calendar-heading">
