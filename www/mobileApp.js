@@ -3282,8 +3282,17 @@ function bindSwipeDownToClose(dialog) {
     if (event.type === 'touchend' && dragging && deltaY > 100) {
       state.suppressClickUntil = Date.now() + 450;
       const closeBtn = dialog.querySelector('.modal-head .icon-btn-muted, form[method="dialog"] button, .icon-btn-muted');
-      if (closeBtn) closeBtn.click();
-      else dialog.close();
+      if (closeBtn) {
+        const sectionView = dialog.querySelector('#chamber-settings-section');
+        const hadSection = !!sectionView && !sectionView.classList.contains('hidden');
+        closeBtn.click();
+        if (dialog.open) {
+          const sectionClosed = hadSection && sectionView.classList.contains('hidden');
+          if (!sectionClosed) dialog.close();
+        }
+      } else {
+        dialog.close();
+      }
     }
   };
   dialog.addEventListener('touchend', finish, { passive: true });
