@@ -237,7 +237,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   async function saveAlerts() {
     const chamber = getChambers().find(item => item.zone_key === zone.value);
     if (!chamber || !userId || loadingAlerts) return;
-    alertsStatus.textContent = '';
+    if (alertsStatus) alertsStatus.textContent = '';
     try {
       const payload = {
         user_id: userId,
@@ -255,9 +255,8 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       };
       const { error } = await supabase.from('chamber_alert_settings').upsert(payload, { onConflict: 'user_id,chamber_id' });
       if (error) throw error;
-      alertsStatus.textContent = 'Alerts saved.';
     } catch (error) {
-      alertsStatus.textContent = error.message || 'Could not save alerts.';
+      if (alertsStatus) alertsStatus.textContent = error.message || 'Could not save alerts.';
     }
   }
 

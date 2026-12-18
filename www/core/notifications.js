@@ -226,6 +226,10 @@ export function bindNotifications({ getWorkspace, openAlert }) {
     }
     async function saveSettings() {
       if (!userId || loadingSettings) return;
+      const eqTimeInput = document.getElementById('notification-eq-time');
+      const weighTimeInput = document.getElementById('notification-weighin-time');
+      if (eqTimeInput && !eqTimeInput.value) eqTimeInput.value = '09:00';
+      if (weighTimeInput && !weighTimeInput.value) weighTimeInput.value = '09:00';
       if (status) status.textContent = '';
       try {
         const payload = {
@@ -234,7 +238,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
           push_enabled: true,
           email_enabled: false,
           eq_enabled: document.getElementById('notification-eq-enabled')?.checked ?? true,
-          eq_time: document.getElementById('notification-eq-time')?.value || '09:00',
+          eq_time: (document.getElementById('notification-eq-time')?.value || '09:00'),
           fermentation_enabled: document.getElementById('notification-fermentation-enabled')?.checked ?? true,
           weighin_enabled: document.getElementById('notification-weighin-enabled')?.checked ?? true,
           weighin_time: document.getElementById('notification-weighin-time')?.value || '09:00',
@@ -242,7 +246,6 @@ export function bindNotifications({ getWorkspace, openAlert }) {
         };
         const { error } = await supabase.from('notification_settings').upsert(payload, { onConflict: 'user_id' });
         if (error) throw error;
-        if (status) status.textContent = 'Saved.';
       } catch (error) {
         if (status) status.textContent = error.message || 'Could not save.';
       }
