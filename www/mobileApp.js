@@ -827,6 +827,20 @@ function renderWorkshop() {
   }
   const due = state.cuts.filter(isDueToday).slice(0, 6);
 
+  function workshopZoneLabel(cut) { return cut.zone === 'fridge' ? 'EQ Fridge' : cut.zone === 'fermentation' ? 'Fermentation' : 'Curing'; }
+  function workshopActionIcon(key) {
+    if (key === 'complete') return COMPLETE_TICK_SVG;
+    if (key === 'weigh') return SCALE_SVG;
+    if (key === 'hang' || key === 'return') return MOVE_SVG;
+    return '';
+  }
+  function workshopActionClass(key) {
+    if (key === 'complete') return 'btn-emerald btn-tick';
+    if (key === 'weigh') return 'btn-primary btn-scale';
+    if (key === 'hang' || key === 'return') return 'btn-secondary';
+    return 'btn-secondary';
+  }
+
   const featured = due[0];
   const name = state.session?.user?.user_metadata?.name || state.session?.user?.email?.split('@')[0] || 'Guest';
   const featuredDim = due[0] ? computeVisualDimensions(due[0]) : null;
@@ -837,13 +851,13 @@ function renderWorkshop() {
       ${featured ? `<div class="workshop-featured" data-cut-id="${featured.id}" data-action="open">
         <div>
           <div class="name">${escapeCardName(featured.name)}</div>
-          <div class="meta">${escapeCardName(featured.zone === 'fridge' ? 'EQ Fridge' : featured.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • ${escapeCardName(workshopActionLabel(featured))}</div>
+          <div class="meta">${escapeCardName(workshopZoneLabel(featured))}</div>
           <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
-          <button class="action" type="button" data-cut-id="${featured.id}" data-workshop-action="${workshopActionKey(featured)}">${escapeCardName(workshopActionLabel(featured))}</button>
+          <button class="action ${workshopActionClass(workshopActionKey(featured))}" type="button" data-cut-id="${featured.id}" data-workshop-action="${workshopActionKey(featured)}">${workshopActionIcon(workshopActionKey(featured))}<span>${escapeCardName(workshopActionLabel(featured))}</span></button>
         </div>
         <div class="art">${featuredDim ? renderCutArtwork(featuredDim.artwork, featuredDim.widthPx, featuredDim.heightPx) : ''}</div>
       </div>` : ''}
-      ${due.slice(1).map((c) => { const d = computeVisualDimensions(c); return `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • ${escapeCardName(workshopActionLabel(c))}</div></div><div class="action" data-cut-id="${c.id}" data-workshop-action="${workshopActionKey(c)}">${escapeCardName(workshopActionLabel(c))}</div></div>`; }).join('')}
+      ${due.slice(1).map((c) => { const d = computeVisualDimensions(c); const k = workshopActionKey(c); return `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(workshopZoneLabel(c))}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${escapeCardName(workshopActionLabel(c))}</span></button></div>`; }).join('')}
     </div>
   `;
   grid.querySelectorAll('[data-action="open"]').forEach((el) => {
@@ -922,8 +936,6 @@ function openWorkshopArchive() {
             ${renderCompletedWeights(summary.start, summary.final, summary.loss)}
           </div>`;
         item.addEventListener('click', () => {
-          closeWorkshopArchive();
-          viewStack.length = 0;
           batchView.open(batchId, 'completed');
         });
         list.append(item);
@@ -2779,6 +2791,8 @@ function closeConfirmModal(result = false) {
 }
 
 const COMPLETE_TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>';
+const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="m8 21h8"/><path d="M5 7h14"/><path d="m5 7-2 6a3 3 0 0 0 6 0l-2-6"/><path d="m19 7-2 6a3 3 0 0 0 6 0l-2-6"/></svg>';
+const MOVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
 
 function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', danger = true, complete = false } = {}) {
   const modal = document.getElementById('confirm-modal');
@@ -3264,7 +3278,9 @@ function bindSwipeDownToClose(dialog) {
     reset();
     if (event.type === 'touchend' && dragging && deltaY > 100) {
       state.suppressClickUntil = Date.now() + 450;
-      dialog.close();
+      const closeBtn = dialog.querySelector('.modal-head .icon-btn-muted, form[method="dialog"] button, .icon-btn-muted');
+      if (closeBtn) closeBtn.click();
+      else dialog.close();
     }
   };
   dialog.addEventListener('touchend', finish, { passive: true });

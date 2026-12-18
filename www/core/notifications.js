@@ -207,19 +207,21 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       try {
       const { data } = await supabase.from('notification_settings').select('*').eq('user_id', userId).maybeSingle();
       const s = data || { push_enabled: true, email_enabled: false, email: '', eq_enabled: true, eq_time: '09:00',
-        fermentation_enabled: true, weighin_enabled: true, weighin_time: '09:00', curing_target_enabled: true };
+        fermentation_enabled: true, weighin_enabled: true, weighin_time: '09:00', curing_target_enabled: true, curing_target_time: '09:00' };
       const eqEnabled = document.getElementById('notification-eq-enabled');
       const eqTime = document.getElementById('notification-eq-time');
       const fermEnabled = document.getElementById('notification-fermentation-enabled');
       const weighEnabled = document.getElementById('notification-weighin-enabled');
       const weighTime = document.getElementById('notification-weighin-time');
       const curingEnabled = document.getElementById('notification-curing-enabled');
+      const curingTime = document.getElementById('notification-curing-time');
       if (eqEnabled) eqEnabled.checked = s.eq_enabled;
       if (eqTime) eqTime.value = (s.eq_time || '09:00').slice(0,5);
       if (fermEnabled) fermEnabled.checked = s.fermentation_enabled;
       if (weighEnabled) weighEnabled.checked = s.weighin_enabled;
       if (weighTime) weighTime.value = (s.weighin_time || '09:00').slice(0,5);
       if (curingEnabled) curingEnabled.checked = s.curing_target_enabled;
+      if (curingTime) curingTime.value = (s.curing_target_time || '09:00').slice(0,5);
       toggleTimeRows();
       } finally {
         loadingSettings = false;
@@ -229,8 +231,10 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       if (!userId || loadingSettings) return;
       const eqTimeInput = document.getElementById('notification-eq-time');
       const weighTimeInput = document.getElementById('notification-weighin-time');
+      const curingTimeInput = document.getElementById('notification-curing-time');
       if (eqTimeInput && !eqTimeInput.value) eqTimeInput.value = '09:00';
       if (weighTimeInput && !weighTimeInput.value) weighTimeInput.value = '09:00';
+      if (curingTimeInput && !curingTimeInput.value) curingTimeInput.value = '09:00';
       if (status) status.textContent = '';
       try {
         const payload = {
@@ -244,8 +248,14 @@ export function bindNotifications({ getWorkspace, openAlert }) {
           weighin_enabled: document.getElementById('notification-weighin-enabled')?.checked ?? true,
           weighin_time: document.getElementById('notification-weighin-time')?.value || '09:00',
           curing_target_enabled: document.getElementById('notification-curing-enabled')?.checked ?? true,
+          curing_target_time: (document.getElementById('notification-curing-time')?.value || '09:00'),
         };
-        const { error } = await supabase.from('notification_settings').upsert(payload, { onConflict: 'user_id' });
+        let { error } = await supabase.from('notification_settings').upsert(payload, { onConflict: 'user_id' });
+        if (error && /curing_target_time/i.test(error.message || '')) {
+          const fallback = { ...payload };
+          delete fallback.curing_target_time;
+          ({ error } = await supabase.from('notification_settings').upsert(fallback, { onConflict: 'user_id' }));
+        }
         if (error) throw error;
       } catch (error) {
         if (status) status.textContent = error.message || 'Could not save.';
@@ -257,11 +267,15 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       const eqRow = document.getElementById('notification-eq-time-row');
       const weighEnabled = document.getElementById('notification-weighin-enabled');
       const weighRow = document.getElementById('notification-weighin-time-row');
+      const curingEnabled = document.getElementById('notification-curing-enabled');
+      const curingRow = document.getElementById('notification-curing-time-row');
       if (eqRow) eqRow.style.display = eqEnabled?.checked ? '' : 'none';
       if (weighRow) weighRow.style.display = weighEnabled?.checked ? '' : 'none';
+      if (curingRow) curingRow.style.display = curingEnabled?.checked ? '' : 'none';
     }
     document.getElementById('notification-eq-enabled')?.addEventListener('change', toggleTimeRows);
     document.getElementById('notification-weighin-enabled')?.addEventListener('change', toggleTimeRows);
+    document.getElementById('notification-curing-enabled')?.addEventListener('change', toggleTimeRows);
     // Auto-save on change/blur instead of a Save button.
     const autoSaveIds = ['notification-eq-enabled',
       'notification-fermentation-enabled', 'notification-weighin-enabled', 'notification-curing-enabled'];
@@ -269,7 +283,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', saveSettings);
     }
-    for (const id of ['notification-eq-time', 'notification-weighin-time']) {
+    for (const id of ['notification-eq-time', 'notification-weighin-time', 'notification-curing-time']) {
       const el = document.getElementById(id);
       if (el) {
         el.addEventListener('blur', saveSettings);
