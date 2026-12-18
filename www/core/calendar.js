@@ -153,7 +153,7 @@ export function bindCalendar() {
     clearTimeError();
     showTyping(false);
     for (const control of calendarControls) control.hidden = timeOnly;
-    document.getElementById('calendar-set-time').textContent = timeOnly ? 'Set time' : 'Set date and time';
+    document.getElementById('calendar-set-time').textContent = timeOnly ? 'Save time' : 'Save date and time';
     dialog.setAttribute('aria-label', timeOnly ? 'Choose time' : 'Choose date');
     if (timeOnly) dialog.removeAttribute('aria-labelledby');
     else dialog.setAttribute('aria-labelledby', title.id);

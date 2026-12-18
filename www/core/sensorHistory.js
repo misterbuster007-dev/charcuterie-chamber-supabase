@@ -377,7 +377,7 @@ export function bindSensorHistory() {
       else await navigator.share({ files: [new File([csv], name, { type: 'text/csv' })] });
       exportStatus.textContent = 'Share sheet opened.';
     } catch (error) {
-      exportStatus.textContent = error.name === 'AbortError' ? 'Share canceled.' : 'Could not open sharing. Try Save CSV.';
+      exportStatus.textContent = error.name === 'AbortError' ? 'Share canceled.' : 'Could not open sharing. Try Export CSV.';
     } finally {
       shareButton.disabled = !rows.length;
     }

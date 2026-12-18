@@ -54,10 +54,10 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-alerts-7';
+import { bindChamberSettings } from './core/chamberSettings.js?v=dialog-buttons-1';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
-import { bindCalendar } from './core/calendar.js?v=time-wheels-3';
+import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-27';
@@ -1229,14 +1229,14 @@ function openStageTiming(cut, { dateOnly, start, end, hours }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'app-dialog';
   dialog.innerHTML = `
-    <div class="modal-head"><h2 class="modal-title" id="stage-timing-title">${dateOnly ? 'Adjust EQ due date' : 'Adjust fermentation duration'}</h2></div>
+    <div class="modal-head"><h2 class="modal-title" id="stage-timing-title">${dateOnly ? 'Adjust EQ due date' : 'Adjust fermentation duration'}</h2><form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close stage timing">✕</button></form></div>
     <form class="stack-gap">
       <div class="field-label"><span>Started</span><strong id="stage-timing-start"></strong></div>
       <label class="field-label" for="stage-timing-value">${dateOnly ? 'Due date' : 'Total fermentation time (hours)'}</label>
       ${dateOnly ? '<input id="stage-timing-value" type="date" class="input-field" required>'
         : '<div class="inspector-timing-stepper"><button type="button" class="btn-secondary" data-step="-1" aria-label="Subtract one hour">−</button><input id="stage-timing-value" type="number" min="1" max="1000" step="1" class="input-field" required><button type="button" class="btn-secondary" data-step="1" aria-label="Add one hour">+</button></div><div class="field-label"><span>Check due</span><output id="stage-timing-due"></output></div>'}
       <p class="error-banner hidden" role="status"></p>
-      <div class="modal-footer"><button type="button" class="btn-secondary" data-cancel>Cancel</button><button type="submit" class="btn-primary">Save</button></div>
+      <div class="modal-footer"><button type="button" class="btn-secondary" data-cancel>Cancel</button><button type="submit" class="btn-primary">${dateOnly ? 'Save due date' : 'Save fermentation time'}</button></div>
     </form>`;
   dialog.setAttribute('aria-labelledby', 'stage-timing-title');
   const input = dialog.querySelector('#stage-timing-value');
@@ -2372,7 +2372,7 @@ function bindGlobalDrag() {
         const confirmed = await openConfirmModal({
           title: 'Delete Cut',
           message: `Delete "${cut.name}"? This cannot be undone.`,
-          confirmLabel: 'Delete',
+          confirmLabel: 'Delete cut',
         });
         if (!confirmed) return;
         try {
@@ -2498,12 +2498,14 @@ function closeConfirmModal(result = false) {
   }
 }
 
-function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Confirm' } = {}) {
+function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', danger = true } = {}) {
   const modal = document.getElementById('confirm-modal');
   if (!modal) return Promise.resolve(window.confirm(message || title));
   document.getElementById('confirm-modal-title').textContent = title;
   document.getElementById('confirm-modal-message').textContent = message;
-  document.getElementById('btn-accept-confirm-modal').textContent = confirmLabel;
+  const accept = document.getElementById('btn-accept-confirm-modal');
+  accept.textContent = confirmLabel;
+  accept.className = danger ? 'btn-danger' : 'btn-primary';
   modal.classList.remove('hidden');
   return new Promise((resolve) => {
     _confirmResolver = resolve;
@@ -2528,8 +2530,8 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
   document.getElementById('prep-hang-min').closest('label').classList.toggle('hidden', returning || presetZone === 'fermentation');
   modal.querySelector('.modal-title').textContent = returning ? 'Return to Curing'
     : presetZone === 'fermentation' ? 'Move to Fermentation' : 'Prep & Hang';
-  modal.querySelector('button[type="submit"]').textContent = returning ? 'Return to Curing'
-    : presetZone === 'fermentation' ? 'Start fermentation' : 'Hang Cut';
+  modal.querySelector('button[type="submit"]').textContent = returning ? 'Return to curing'
+    : presetZone === 'fermentation' ? 'Start fermentation' : 'Hang cut';
   destination.value = presetZone;
   syncChoicePicker('prep-hang-zone');
   document.getElementById('prep-hang-weight').value = latestW > 0 ? String(latestW) : '';
@@ -2541,6 +2543,11 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
   document.getElementById('prep-hang-notes').value = cut.notes || '';
   togglePrepHangZoneFields();
   document.getElementById('prep-hang-modal').classList.remove('hidden');
+}
+
+function syncPullSubmitLabel() {
+  const mode = document.getElementById('pull-mode').value;
+  document.getElementById('pull-submit').textContent = mode === 'finish_complete' ? 'Complete cut' : 'Move to EQ fridge';
 }
 
 function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {}) {
@@ -2578,6 +2585,7 @@ function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {})
   document.getElementById('pull-eq-ready-date').value = formatOffsetIsoDate(7);
   document.getElementById('pull-notes').value = cut.notes || '';
   document.getElementById('pull-eq-options').classList.toggle('hidden', resolvedMode === 'finish_complete');
+  syncPullSubmitLabel();
   const pm = document.getElementById('pull-modal');
   pm.dataset.targetCutId = cut.id;
   pm.classList.remove('hidden');
@@ -3073,6 +3081,7 @@ function bindUIEvents() {
       title: 'Sign out',
       message: 'Sign out of this account on this device?',
       confirmLabel: 'Sign out',
+      danger: false,
     });
     if (!confirmed) {
       accountMenu.showModal();
@@ -3139,7 +3148,7 @@ function bindUIEvents() {
     for (const field of [input, date, note]) field.disabled = viewing;
     logSave.hidden = viewing;
     logDelete.hidden = !log || viewing;
-    document.getElementById('sheet-cancel-weigh-in').textContent = viewing ? 'Close' : 'Cancel';
+    document.getElementById('sheet-cancel-weigh-in').setAttribute('aria-label', 'Close ' + document.getElementById('sheet-weigh-title').textContent.toLowerCase());
     updateLossPreview(cut);
     weighDialog.showModal();
     if (!initial && !readOnly) input.focus();
@@ -3458,7 +3467,7 @@ function bindUIEvents() {
     const confirmed = await openConfirmModal({
       title: 'Delete Cut',
       message: `Delete "${cut.name}"? This cannot be undone.`,
-      confirmLabel: 'Delete',
+      confirmLabel: 'Delete cut',
     });
     if (!confirmed) return;
     await deleteCut(cut.id);
@@ -3500,7 +3509,7 @@ function bindUIEvents() {
       label.append(input);
       batchWeights.append(label);
     }
-    saveCut.textContent = count > 1 ? `Create ${count} Cuts` : 'Create Cut';
+    saveCut.textContent = count > 1 ? `Create ${count} cuts` : 'Create cut';
     recipeTools.refreshDraft();
   }
 
@@ -3683,6 +3692,7 @@ function bindUIEvents() {
   document.getElementById('pull-mode').addEventListener('change', () => {
     const mode = document.getElementById('pull-mode').value;
     document.getElementById('pull-eq-options').classList.toggle('hidden', mode === 'finish_complete');
+    syncPullSubmitLabel();
   });
   document.getElementById('btn-close-pull-modal').addEventListener('click', () => document.getElementById('pull-modal').classList.add('hidden'));
   document.getElementById('btn-cancel-pull-modal').addEventListener('click', () => document.getElementById('pull-modal').classList.add('hidden'));

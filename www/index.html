@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=button-position-44" />
+  <link rel="stylesheet" href="./mobile.css?v=dialog-buttons-1" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -187,10 +187,10 @@
   <!-- Modal: Add New Cut -->
   <div id="add-cut-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-cut-title">
     <div class="modal-card">
-      <button id="btn-collapse-add-cut" class="add-cut-top-badge" type="button" aria-label="Close Add New Cut">+</button>
+      <button id="btn-collapse-add-cut" class="add-cut-top-badge" type="button" aria-label="Close Add New Cut" hidden aria-hidden="true" tabindex="-1">+</button>
       <div class="modal-head">
         <h2 id="add-cut-title" class="modal-title">Add New Cut</h2>
-        <button id="btn-close-add-cut" type="button" class="icon-btn-muted">✕</button>
+        <button id="btn-close-add-cut" type="button" class="icon-btn-muted" aria-label="Close Add New Cut">✕</button>
       </div>
 
       <form id="add-cut-form" class="stack-gap">
@@ -315,7 +315,7 @@
       <p id="new-cut-save-status" class="sheet-meta" role="status" hidden></p>
       <div class="modal-footer">
         <button id="btn-cancel-add-cut" type="button" class="btn-secondary">Cancel</button>
-        <button id="btn-create-cut" type="submit" form="add-cut-form" class="btn-primary">Create Cut</button>
+        <button id="btn-create-cut" type="submit" form="add-cut-form" class="btn-primary">Create cut</button>
       </div>
     </div>
   </div>
@@ -325,7 +325,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <h2 class="modal-title">Prep &amp; Hang Cut</h2>
-        <button id="btn-close-prep-hang" type="button" class="icon-btn-muted">✕</button>
+        <button id="btn-close-prep-hang" type="button" class="icon-btn-muted" aria-label="Close prep and hang">✕</button>
       </div>
       <p id="prep-hang-subtitle" class="sheet-meta"></p>
       <form id="prep-hang-form" class="stack-gap">
@@ -371,7 +371,7 @@
         </label>
         <div class="modal-footer">
           <button id="btn-cancel-prep-hang" type="button" class="btn-secondary">Cancel</button>
-          <button type="submit" class="btn-primary">Hang Cut</button>
+          <button type="submit" class="btn-primary">Hang cut</button>
         </div>
       </form>
     </div>
@@ -382,7 +382,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <h2 id="pull-modal-title" class="modal-title">Pull or Complete Cut</h2>
-        <button id="btn-close-pull-modal" type="button" class="icon-btn-muted">✕</button>
+        <button id="btn-close-pull-modal" type="button" class="icon-btn-muted" aria-label="Close pull cut">✕</button>
       </div>
       <p id="pull-modal-subtitle" class="sheet-meta"></p>
       <form id="pull-form" class="stack-gap">
@@ -410,7 +410,7 @@
         </label>
         <div class="modal-footer">
           <button id="btn-cancel-pull-modal" type="button" class="btn-secondary">Cancel</button>
-          <button type="submit" class="btn-emerald">Confirm</button>
+          <button id="pull-submit" type="submit" class="btn-primary">Complete cut</button>
         </div>
       </form>
     </div>
@@ -421,12 +421,12 @@
     <div class="modal-card">
       <div class="modal-head">
         <h2 id="confirm-modal-title" class="modal-title">Confirm Action</h2>
-        <button id="btn-close-confirm-modal" type="button" class="icon-btn-muted">✕</button>
+        <button id="btn-close-confirm-modal" type="button" class="icon-btn-muted" aria-label="Close confirmation">✕</button>
       </div>
       <p id="confirm-modal-message" class="sheet-meta"></p>
       <div class="modal-footer">
         <button id="btn-cancel-confirm-modal" type="button" class="btn-secondary">Cancel</button>
-        <button id="btn-accept-confirm-modal" type="button" class="btn-danger">Confirm</button>
+        <button id="btn-accept-confirm-modal" type="button" class="btn-danger">Continue</button>
       </div>
     </div>
   </div>
@@ -436,7 +436,7 @@
     <div class="modal-card">
       <div class="modal-head">
         <h2 class="modal-title">Edit Cut</h2>
-        <button id="btn-close-edit-cut" type="button" class="icon-btn-muted">✕</button>
+        <button id="btn-close-edit-cut" type="button" class="icon-btn-muted" aria-label="Close edit cut">✕</button>
       </div>
       <form id="edit-cut-form" class="stack-gap">
         <label class="field-label">
@@ -495,7 +495,7 @@
         </label>
         <div class="modal-footer">
           <button id="btn-cancel-edit-cut" type="button" class="btn-secondary">Cancel</button>
-          <button type="submit" class="btn-primary">Save Changes</button>
+          <button type="submit" class="btn-primary">Save cut</button>
         </div>
       </form>
     </div>
@@ -606,7 +606,7 @@
       <p id="add-email-status" class="sheet-meta" role="status"></p>
       <div class="modal-footer">
         <button id="add-email-cancel" type="button" class="btn-secondary">Cancel</button>
-        <button id="add-email-submit" type="submit" class="btn-primary">Save email</button>
+        <button id="add-email-submit" type="submit" class="btn-primary">Save guest account</button>
       </div>
     </form>
   </dialog>
@@ -624,7 +624,7 @@
     <p id="delete-account-status" class="sheet-meta" role="status"></p>
     <div class="modal-footer">
       <button id="delete-account-cancel" type="button" class="btn-secondary">Cancel</button>
-      <button id="delete-account-confirm" type="button" class="btn-danger" disabled>Delete account permanently</button>
+      <button id="delete-account-confirm" type="button" class="btn-danger" disabled>Delete account</button>
     </div>
   </dialog>
 
@@ -654,7 +654,7 @@
   <dialog id="recipe-detail" class="app-dialog recipe-detail" aria-labelledby="recipe-detail-title">
     <div class="modal-head">
       <h2 id="recipe-detail-title" class="modal-title"></h2>
-      <button id="recipe-detail-back" type="button" class="btn-secondary">Back</button>
+      <form method="dialog"><button id="recipe-detail-back" type="submit" class="icon-btn-muted" aria-label="Close recipe details">✕</button></form>
     </div>
     <label class="field-label">Meat weight (g)
       <input id="recipe-detail-weight" class="input-field" type="number" inputmode="decimal" min="0.01" step="any" placeholder="e.g., 1000">
@@ -672,7 +672,7 @@
       <p id="recipe-region-note" class="sheet-meta"></p>
       <a id="recipe-region-link" target="_blank" rel="noopener noreferrer">Read the rules</a>
     </details>
-    <button id="recipe-detail-apply" type="button" class="btn-primary"><svg class="new-cut-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></svg>Use in Add Cut</button>
+    <button id="recipe-detail-apply" type="button" class="btn-primary"><svg class="new-cut-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></svg>Use in Add cut</button>
   </dialog>
 
   <dialog id="recipe-editor" class="app-dialog" aria-labelledby="recipe-editor-title">
@@ -986,7 +986,7 @@
     <div id="sensor-history-targets" aria-label="Chamber targets"></div>
     <div id="sensor-history-status" role="status"></div>
     <div class="sensor-history-export-actions">
-      <button id="sensor-history-export" type="button" class="btn-secondary" disabled>Save CSV</button>
+      <button id="sensor-history-export" type="button" class="btn-primary" disabled>Export CSV</button>
       <button id="sensor-history-share" type="button" class="btn-secondary" disabled hidden>Share CSV</button>
     </div>
     <p id="sensor-history-export-status" class="sheet-meta" role="status"></p>
@@ -1000,6 +1000,9 @@
   </dialog>
 
   <dialog id="app-calendar" class="app-dialog" aria-labelledby="calendar-month">
+    <div class="modal-head calendar-close-row">
+      <form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close calendar">✕</button></form>
+    </div>
     <div class="calendar-heading">
       <button id="calendar-previous" type="button" class="btn-secondary" aria-label="Previous month">‹</button>
       <h2 id="calendar-month" class="modal-title" aria-live="polite"></h2>
@@ -1022,7 +1025,7 @@
       </div>
       <p id="calendar-time-error" class="sheet-meta" role="status" hidden></p>
 
-      <button id="calendar-set-time" class="btn-primary">Set date and time</button>
+      <button id="calendar-set-time" class="btn-primary">Save date and time</button>
     </form>
     <form method="dialog"><button class="btn-secondary" style="inline-size:100%;margin-top:8px;">Cancel</button></form>
   </dialog>
@@ -1052,7 +1055,7 @@
     <div class="modal-head">
       <h2 id="cut-picker-title" class="modal-title"></h2>
       <form method="dialog">
-        <button type="submit" class="icon-btn-muted" aria-label="Close picker" autofocus>✕</button>
+        <button type="submit" class="icon-btn-muted" aria-label="Close cut picker" autofocus>✕</button>
       </form>
     </div>
     <div id="cut-picker-options"></div>
@@ -1085,13 +1088,13 @@
     </div>
     <div id="chamber-sort-choices" class="stack-gap"></div>
     <button id="chamber-sort-direction" type="button" class="btn-secondary"></button>
-    <form method="dialog"><button class="btn-primary">Done</button></form>
+    <form method="dialog"><button class="btn-primary">Apply sort</button></form>
   </dialog>
 <dialog id="sheet-weigh-dialog" class="app-dialog" aria-labelledby="sheet-weigh-title">
       <form id="sheet-weight-form" class="stack-gap">
         <div class="modal-head">
           <h3 id="sheet-weigh-title" class="modal-title">Log weigh-in</h3>
-          <button id="sheet-cancel-weigh-in" type="button" class="icon-btn-muted">Cancel</button>
+          <button id="sheet-cancel-weigh-in" type="button" class="icon-btn-muted" aria-label="Close log weigh-in">✕</button>
         </div>
         <div id="sheet-weigh-details" class="stack-gap" hidden></div>
         <div id="sheet-weigh-fields" class="stack-gap">
@@ -1120,7 +1123,7 @@
     <form id="history-date-form" class="stack-gap">
       <div class="modal-head">
         <h3 id="history-date-title" class="modal-title">Stage date</h3>
-        <button id="history-date-close" type="button" class="icon-btn-muted">Close</button>
+        <button id="history-date-close" type="button" class="icon-btn-muted" aria-label="Close stage date">✕</button>
       </div>
       <p id="history-date-details" class="sheet-meta"></p>
       <button id="history-date-edit" type="button" class="btn-secondary">Correct date</button>
@@ -1136,7 +1139,7 @@
     <form id="eq-rest-form" class="stack-gap">
       <div class="modal-head">
         <h3 id="eq-rest-title" class="modal-title">Mid-cure EQ</h3>
-        <button id="eq-rest-close" type="button" class="icon-btn-muted">Close</button>
+        <button id="eq-rest-close" type="button" class="icon-btn-muted" aria-label="Close mid-cure EQ">✕</button>
       </div>
       <div id="eq-rest-details" class="sheet-meta"></div>
       <fieldset id="eq-rest-fields" class="stack-gap">
@@ -1151,7 +1154,7 @@
     <form id="weigh-reminder-form" class="stack-gap">
       <div class="modal-head">
         <h3 id="weigh-reminder-title" class="modal-title">Next weigh-in</h3>
-        <button id="weigh-reminder-close" type="button" class="icon-btn-muted">Cancel</button>
+        <button id="weigh-reminder-close" type="button" class="icon-btn-muted" aria-label="Close next weigh-in">✕</button>
       </div>
       <label class="field-label">Date<input id="weigh-reminder-date" required type="date" class="input-field"></label>
       <button class="btn-primary">Save date</button>
@@ -1163,7 +1166,7 @@
     <form id="fermentation-ph-form" class="stack-gap">
       <div class="modal-head">
         <h3 id="fermentation-ph-title" class="modal-title">Log pH</h3>
-        <button id="fermentation-ph-close" type="button" class="icon-btn-muted">Cancel</button>
+        <button id="fermentation-ph-close" type="button" class="icon-btn-muted" aria-label="Close log pH">✕</button>
       </div>
       <label class="field-label">Measured pH
         <input id="fermentation-ph-value" type="number" inputmode="decimal" min="0" max="14" step="0.01" required class="input-field">
@@ -1172,6 +1175,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=today-page-3"></script>
+  <script type="module" src="./mobileApp.js?v=dialog-buttons-1"></script>
 </body>
 </html>

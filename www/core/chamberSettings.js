@@ -1,7 +1,7 @@
 import { updateChamberRanges } from './api.js?v=account-guest-3';
 import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
-import { bindSensorHistory } from './sensorHistory.js?v=minute-history';
+import { bindSensorHistory } from './sensorHistory.js?v=dialog-buttons-1';
 import { mountNumberPicker } from './numberPicker.js?v=number-picker-1';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {

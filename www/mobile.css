@@ -2281,6 +2281,25 @@ button.cut-log-event { cursor: pointer; }
   font-size: 12px;
 }
 
+/* One dialog close control: 44x44 tap area, top-right. */
+.modal-head .icon-btn-muted,
+.sheet-handle-close .icon-btn-muted,
+.sheet-handle-row .inspector-close,
+.calendar-close-row .icon-btn-muted {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.calendar-close-row {
+  justify-content: flex-end;
+}
+
 .mini-btn {
   padding: 4px 8px;
   border-radius: 8px;
@@ -2708,7 +2727,7 @@ input, textarea, select, [contenteditable="true"] {
 
 /* Normalize close and menu button heights so they align in both dialogs. */
 .sheet-handle-row .inspector-close {
-  min-height: 32px;
+  min-height: 44px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
