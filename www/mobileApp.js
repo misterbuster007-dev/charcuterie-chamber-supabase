@@ -885,9 +885,7 @@ function openWorkshopArchive() {
   const overlay = document.getElementById('workshop-archive-overlay');
   const list = document.getElementById('workshop-archive-list');
   if (!overlay || !list) return;
-  const welcome = document.querySelector('.workshop-welcome');
-  const rect = welcome?.getBoundingClientRect();
-  overlay.style.top = rect ? `${Math.max(0, Math.round(rect.bottom))}px` : '0';
+  overlay.style.top = '0px';
   list.replaceChildren();
   const completed = state.cuts.filter((c) => c.status === 'completed');
   if (!completed.length) {
@@ -896,29 +894,64 @@ function openWorkshopArchive() {
     empty.textContent = 'No completed cuts yet.';
     list.append(empty);
   } else {
+    const groups = new Map();
     for (const cut of completed) {
-      const w = getLatestCutWeight(cut, cut.logs);
-      const startWeight = Number(cut.start_weight_g);
-      const weightChange = startWeight > 0 && w > 0 ? (startWeight - w) / startWeight * 100 : null;
-      const completedAt = parseDateFlexible(cut.completed_at);
-      const doneDate = completedAt ? formatShortSlashedDate(completedAt) : '—';
-      const startDate = formatShortDate(originalCutStart(cut)) || '—';
-      const item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'archive-item';
-      item.innerHTML = `
-        <div class="archive-item-top"><span title="Start date">${startDate}</span><span class="pill-badge emerald" title="Completion date">${doneDate}</span></div>
-        ${renderListThumbnail([cut])}
-        <div class="archive-item-info">
-          <div class="cut-name">${escapeCardName(cut.name)}</div>
-          ${renderCompletedWeights(startWeight, w, weightChange)}
-        </div>`;
-      item.addEventListener('click', () => {
-        closeWorkshopArchive();
-        state.selectedCutId = cut.id;
-        openInspectorSheet();
-      });
-      list.append(item);
+      const key = cut.batch_id || cut.id;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(cut);
+    }
+    const orderedGroups = [...groups.values()].sort((a, b) => {
+      const aDate = Math.max(...a.map((c) => parseDateFlexible(c.completed_at)?.getTime() || 0));
+      const bDate = Math.max(...b.map((c) => parseDateFlexible(c.completed_at)?.getTime() || 0));
+      return bDate - aDate;
+    });
+    for (const members of orderedGroups) {
+      const batchId = members[0]?.batch_id || null;
+      if (batchId) {
+        const summary = getBatchCardSummary(members, 'completed');
+        const name = escapeCardName(members[0]?.batch_name || 'Batch');
+        const count = members.length;
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'archive-item archive-item--batch';
+        item.innerHTML = `
+          <div class="archive-item-top"><span title="Start date">${escapeCardName(summary.date || '—')}</span><span class="pill-badge emerald" title="Completion date">${summary.doneDate}</span></div>
+          ${renderListThumbnail(members)}
+          <div class="archive-item-info">
+            <div class="cut-name">${name} · ${count} ${count === 1 ? 'piece' : 'pieces'}</div>
+            ${renderCompletedWeights(summary.start, summary.final, summary.loss)}
+          </div>`;
+        item.addEventListener('click', () => {
+          closeWorkshopArchive();
+          viewStack.length = 0;
+          batchView.open(batchId, 'completed');
+        });
+        list.append(item);
+      } else {
+        const cut = members[0];
+        const w = getLatestCutWeight(cut, cut.logs);
+        const startWeight = Number(cut.start_weight_g);
+        const weightChange = startWeight > 0 && w > 0 ? (startWeight - w) / startWeight * 100 : null;
+        const completedAt = parseDateFlexible(cut.completed_at);
+        const doneDate = completedAt ? formatShortSlashedDate(completedAt) : '—';
+        const startDate = formatShortDate(originalCutStart(cut)) || '—';
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'archive-item';
+        item.innerHTML = `
+          <div class="archive-item-top"><span title="Start date">${startDate}</span><span class="pill-badge emerald" title="Completion date">${doneDate}</span></div>
+          ${renderListThumbnail([cut])}
+          <div class="archive-item-info">
+            <div class="cut-name">${escapeCardName(cut.name)}</div>
+            ${renderCompletedWeights(startWeight, w, weightChange)}
+          </div>`;
+        item.addEventListener('click', () => {
+          closeWorkshopArchive();
+          state.selectedCutId = cut.id;
+          openInspectorSheet();
+        });
+        list.append(item);
+      }
     }
   }
   const panel = overlay.querySelector('.archive-panel');
