@@ -624,6 +624,15 @@ body {
 .account-setting input:checked {
   background: radial-gradient(circle at 30px 50%, #121722 6px, transparent 7px), var(--amber);
 }
+.account-setting input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: radial-gradient(circle at 11px 50%, #94a3b8 6px, transparent 7px), #334155;
+}
+.account-setting input:checked:disabled {
+  background: radial-gradient(circle at 30px 50%, #94a3b8 6px, transparent 7px), #334155;
+}
+
 
 .auth-google { margin-bottom: 12px; }
 .auth-guest { display: grid; gap: 8px; margin-top: 12px; }

@@ -30,6 +30,9 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const alertsSilentEnabled = field('chamber-alerts-silent-enabled');
   const alertsSilentWait = field('chamber-alerts-silent-wait');
   const alertsRepeat = field('chamber-alerts-repeat');
+  const alertInputs = [alertsEnabled, alertsHumidityEnabled, alertsHumidityMargin, alertsHumidityWait,
+    alertsTemperatureEnabled, alertsTemperatureMargin, alertsTemperatureWait,
+    alertsSilentEnabled, alertsSilentWait, alertsRepeat];
   const alertsSave = field('chamber-alerts-save');
   const alertsStatus = field('chamber-alerts-status');
   const alertsHumidityBlock = field('chamber-alerts-humidity-block');
@@ -129,6 +132,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     const choice = choices.find(item => item.zone === zone.value);
     const connected = Boolean(choice || previousLinks.some(item => item.zone === zone.value));
     disconnect.hidden = !connected;
+    setAlertsDisabled(!connected);
     field('chamber-settings-connection').textContent = connected
       ? 'Sensors connected to this chamber'
       : sources.length ? 'Choose the sensors for this chamber.' : 'Connect Home Assistant or eWeLink to list its sensors.';
@@ -183,6 +187,18 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     loadAlerts();
   }
 
+  function hasSensor() {
+    const choice = choices.find(item => item.zone === zone.value);
+    return Boolean(choice || (typeof previousLinks !== 'undefined' && previousLinks.some(item => item.zone === zone.value)));
+  }
+
+  function setAlertsDisabled(disabled) {
+    for (const input of alertInputs) {
+      if (input) input.disabled = disabled;
+    }
+    if (alertsDetails) alertsDetails.style.opacity = disabled ? '0.5' : '';
+  }
+
   async function loadAlerts() {
     const chamber = getChambers().find(item => item.zone_key === zone.value);
     if (!chamber || !userId) return;
@@ -205,6 +221,14 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     alertsSilentWait.value = s.sensor_silent_wait_minutes;
     alertsRepeat.value = s.repeat_minutes;
     alertsHumidityBlock.style.display = '';
+    const connected = hasSensor();
+    setAlertsDisabled(!connected);
+    if (!connected) {
+      alertsEnabled.checked = false;
+      if (alertsDetails) alertsDetails.style.display = 'none';
+    } else {
+      if (alertsDetails) alertsDetails.style.display = alertsEnabled.checked ? '' : 'none';
+    }
     } finally {
       loadingAlerts = false;
     }
