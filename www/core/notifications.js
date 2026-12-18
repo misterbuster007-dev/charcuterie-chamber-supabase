@@ -114,7 +114,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
         remember();
       }
       const signature = JSON.stringify(alerts);
-      if (signature !== rendered) {
+      if (list && signature !== rendered) {
         rendered = signature;
         list.replaceChildren();
         if (!alerts.length) {
