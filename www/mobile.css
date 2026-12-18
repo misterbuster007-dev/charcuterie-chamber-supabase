@@ -1837,25 +1837,9 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-weigh-marker.is-fermentation-hang .cut-chart-weigh-center { fill: var(--amber-chart); }
 .new-cut-icon { width: 18px; height: 18px; margin-inline-end: 6px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 #batch-dialog { width: min(94vw, 520px); gap: 12px; }
-#batch-dialog .modal-head, #batch-actions { flex-shrink: 0; }
-#batch-dialog .modal-head { position: relative; justify-content: space-between; }
-#batch-dialog .modal-title { white-space: nowrap; }
-#batch-dialog .batch-title-block {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  text-align: center;
-  z-index: 0;
-}
+#batch-actions { flex-shrink: 0; }
 #batch-dialog .batch-chamber-pill {
   font-size: 9px;
-}
-#batch-dialog .modal-head {
-  position: relative;
-  min-height: 32px;
-  justify-content: center;
-  padding-top: 0;
 }
 #batch-body { min-height: 0; overflow-y: auto; margin-top: 2px; }
 .batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
@@ -2715,8 +2699,7 @@ input, textarea, select, [contenteditable="true"] {
 .today-page.hidden { display: none; }
 
 /* Normalize close and menu button heights so they align in both dialogs. */
-.sheet-handle-row .inspector-close,
-#batch-dialog .modal-head > #batch-close {
+.sheet-handle-row .inspector-close {
   min-height: 32px;
   display: inline-flex;
   align-items: center;
