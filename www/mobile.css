@@ -112,8 +112,8 @@
 }
 .calendar-wheel {
   box-sizing: border-box;
-  block-size: calc(3 * var(--clock-row));
-  padding-block: var(--clock-row);
+  block-size: calc(5 * var(--clock-row));
+  padding-block: calc(2 * var(--clock-row));
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: none;
