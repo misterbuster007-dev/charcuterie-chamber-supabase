@@ -1386,6 +1386,7 @@ async function refreshWorkspace() {
 function switchToTabWithDirection(nextTab, explicitDir = null) {
   if (nextTab === 'workshop') {
     if (nextTab === state.activeTab) return;
+    if (explicitDir !== null) state.chamberSlideDir = explicitDir;
     state.activeTab = nextTab;
     ensureSelectedCut();
     renderAll();

@@ -1575,6 +1575,12 @@ body.is-dragging-cut .edge-guide {
   background: rgba(245, 158, 11, 0.14);
   border-color: rgba(245, 158, 11, 0.45);
 }
+
+.nav-tab[data-nav-tab="workshop"].is-active {
+  color: #a855f7;
+  background: rgba(168, 85, 247, 0.14);
+  border-color: rgba(168, 85, 247, 0.45);
+}
 .nav-icon {
   display: flex;
   align-items: center;
