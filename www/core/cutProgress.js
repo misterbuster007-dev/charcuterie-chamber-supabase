@@ -95,7 +95,7 @@ export function renderCutProgress(chart, history, cut, metrics, showTarget, ferm
   const events = historyLogs.map(point => ({ ...point, date: shortDate(point.time), description: weight(point.value) }));
   if (Number.isFinite(baseline) && startWeight > 0 && !baselineLog) events.push({ time: baseline, date: shortDate(baseline), description: weight(startWeight), isBaseline: true });
   for (const rest of rests) {
-    const restIndex = rest.returned ? rest.index : undefined;
+    const restIndex = rest.index;
     events.push({ time: rest.start, date: shortDate(rest.start), description: 'Entered mid-cure EQ', restIndex });
     events.push({ time: rest.end, date: shortDate(rest.end), description: rest.returned ? 'Returned to curing' : 'Scheduled return', restIndex, curing: rest.returned });
   }

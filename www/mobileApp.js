@@ -57,7 +57,7 @@ import {
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-4';
 import { formatChamberRange } from './core/chamberRanges.js';
-import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
+import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=workshop-42';
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
@@ -794,7 +794,7 @@ function renderWorkshop() {
   const nowMs = Date.now();
   function workshopActionLabel(cut) {
     if (cut.zone === 'fridge') return cut.sheet_status === 'Mid-Cure EQ' ? 'Return to curing' : 'Complete cut';
-    if (cut.zone === 'fermentation') return 'Hang in curing';
+    if (cut.zone === 'fermentation') return 'Hang cut';
     const metrics = computeCutMetrics(cut, cut.logs);
     const weighIn = suggestedWeighInDate(cut, metrics);
     if (weighIn && weighIn <= today) return 'Log weigh-in';
@@ -4011,7 +4011,7 @@ function bindUIEvents() {
     }
   });
   historyList.addEventListener('click', event => {
-    if (Date.now() >= suppressTimelineClickUntil) showHistoryLog(event.target, true);
+    if (Date.now() >= suppressTimelineClickUntil) showHistoryLog(event.target, false);
   });
   document.getElementById('sheet-cancel-weigh-in').addEventListener('click', () => weighDialog.close());
   logDelete.addEventListener('click', async () => {
