@@ -780,11 +780,16 @@ function getBatchCardSummary(cuts, zone) {
 function renderWorkshop() {
   const grid = document.getElementById('cuts-grid');
   if (!grid) return;
+  const cabinet = grid.closest('.fridge-cabinet-shell');
+  if (cabinet?.parentNode) {
+    cabinet.parentNode.insertBefore(grid, cabinet);
+    cabinet.remove();
+  }
   const due = state.cuts.filter((c) => c.status === 'active').slice(0, 6);
   const done = state.cuts.filter((c) => c.status === 'completed').slice(0, 8);
   const featured = due[0];
-  const name = state.user?.email ? state.user.email.split('@')[0] : 'there';
-  const cutArt = `<svg viewBox="0 0 100 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M30 20 C20 40 20 80 40 100 C60 110 80 90 80 60 C80 30 60 10 40 10 Z"/><circle cx="50" cy="55" r="15"/></svg>`;
+  const name = state.session?.user?.user_metadata?.name || state.session?.user?.email?.split('@')[0] || 'Guest';
+  const featuredDim = due[0] ? computeVisualDimensions(due[0]) : null;
   grid.innerHTML = `
     <div class="workshop-view">
       <div class="workshop-welcome">Welcome, ${escapeCardName(name)}</div>
@@ -796,9 +801,9 @@ function renderWorkshop() {
           <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
           <button class="action" type="button" data-cut-id="${featured.id}" data-action="open">Log weigh-in</button>
         </div>
-        <div class="art">${cutArt}</div>
+        <div class="art">${featuredDim ? renderCutArtwork(featuredDim.artwork, featuredDim.widthPx, featuredDim.heightPx) : ''}</div>
       </div>` : ''}
-      ${due.slice(1).map((c) => `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • Open</div></div><div class="action">Open</div></div>`).join('')}
+      ${due.slice(1).map((c) => { const d = computeVisualDimensions(c); return `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • Open</div></div><div class="action">Open</div></div>`; }).join('')}
       <div class="workshop-archive">
         <h3>Archive</h3>
         ${done.length ? done.map((c) => `<div class="item" data-cut-id="${c.id}" data-action="open"><span>${escapeCardName(c.name)}</span><span>${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')}</span></div>`).join('') : '<div class="item"><span>No completed cuts yet</span></div>'}
@@ -811,7 +816,7 @@ function renderWorkshop() {
       const cut = state.cuts.find((c) => c.id === cutId);
       if (!cut) return;
       const sourceTab = state.activeTab;
-      switchToTabWithDirection(cut.status === 'completed' ? 'completed' : cut.zone);
+      if (cut.status !== 'completed') switchToTabWithDirection(cut.zone);
       state.selectedCutId = cut.id;
       pushView(() => switchToTabWithDirection(sourceTab));
       history.pushState({ ...history.state }, '');
@@ -1098,7 +1103,8 @@ function gridHighlightSelected(cutId) {
 function renderInspectorSheet() {
   removeCompletedAccordionFromSheet();
   const byId = id => document.getElementById(id);
-  const completed = state.activeTab === 'completed';
+  const selectedCut = state.cuts.find(item => item.id === state.selectedCutId);
+  const completed = state.activeTab === 'completed' || (state.activeTab === 'workshop' && selectedCut?.status === 'completed');
   const cut = state.cuts.find(item => item.id === state.selectedCutId && item.status === (completed ? 'completed' : 'active'));
   const chart = byId('sheet-progress-chart');
   const metricsBox = byId('sheet-metrics-box');

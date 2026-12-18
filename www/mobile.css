@@ -1562,7 +1562,6 @@ body.is-dragging-cut .edge-guide {
   align-items: center;
   justify-content: center;
   min-height: 52px;
-  min-height: 44px;
   padding: 5px 3px;
   border-radius: 16px 16px 12px 12px;
   border: 1px solid rgba(148, 163, 184, 0.14);
