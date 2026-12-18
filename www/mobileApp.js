@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-28';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-29';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -3920,7 +3920,6 @@ function bindUIEvents() {
   const phError = document.getElementById('fermentation-ph-error');
   bindDialogBackdrop(phDialog);
   document.getElementById('btn-sheet-log-ph').onclick = () => {
-    cutActions.open = false;
     phForm.reset();
     phError.textContent = '';
     phDialog.showModal();
@@ -3945,24 +3944,28 @@ function bindUIEvents() {
     }
   };
   document.getElementById('btn-sheet-edit-cut').addEventListener('click', () => {
-    cutActions.open = false;
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (cut) openEditModalForCut(cut);
   });
 
   document.getElementById('btn-sheet-delete-cut').addEventListener('click', async () => {
-    cutActions.open = false;
+    const btn = document.getElementById('btn-sheet-delete-cut');
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
-    if (!cut) return;
+    if (!cut || btn?.disabled) return;
     const confirmed = await openConfirmModal({
       title: 'Delete Cut',
       message: `Delete "${cut.name}"? This cannot be undone.`,
       confirmLabel: 'Delete cut',
     });
     if (!confirmed) return;
-    await deleteCut(cut.id);
-    closeInspectorSheet(false);
-    await refreshWorkspace();
+    if (btn) btn.disabled = true;
+    try {
+      await deleteCut(cut.id);
+      closeInspectorSheet(false);
+      await refreshWorkspace();
+    } finally {
+      if (btn) btn.disabled = false;
+    }
   });
 
   /* Add Cut Modal */

@@ -60,17 +60,17 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   const actions = document.getElementById('batch-actions');
   const status = document.getElementById('batch-status');
   const closeButton = document.getElementById('batch-close');
-  const batchCutActions = document.getElementById('batch-cut-actions');
+  const batchSecondaryActions = document.getElementById('batch-secondary-actions');
   const batchEditButton = document.getElementById('btn-batch-edit');
   const batchDeleteButton = document.getElementById('btn-batch-delete');
   batchEditButton?.addEventListener('click', () => {
     if (busy || !mainView) return;
-    if (batchCutActions) batchCutActions.open = false;
+    if (batchSecondaryActions) batchSecondaryActions.open = false;
     edit(mainView.id, mainView.zone);
   });
   batchDeleteButton?.addEventListener('click', () => {
     if (busy || !mainView) return;
-    if (batchCutActions) batchCutActions.open = false;
+    if (batchSecondaryActions) batchSecondaryActions.open = false;
     deletePieces(mainView.id, mainView.sourceZone, () => {
       if (!members(mainView.id).length) dialog.close();
       else open(mainView.id, members(mainView.id, mainView.zone).length ? mainView.zone : undefined, mainView.sourceZone);
@@ -108,6 +108,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     body.replaceChildren();
     actions.replaceChildren();
     status.textContent = '';
+    if (batchSecondaryActions) batchSecondaryActions.style.display = 'none';
     if (!dialog.open) dialog.showModal();
   }
 
@@ -116,7 +117,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     busy = true;
     closeButton.disabled = true;
     body.inert = actions.inert = true;
-    if (batchCutActions) batchCutActions.inert = true;
+    if (batchSecondaryActions) batchSecondaryActions.inert = true;
     dialog.setAttribute('aria-busy', 'true');
     status.textContent = progress;
     try { await work(); }
@@ -125,7 +126,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       busy = false;
       closeButton.disabled = false;
       body.inert = actions.inert = false;
-      if (batchCutActions) batchCutActions.inert = false;
+      if (batchSecondaryActions) batchSecondaryActions.inert = false;
       dialog.removeAttribute('aria-busy');
     }
   }
@@ -133,15 +134,15 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     if (event.target === dialog && !busy) closeButton.click();
   });
   dialog.addEventListener('close', () => {
-    if (batchCutActions) batchCutActions.open = false;
+    if (batchSecondaryActions) batchSecondaryActions.open = false;
   });
   document.addEventListener('click', (event) => {
-    if (batchCutActions && batchCutActions.open && !batchCutActions.contains(event.target)) {
-      batchCutActions.open = false;
+    if (batchSecondaryActions && batchSecondaryActions.open && !batchSecondaryActions.contains(event.target)) {
+      batchSecondaryActions.open = false;
     }
   });
   closeButton.addEventListener('click', () => {
-    if (batchCutActions) batchCutActions.open = false;
+    if (batchSecondaryActions) batchSecondaryActions.open = false;
     if (busy) return;
     if (!inMain && mainView) {
       open(mainView.id, mainView.zone, mainView.sourceZone);
@@ -184,10 +185,10 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     inMain = true;
     currentView = { id, zone, sourceZone };
     mainView = currentView;
-    if (batchCutActions) batchCutActions.open = false;
+    if (batchSecondaryActions) batchSecondaryActions.open = false;
     const all = members(id);
     const cuts = members(id, zone);
-    if (batchCutActions) batchCutActions.style.display = all.length ? '' : 'none';
+    if (batchSecondaryActions) batchSecondaryActions.style.display = all.length ? '' : 'none';
     show(all[0]?.batch_name || 'Batch');
     if (subtitle) {
       const chamberLabels = { fridge: 'EQ Fridge', fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
