@@ -374,15 +374,15 @@ Deno.serve(async (request) => {
     return openEpisodes.find((e: any) => e.user_id === userId && e.chamber_id === null && e.kind === 'cuts' && e.details?.id === alertId);
   }
   for (const cut of cuts) {
-    const ns = notificationSettings.find((n: any) => n.user_id === cut.user_id) || { push_enabled: true, eq_enabled: true, fermentation_enabled: true, weighin_enabled: true, curing_target_enabled: true };
+    const ns = notificationSettings.find((n: any) => n.user_id === cut.user_id) || { push_enabled: true, eq_enabled: true, fermentation_enabled: true, weighin_enabled: true, curing_target_enabled: true, timezone: 'UTC' };
+    const tz = ns.timezone || 'UTC';
+    const todayLocal = now.toLocaleDateString('en-CA', { timeZone: tz });
+    const nowTimeLocal = now.toLocaleTimeString('en-GB', { timeZone: tz, hour12: false }).slice(0, 5);
     const alerts: { id: string; title: string; body: string }[] = [];
     if (cut.zone === 'fridge' && ns.eq_enabled) {
-      if (cut.ready_date && String(cut.ready_date) <= today) {
+      if (cut.ready_date && String(cut.ready_date) <= todayLocal) {
         const eqTime = String(ns.eq_time || '09:00').slice(0, 5);
-        const [hh, mm] = eqTime.split(':').map(Number);
-        const trigger = new Date(now);
-        trigger.setUTCHours(hh || 9, mm || 0, 0, 0);
-        if (now >= trigger) {
+        if (nowTimeLocal >= eqTime) {
           const id = `fridge-${cut.id}-${cut.ready_date}`;
           alerts.push({ id, title: cut.name, body: cut.sheet_status === 'Mid-Cure EQ' ? 'Mid-cure EQ · Return to Curing' : 'EQ Fridge · ready' });
         }
@@ -398,12 +398,9 @@ Deno.serve(async (request) => {
         }
       }
     } else if (cut.zone === 'curing') {
-      if (ns.weighin_enabled && cut.next_weigh_in_date && String(cut.next_weigh_in_date) <= today) {
+      if (ns.weighin_enabled && cut.next_weigh_in_date && String(cut.next_weigh_in_date) <= todayLocal) {
         const weighTime = String(ns.weighin_time || '09:00').slice(0, 5);
-        const [wh, wm] = weighTime.split(':').map(Number);
-        const trigger = new Date(now);
-        trigger.setUTCHours(wh || 9, wm || 0, 0, 0);
-        if (now >= trigger) {
+        if (nowTimeLocal >= weighTime) {
           const id = `weigh-in-${cut.id}-${cut.next_weigh_in_date}`;
           alerts.push({ id, title: cut.name, body: 'Weigh-in due' });
         }
@@ -414,6 +411,17 @@ Deno.serve(async (request) => {
           const over = cut.target_max_pct && lossPct > Number(cut.target_max_pct);
           const id = `curing-${cut.id}-${cut.start_date}-${over ? 'over' : 'target'}`;
           alerts.push({ id, title: cut.name, body: `Curing · ${lossPct.toFixed(1)}% loss · ${over ? 'Above target' : 'Target reached'}` });
+        }
+      }
+    }
+    // Daily re-send: clear episodes from previous days so they fire again.
+    for (const ep of [...openEpisodes]) {
+      if (ep.kind === 'cuts' && ep.chamber_id === null && ep.user_id === cut.user_id) {
+        const epDay = new Date(ep.started_at).toLocaleDateString('en-CA', { timeZone: tz });
+        if (epDay < todayLocal) {
+          await admin.from('alert_episodes').update({ status: 'cleared', cleared_at: now.toISOString() }).eq('id', ep.id);
+          const i = openEpisodes.indexOf(ep);
+          if (i >= 0) openEpisodes.splice(i, 1);
         }
       }
     }

@@ -11,6 +11,7 @@ create table if not exists public.notification_settings (
   weighin_enabled boolean not null default true,
   weighin_time time not null default '09:00',
   curing_target_enabled boolean not null default true,
+  timezone text not null default 'UTC',
   updated_at timestamptz not null default now()
 );
 

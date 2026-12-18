@@ -230,6 +230,7 @@ export function bindNotifications({ getWorkspace, openAlert }) {
       try {
         const payload = {
           user_id: userId,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
           push_enabled: true,
           email_enabled: false,
           eq_enabled: document.getElementById('notification-eq-enabled')?.checked ?? true,
@@ -264,10 +265,11 @@ export function bindNotifications({ getWorkspace, openAlert }) {
 
   return {
     dialog,
-    open() {
+    async open() {
       rendered = '';
       for (const input of controls) input.checked = preferences[input.dataset.alertKind];
-      loadSettings();
+      await loadSettings();
+      saveSettings();
       dialog.showModal();
       refresh();
     },
