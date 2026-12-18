@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-36';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-37';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -825,7 +825,7 @@ function renderWorkshop() {
     return 'open';
   }
   const due = state.cuts.filter(isDueToday).slice(0, 6);
-  const done = state.cuts.filter((c) => c.status === 'completed').slice(0, 8);
+
   const featured = due[0];
   const name = state.session?.user?.user_metadata?.name || state.session?.user?.email?.split('@')[0] || 'Guest';
   const featuredDim = due[0] ? computeVisualDimensions(due[0]) : null;
@@ -843,10 +843,7 @@ function renderWorkshop() {
         <div class="art">${featuredDim ? renderCutArtwork(featuredDim.artwork, featuredDim.widthPx, featuredDim.heightPx) : ''}</div>
       </div>` : ''}
       ${due.slice(1).map((c) => { const d = computeVisualDimensions(c); return `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • ${escapeCardName(workshopActionLabel(c))}</div></div><div class="action" data-cut-id="${c.id}" data-workshop-action="${workshopActionKey(c)}">${escapeCardName(workshopActionLabel(c))}</div></div>`; }).join('')}
-      <div class="workshop-archive">
-        <h3>Archive</h3>
-        ${done.length ? done.map((c) => `<div class="item" data-cut-id="${c.id}" data-action="open"><span>${escapeCardName(c.name)}</span><span>${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')}</span></div>`).join('') : '<div class="item"><span>No completed cuts yet</span></div>'}
-      </div>
+      <button id="btn-open-workshop-archive" type="button" class="btn-secondary w-full">Open Archive</button>
     </div>
   `;
   grid.querySelectorAll('[data-action="open"]').forEach((el) => {
@@ -862,6 +859,8 @@ function renderWorkshop() {
       openInspectorSheet();
     });
   });
+  const openArchiveBtn = document.getElementById('btn-open-workshop-archive');
+  if (openArchiveBtn) openArchiveBtn.addEventListener('click', () => openWorkshopArchive());
   grid.querySelectorAll('[data-workshop-action]').forEach((el) => {
     el.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -882,6 +881,50 @@ function renderWorkshop() {
       }
     });
   });
+}
+
+function openWorkshopArchive() {
+  const overlay = document.getElementById('workshop-archive-overlay');
+  const list = document.getElementById('workshop-archive-list');
+  if (!overlay || !list) return;
+  list.replaceChildren();
+  const completed = state.cuts.filter((c) => c.status === 'completed');
+  if (!completed.length) {
+    const empty = document.createElement('p');
+    empty.className = 'sheet-meta';
+    empty.textContent = 'No completed cuts yet.';
+    list.append(empty);
+  } else {
+    for (const cut of completed) {
+      const metrics = computeCutMetrics(cut, cut.logs);
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'btn-secondary notification-item';
+      const title = document.createElement('strong');
+      title.textContent = cut.name;
+      const detail = document.createElement('span');
+      const end = cut.ready_date
+        ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date))
+        : 'Completed';
+      detail.textContent = `${cut.zone === 'fridge' ? 'EQ Fridge' : cut.zone === 'fermentation' ? 'Fermentation' : 'Curing'} • ${end} • ${metrics.lossPct.toFixed(1)}% loss`;
+      item.append(title, detail);
+      item.addEventListener('click', () => {
+        closeWorkshopArchive();
+        state.selectedCutId = cut.id;
+        openInspectorSheet();
+      });
+      list.append(item);
+    }
+  }
+  overlay.classList.remove('hidden');
+  void overlay.offsetWidth;
+  overlay.classList.add('is-open');
+}
+function closeWorkshopArchive() {
+  const overlay = document.getElementById('workshop-archive-overlay');
+  if (!overlay) return;
+  overlay.classList.remove('is-open');
+  setTimeout(() => overlay.classList.add('hidden'), 250);
 }
 
 function renderCutsGrid() {
@@ -4490,6 +4533,24 @@ function bindUIEvents() {
     const cut = state.cuts.find((c) => c.id === cutId);
     if (cut) completeCutWithConfirm(cut);
   };
+
+  const archiveOverlay = document.getElementById('workshop-archive-overlay');
+  const archiveClose = document.getElementById('btn-close-workshop-archive');
+  if (archiveClose) archiveClose.addEventListener('click', closeWorkshopArchive);
+  if (archiveOverlay) {
+    archiveOverlay.addEventListener('click', (event) => {
+      if (event.target === archiveOverlay) closeWorkshopArchive();
+    });
+    let archiveStartY = null;
+    archiveOverlay.addEventListener('touchstart', (event) => {
+      archiveStartY = event.changedTouches?.[0]?.clientY ?? null;
+    }, { passive: true });
+    archiveOverlay.addEventListener('touchend', (event) => {
+      const endY = event.changedTouches?.[0]?.clientY;
+      if (archiveStartY != null && endY != null && endY - archiveStartY > 80) closeWorkshopArchive();
+      archiveStartY = null;
+    }, { passive: true });
+  }
 
   bindGlobalDrag();
   bindChamberHorizontalSwipe();

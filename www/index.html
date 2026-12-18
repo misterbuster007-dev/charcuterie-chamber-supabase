@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=workshop-26" />
+  <link rel="stylesheet" href="./mobile.css?v=workshop-27" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -119,6 +119,17 @@
         <span class="nav-label">Curing<br>Chamber</span>
       </button>
     </nav>
+  </div>
+
+  <!-- Workshop Archive Overlay -->
+  <div id="workshop-archive-overlay" class="workshop-archive-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="workshop-archive-title">
+    <div class="archive-panel">
+      <div class="modal-head">
+        <h2 id="workshop-archive-title" class="modal-title">Archive</h2>
+        <button id="btn-close-workshop-archive" type="button" class="icon-btn-muted" aria-label="Close archive">✕</button>
+      </div>
+      <div id="workshop-archive-list" class="stack-gap"></div>
+    </div>
   </div>
 
   <!-- Bottom Sheet Drawer: Cut Inspector, Weight Logger & History -->
@@ -1181,6 +1192,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=workshop-26"></script>
+  <script type="module" src="./mobileApp.js?v=workshop-27"></script>
 </body>
 </html>
