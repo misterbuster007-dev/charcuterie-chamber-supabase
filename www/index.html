@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=workshop-1" />
+  <link rel="stylesheet" href="./mobile.css?v=header-fix-1" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -124,18 +124,18 @@
   <div id="inspector-sheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sheet-cut-name">
     <div class="sheet-panel">
       <div class="sheet-sticky-header">
-      <div class="sheet-handle-row">
+            <div class="sheet-handle-row">
+        <h2 id="sheet-cut-name" class="sheet-title">Select a Cut</h2>
         <button id="btn-close-inspector-sheet" type="button" class="icon-btn-muted inspector-close" aria-label="Close">✕</button>
       </div>
 
       <div class="sheet-header-block">
         <div>
-          <h2 id="sheet-cut-name" class="sheet-title">Select a Cut</h2>
           <p id="sheet-cut-meta" class="sheet-meta">
             <span id="sheet-cut-badge" class="pill-badge inspector-stage-pill">Active</span>
           </p>
         </div>
-</div>
+      </div>
       </div>
 
       <div class="sheet-body">
@@ -818,10 +818,10 @@
   <dialog id="batch-dialog" class="app-dialog" aria-labelledby="batch-title">
     <div class="sheet-sticky-header">
       <div class="sheet-handle-row">
-        <div class="sheet-handle"></div>
-        <details id="batch-cut-actions" class="inspector-cut-actions">
-          <summary class="icon-btn-muted" aria-label="Batch actions">⋯</summary>
-          <div class="inspector-popover">
+        <h2 id="batch-title" class="sheet-title">Batch</h2>
+        <details id="batch-cut-actions" class="inspector-cut-actions-body batch-more">
+          <summary class="btn-secondary">More actions</summary>
+          <div class="inspector-popover-body">
             <button id="btn-batch-edit" type="button" class="btn-secondary">Edit batch</button>
             <button id="btn-batch-delete" type="button" class="btn-danger">Delete pieces</button>
           </div>
@@ -830,7 +830,6 @@
       </div>
       <div class="sheet-header-block">
         <div>
-          <h2 id="batch-title" class="sheet-title">Batch</h2>
           <div id="batch-subtitle" class="pill-badge batch-chamber-pill"></div>
         </div>
       </div>
@@ -1188,6 +1187,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=workshop-1"></script>
+  <script type="module" src="./mobileApp.js?v=header-fix-1"></script>
 </body>
 </html>

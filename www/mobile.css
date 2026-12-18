@@ -1686,6 +1686,7 @@ body.is-dragging-cut .edge-guide {
 
 .inspector-cut-actions { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 20; }
 .inspector-cut-actions-body { margin: 0 0 12px; }
+.batch-more { margin: 0 52px 0 0; }
 .inspector-cut-actions-body summary { cursor: pointer; }
 .inspector-popover-body { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .inspector-cut-actions summary { list-style: none; cursor: pointer; min-width: 40px; text-align: center; }
@@ -1718,8 +1719,7 @@ body.is-dragging-cut .edge-guide {
 .sheet-handle-row .inspector-close {
   position: absolute;
   right: 0;
-  top: 50%;
-  transform: translateY(-50%);
+  top: 8px;
   z-index: 20;
 }
 
@@ -2033,19 +2033,18 @@ button.cut-log-event { cursor: pointer; }
   background: var(--bg-surface);
   z-index: 10;
   min-height: 52px;
-  padding: 10px 52px 8px;
+  padding: 10px 16px 8px;
   margin-bottom: 8px;
-  margin-left: -14px;
-  margin-right: -14px;
-  padding-left: 14px;
-  padding-right: 14px;
+  margin-left: -16px;
+  margin-right: -16px;
+  padding-left: 16px;
+  padding-right: 16px;
 }
 
 .modal-head .icon-btn-muted {
   position: absolute;
-  right: 14px;
-  top: 50%;
-  transform: translateY(-50%);
+  right: 16px;
+  top: 8px;
 }
 
 .modal-title {
