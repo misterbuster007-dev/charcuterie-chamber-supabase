@@ -1608,7 +1608,7 @@ body.is-dragging-cut .edge-guide {
 .workshop-featured .meta { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .workshop-featured .metrics { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
 .workshop-featured .metrics span { background: var(--bg-canvas); padding: 3px 7px; border-radius: 8px; font-size: 11px; color: var(--ink); }
-.workshop-featured .action { border: none; background: var(--emerald); color: #fff; border-radius: 8px; padding: 8px; font-size: 13px; font-weight: 700; }
+.workshop-featured .action { border: none; background: var(--emerald); color: #fff; border-radius: 8px; padding: 8px; font-size: 13px; font-weight: 700; width: 100%; }
 .workshop-featured .art { width: 80px; height: 100px; background: var(--bg-canvas); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; }
 .workshop-small { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; justify-content: space-between; align-items: center; }
 .workshop-small .name { font-weight: 700; font-size: 14px; }

@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-35';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-36';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -833,7 +833,7 @@ function renderWorkshop() {
     <div class="workshop-view">
       <div class="workshop-welcome">Welcome, ${escapeCardName(name)}</div>
       <div class="workshop-sub">${due.length} cuts need attention today</div>
-      ${featured ? `<div class="workshop-featured">
+      ${featured ? `<div class="workshop-featured" data-cut-id="${featured.id}" data-action="open">
         <div>
           <div class="name">${escapeCardName(featured.name)}</div>
           <div class="meta">${escapeCardName(featured.zone === 'fridge' ? 'EQ Fridge' : featured.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • ${escapeCardName(workshopActionLabel(featured))}</div>
