@@ -831,13 +831,13 @@ function renderWorkshop() {
   function workshopActionIcon(key) {
     if (key === 'complete') return COMPLETE_TICK_SVG;
     if (key === 'weigh') return SCALE_SVG;
-    if (key === 'hang' || key === 'return') return MOVE_SVG;
+    if (key === 'hang' || key === 'return') return HANG_SVG;
     return '';
   }
   function workshopActionClass(key) {
     if (key === 'complete') return 'btn-emerald btn-tick';
-    if (key === 'weigh') return 'btn-primary btn-scale';
-    if (key === 'hang' || key === 'return') return 'btn-secondary';
+    if (key === 'weigh') return 'btn-primary';
+    if (key === 'hang' || key === 'return') return 'btn-primary';
     return 'btn-secondary';
   }
 
@@ -2793,7 +2793,8 @@ function closeConfirmModal(result = false) {
 }
 
 const COMPLETE_TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>';
-const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h18"/></svg>';
+const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h14l2 10H3zM7 10a5 5 0 0 1 10 0m-5-3 2-2"/></svg>';
+const HANG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4"/><path d="M8 7h8"/><path d="M10 7v11a2 2 0 0 0 4 0V7"/><path d="M6 21h12"/></svg>';
 const MOVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
 
 function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', danger = true, complete = false } = {}) {
