@@ -78,6 +78,7 @@ function hasView() { return viewStack.length > 0; }
 let recipeTools;
 
 const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing'];
+const SWIPE_ORDER = ['workshop', 'fridge', 'fermentation', 'curing'];
 
 const RING_COLORS = {
   sky: 'var(--sky)',
@@ -1752,12 +1753,12 @@ function bindChamberHorizontalSwipe() {
     if (cab) cab.classList.remove('is-finger-pulling');
 
     if (event.type === 'touchend' && !state.drag && lockedHorizontal && Math.abs(dx) > 64) {
-      const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
+      const curIdx = Math.max(0, SWIPE_ORDER.indexOf(state.activeTab));
       const dir = dx < 0 ? 1 : -1;
-      const nextIdx = (curIdx + dir + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length;
+      const nextIdx = (curIdx + dir + SWIPE_ORDER.length) % SWIPE_ORDER.length;
       state.suppressClickUntil = Date.now() + 450;
       if (cab) cab.style.transform = '';
-      switchToTabWithDirection(CHAMBERS_ORDER[nextIdx], dir);
+      switchToTabWithDirection(SWIPE_ORDER[nextIdx], dir);
       return;
     }
 
