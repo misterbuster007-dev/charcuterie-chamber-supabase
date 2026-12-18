@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-34';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-35';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -788,6 +788,7 @@ function renderWorkshop() {
   }
   grid.style.display = 'block';
   grid.style.gridTemplateColumns = '1fr';
+  grid.style.paddingTop = '0';
   const today = todayIsoDate();
   const nowMs = Date.now();
   function workshopActionLabel(cut) {
@@ -892,6 +893,7 @@ function renderCutsGrid() {
   if (grid) {
     grid.style.display = '';
     grid.style.gridTemplateColumns = '';
+    grid.style.paddingTop = '';
   }
   const { view } = chamberView.get();
   const batches = new Map();
