@@ -2119,6 +2119,15 @@ function getHoveredNavTab(clientX, clientY) {
       matchedTab = tab;
     }
   });
+  const completeEl = document.getElementById('drag-complete-zone');
+  if (completeEl) {
+    const rect = completeEl.getBoundingClientRect();
+    const isHit = rect.width > 0 && rect.height > 0 &&
+      clientX >= rect.left - 4 && clientX <= rect.right + 4 &&
+      clientY >= rect.top - 8 && clientY <= rect.bottom + 8;
+    completeEl.classList.toggle('is-hot', Boolean(isHit));
+    if (isHit) matchedTab = 'complete';
+  }
   return matchedTab;
 }
 
@@ -2466,6 +2475,8 @@ function bindGlobalDrag() {
       if (d.batchId) {
         if (droppedOnTrash) {
           await batchView.deletePieces(d.batchId, d.sourceZone);
+        } else if (landedTab === 'complete') {
+          return;
         } else if (landedTab !== d.sourceZone) {
           batchView.move(d.batchId, d.sourceZone, landedTab);
         } else if (await commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId)) {
@@ -2500,6 +2511,14 @@ function bindGlobalDrag() {
         return;
       }
 
+      if (landedTab === 'complete') {
+        if (cut.status !== 'completed') {
+          state.selectedCutId = cut.id;
+          gridHighlightSelected(cut.id);
+          await completeCutWithConfirm(cut);
+        }
+        return;
+      }
       if (landedTab === 'completed') {
         if (cut.status !== 'completed') {
           state.selectedCutId = cut.id;
