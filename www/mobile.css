@@ -1618,7 +1618,7 @@ body.is-dragging-cut .edge-guide {
   animation: slideDownOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-.inspector-cut-actions { position: absolute; left: 0; top: calc(50% + 3px); transform: translateY(-50%); z-index: 5; }
+.inspector-cut-actions { position: absolute; left: 0; top: calc(50% + 40px); transform: translateY(-50%); z-index: 5; }
 .inspector-cut-actions summary { list-style: none; cursor: pointer; min-width: 40px; text-align: center; }
 .inspector-cut-actions summary::-webkit-details-marker { display: none; }
 .inspector-popover {
@@ -1648,7 +1648,7 @@ body.is-dragging-cut .edge-guide {
 .sheet-handle-row .inspector-close {
   position: absolute;
   right: 0;
-  top: calc(50% + 3px);
+  top: calc(50% + 40px);
   transform: translateY(-50%);
   z-index: 5;
 }
@@ -1861,7 +1861,7 @@ button.cut-log-event { cursor: pointer; }
   transform: translateY(calc(-50% - 5px));
   z-index: 5;
 }
-#batch-body { min-height: 0; overflow-y: auto; margin-top: 8px; }
+#batch-body { min-height: 0; overflow-y: auto; margin-top: 2px; }
 .batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
 .batch-piece-list button { text-align: left; }
 .batch-piece-list .batch-piece-card {
