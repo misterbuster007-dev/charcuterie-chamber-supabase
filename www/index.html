@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=button-position-37" />
+  <link rel="stylesheet" href="./mobile.css?v=button-position-38" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -816,21 +816,23 @@
   </dialog>
 
   <dialog id="batch-dialog" class="app-dialog" aria-labelledby="batch-title">
-    <div class="sheet-handle-row">
-      <div class="sheet-handle"></div>
-      <details id="batch-cut-actions" class="inspector-cut-actions">
-        <summary class="icon-btn-muted" aria-label="Batch actions">⋯</summary>
-        <div class="inspector-popover">
-          <button id="btn-batch-edit" type="button" class="btn-secondary">Edit batch</button>
-          <button id="btn-batch-delete" type="button" class="btn-danger">Delete pieces</button>
+    <div class="sheet-sticky-header">
+      <div class="sheet-handle-row">
+        <div class="sheet-handle"></div>
+        <details id="batch-cut-actions" class="inspector-cut-actions">
+          <summary class="icon-btn-muted" aria-label="Batch actions">⋯</summary>
+          <div class="inspector-popover">
+            <button id="btn-batch-edit" type="button" class="btn-secondary">Edit batch</button>
+            <button id="btn-batch-delete" type="button" class="btn-danger">Delete pieces</button>
+          </div>
+        </details>
+        <button id="batch-close" class="icon-btn-muted inspector-close" type="button" aria-label="Close batch">✕</button>
+      </div>
+      <div class="sheet-header-block">
+        <div>
+          <h2 id="batch-title" class="sheet-title">Batch</h2>
+          <div id="batch-subtitle" class="pill-badge batch-chamber-pill"></div>
         </div>
-      </details>
-      <button id="batch-close" class="icon-btn-muted inspector-close" type="button" aria-label="Close batch">✕</button>
-    </div>
-    <div class="sheet-header-block">
-      <div>
-        <h2 id="batch-title" class="sheet-title">Batch</h2>
-        <div id="batch-subtitle" class="pill-badge batch-chamber-pill"></div>
       </div>
     </div>
     <div id="batch-body" class="stack-gap"></div>

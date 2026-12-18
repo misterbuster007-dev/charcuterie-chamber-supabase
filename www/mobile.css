@@ -1851,7 +1851,6 @@ button.cut-log-event { cursor: pointer; }
 #batch-dialog .batch-chamber-pill {
   font-size: 9px;
 }
-#batch-dialog .sheet-handle-row { min-height: 44px; margin-bottom: -8px; }
 #batch-dialog .modal-head {
   position: relative;
   min-height: 32px;
