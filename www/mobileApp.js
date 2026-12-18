@@ -2667,7 +2667,7 @@ function bindGlobalDrag() {
           renderAll();
         } catch (err) {
           console.error('Failed to delete cut:', err);
-          alert(err.message || 'Failed to delete cut.');
+          showToast(err.message || 'Failed to delete cut.');
         }
         return;
       }
@@ -2746,7 +2746,7 @@ function bindGlobalDrag() {
   const finishDrop = (e) => {
     finishPressOrDrag(e, true).catch((err) => {
       renderAll();
-      alert(err.message || 'Failed to save the drop.');
+      showToast(err.message || 'Failed to save the drop.');
     });
   };
   document.addEventListener('pointerup', finishDrop);
@@ -2815,6 +2815,7 @@ function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel
     _confirmResolver = resolve;
   });
 }
+window.openConfirmModal = openConfirmModal;
 
 function openPrepHangModalForCut(cut, presetZone = 'curing') {
   if (cut.eq_only) {

@@ -546,7 +546,8 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   });
 
   disconnect.addEventListener('click', async () => {
-    if (!window.confirm('Remove the sensors from this chamber?')) return;
+    const removeSensors = window.openConfirmModal ? await window.openConfirmModal({ title: 'Remove sensors?', message: 'Remove the sensors from this chamber?', confirmLabel: 'Remove sensors' }) : window.confirm('Remove the sensors from this chamber?');
+    if (!removeSensors) return;
     const requestGeneration = generation;
     disconnect.disabled = true;
     try {
@@ -572,7 +573,8 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
       return;
     }
     const name = source.selectedOptions[0].textContent;
-    if (!window.confirm(`Remove ${name}? You’ll need a new pairing code to connect it again.`)) return;
+    const removeConnectionConfirmed = window.openConfirmModal ? await window.openConfirmModal({ title: 'Remove connection?', message: `Remove ${name}? You’ll need a new pairing code to connect it again.`, confirmLabel: 'Remove connection' }) : window.confirm(`Remove ${name}? You’ll need a new pairing code to connect it again.`);
+    if (!removeConnectionConfirmed) return;
     const requestGeneration = generation;
     removeConnection.disabled = true;
     try {
