@@ -1618,7 +1618,7 @@ body.is-dragging-cut .edge-guide {
   animation: slideDownOut 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
-.inspector-cut-actions { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); z-index: 5; }
+.inspector-cut-actions { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 5; }
 .inspector-cut-actions summary { list-style: none; cursor: pointer; min-width: 40px; text-align: center; }
 .inspector-cut-actions summary::-webkit-details-marker { display: none; }
 .inspector-popover {
@@ -1646,7 +1646,7 @@ body.is-dragging-cut .edge-guide {
 }
 .sheet-handle-row .inspector-close {
   position: absolute;
-  right: 16px;
+  right: 0;
   top: 50%;
   transform: translateY(-50%);
   z-index: 5;
@@ -1849,14 +1849,14 @@ button.cut-log-event { cursor: pointer; }
 }
 #batch-dialog .modal-head > .inspector-cut-actions {
   position: absolute;
-  left: 16px;
+  left: 0;
   top: 50%;
   transform: translateY(calc(-50% - 5px));
   z-index: 5;
 }
 #batch-dialog .modal-head > #batch-close {
   position: absolute;
-  right: 16px;
+  right: 0;
   top: 50%;
   transform: translateY(calc(-50% - 5px));
   z-index: 5;
