@@ -1649,7 +1649,7 @@ body.is-dragging-cut .edge-guide {
   top: 0;
   background: var(--bg-surface);
   z-index: 10;
-  padding: 0 0 4px;
+  padding: 0;
   margin-left: -16px;
   margin-right: -16px;
   padding-left: 16px;
@@ -1849,7 +1849,6 @@ button.cut-log-event { cursor: pointer; }
   z-index: 0;
 }
 #batch-dialog .batch-chamber-pill {
-  margin: 4px 0 0;
   font-size: 9px;
 }
 #batch-dialog .sheet-handle-row { min-height: 44px; margin-bottom: -8px; }
