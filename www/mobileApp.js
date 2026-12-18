@@ -3971,6 +3971,15 @@ function bindUIEvents() {
       details.hidden = !readOnly;
       restFields.hidden = readOnly;
       restFields.disabled = readOnly;
+      const editBtn = document.getElementById('eq-rest-edit');
+      editBtn.hidden = !readOnly;
+      editBtn.onclick = () => {
+        document.getElementById('eq-rest-title').textContent = 'Edit mid-cure EQ';
+        details.hidden = true;
+        restFields.hidden = false;
+        restFields.disabled = false;
+        editBtn.hidden = true;
+      };
       restDialog.showModal();
       return;
     }
@@ -4011,7 +4020,7 @@ function bindUIEvents() {
     }
   });
   historyList.addEventListener('click', event => {
-    if (Date.now() >= suppressTimelineClickUntil) showHistoryLog(event.target, false);
+    if (Date.now() >= suppressTimelineClickUntil) showHistoryLog(event.target, true);
   });
   document.getElementById('sheet-cancel-weigh-in').addEventListener('click', () => weighDialog.close());
   logDelete.addEventListener('click', async () => {
