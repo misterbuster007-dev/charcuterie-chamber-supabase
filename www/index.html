@@ -819,13 +819,6 @@
     <div class="sheet-sticky-header">
       <div class="sheet-handle-row">
         <h2 id="batch-title" class="sheet-title">Batch</h2>
-        <details id="batch-cut-actions" class="inspector-cut-actions-body batch-more">
-          <summary class="btn-secondary">More actions</summary>
-          <div class="inspector-popover-body">
-            <button id="btn-batch-edit" type="button" class="btn-secondary">Edit batch</button>
-            <button id="btn-batch-delete" type="button" class="btn-danger">Delete pieces</button>
-          </div>
-        </details>
         <button id="batch-close" class="icon-btn-muted inspector-close" type="button" aria-label="Close batch">✕</button>
       </div>
       <div class="sheet-header-block">
@@ -833,6 +826,13 @@
           <div id="batch-subtitle" class="pill-badge batch-chamber-pill"></div>
         </div>
       </div>
+      <details id="batch-cut-actions" class="inspector-cut-actions-body">
+        <summary class="btn-secondary">More actions</summary>
+        <div class="inspector-popover-body">
+          <button id="btn-batch-edit" type="button" class="btn-secondary">Edit batch</button>
+          <button id="btn-batch-delete" type="button" class="btn-danger">Delete pieces</button>
+        </div>
+      </details>
     </div>
     <div id="batch-body" class="stack-gap"></div>
     <p id="batch-status" class="sheet-meta" role="status"></p>

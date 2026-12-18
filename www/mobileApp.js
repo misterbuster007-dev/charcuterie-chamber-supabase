@@ -1377,6 +1377,13 @@ async function refreshWorkspace() {
 }
 
 function switchToTabWithDirection(nextTab, explicitDir = null) {
+  if (nextTab === 'workshop') {
+    if (nextTab === state.activeTab) return;
+    state.activeTab = nextTab;
+    ensureSelectedCut();
+    renderAll();
+    return;
+  }
   if (!CHAMBERS_ORDER.includes(nextTab)) return;
   if (nextTab === state.activeTab) return;
 
