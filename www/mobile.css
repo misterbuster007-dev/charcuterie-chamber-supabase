@@ -1849,14 +1849,14 @@ button.cut-log-event { cursor: pointer; }
 }
 #batch-dialog .modal-head > .inspector-cut-actions {
   position: absolute;
-  left: 0;
+  left: 14px;
   top: 50%;
   transform: translateY(calc(-50% - 5px));
   z-index: 5;
 }
 #batch-dialog .modal-head > #batch-close {
   position: absolute;
-  right: 0;
+  right: 14px;
   top: 50%;
   transform: translateY(calc(-50% - 5px));
   z-index: 5;
