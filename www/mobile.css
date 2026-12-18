@@ -1581,6 +1581,12 @@ body.is-dragging-cut .edge-guide {
   background: rgba(168, 85, 247, 0.14);
   border-color: rgba(168, 85, 247, 0.45);
 }
+
+.nav-tab[data-nav-tab="fridge"].is-active {
+  color: #00d4ff;
+  background: rgba(0, 212, 255, 0.18);
+  border-color: rgba(0, 212, 255, 0.55);
+}
 .nav-icon {
   display: flex;
   align-items: center;
