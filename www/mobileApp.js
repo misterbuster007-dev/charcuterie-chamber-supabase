@@ -1062,10 +1062,11 @@ function renderInspectorSheet() {
   const chart = byId('sheet-progress-chart');
   const metricsBox = byId('sheet-metrics-box');
   const history = byId('sheet-history-list');
-  const weigh = byId('sheet-open-weigh-in');
   const next = byId('sheet-next-weigh-in');
   const adjustWeighIn = byId('sheet-adjust-weigh-in');
+  const adjustFermentation = byId('sheet-adjust-fermentation');
   adjustWeighIn.hidden = true;
+  adjustFermentation.hidden = true;
   const prep = byId('btn-sheet-prep-hang');
   const move = byId('btn-sheet-move-chamber');
   const pull = byId('btn-sheet-pull-complete');
@@ -1088,7 +1089,7 @@ function renderInspectorSheet() {
   byId('inspector-cut-actions').hidden = !cut;
   byId('btn-sheet-open-batch')?.classList.toggle('hidden', !cut?.batch_id);
   pull.hidden = !cut;
-  chart.hidden = weigh.hidden = next.hidden = true;
+  chart.hidden = next.hidden = true;
   prep.classList.add('hidden');
   move.classList.add('hidden');
   note.hidden = !cut?.notes;
@@ -1118,8 +1119,8 @@ function renderInspectorSheet() {
   stageBadge.textContent = completed ? 'Completed' : fridge ? status : ferment ? 'Fermentation' : 'Curing';
   stageBadge.dataset.stage = completed ? 'completed' : mid ? 'mid-eq' : post ? 'post-eq'
     : fridge ? 'eq' : ferment ? 'fermentation' : 'curing';
-  pull.classList.toggle('hidden', completed || mid);
-  pull.querySelector('span').textContent = fridge ? 'Complete cut' : 'Pull / Complete';
+  pull.classList.toggle('hidden', completed || mid || ferment);
+  pull.querySelector('span').textContent = 'Complete cut';
   const overTarget = !cut.eq_only && metrics.lossPct > metrics.lossMax;
   const weightLossAlert = overTarget && metrics.lossPct > metrics.lossMax + WEIGHT_LOSS_ALERT_BUFFER;
   const targetRange = metrics.lossMin === metrics.lossMax ? `${metrics.lossMax}%` : `${metrics.lossMin}–${metrics.lossMax}%`;
@@ -1153,15 +1154,14 @@ function renderInspectorSheet() {
       title: 'EQ schedule', start, end, startLabel: 'Entered EQ', endLabel: mid ? 'Scheduled return' : 'Target date', dateOnly: true,
     });
     const date = end ? calendar(end) : '—';
-    const action = mid ? 'Return to Curing' : status === 'Post-Cure EQ' ? 'Complete cut' : 'Prep & Hang';
     metricsBox.innerHTML = stats(schedule.daysRemaining == null ? '—' : Math.abs(schedule.daysRemaining) + ' d',
       schedule.daysRemaining < 0 ? 'Past target' : 'Time remaining', date, mid ? 'Scheduled return' : post ? 'Due date' : 'Target date')
       + (mid && metrics.estFinishDate && metrics.remainingGrams > 0 ? detail('Estimated finish', calendar(metrics.estFinishDate)) : roughStageFinish);
     bindInspectorTiming(metricsBox, '.inspector-progress-stats > div', 'Adjust EQ due date', () =>
       openStageTiming(cut, { dateOnly: true, start, end }));
-    if (status !== 'Post-Cure EQ' && !cut.eq_only) {
+    if (!cut.eq_only) {
       prep.classList.remove('hidden');
-      prep.textContent = action;
+      prep.textContent = mid ? 'Return to curing' : 'Hang cut';
     }
   } else if (ferment) {
     const timing = fermentationTiming;
@@ -1173,8 +1173,9 @@ function renderInspectorSheet() {
       + (end ? detail('Check due', end.toLocaleString(undefined, {
         month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
       })) : '');
-    move.classList.remove('hidden');
-    move.querySelector('span').textContent = 'Move chamber';
+    prep.classList.remove('hidden');
+    prep.textContent = 'Hang cut';
+    adjustFermentation.hidden = false;
     bindInspectorTiming(metricsBox, '.inspector-progress-stats > div, .inspector-estimate', 'Adjust fermentation duration', () =>
       openStageTiming(cut, { start, hours: timing.targetHours }));
   } else {
@@ -1192,19 +1193,17 @@ function renderInspectorSheet() {
     metricsBox.innerHTML = stats(reached ? (over ? 'Over target' : 'In range') : remainingToRange + ' g',
       reached ? 'Weight status' : 'Weight to target range', loss, 'Loss from start', `Target ${targetRange}`, `Target ${metrics.targetWeight} g`)
       + detail('Estimated finish', finish, daysLeft);
-    weigh.hidden = false;
     move.classList.remove('hidden');
     move.querySelector('span').textContent = 'Move chamber';
     const suggestion = suggestedWeighInDate(cut, metrics);
+    next.hidden = false;
     next.classList.remove('is-overdue');
-    if (reached) {
-      next.querySelector('span').textContent = 'Review cut';
-      next.hidden = false;
-    } else if (suggestion) {
+    if (suggestion) {
       next.querySelector('span').textContent = (suggestion < todayIsoDate() ? 'Weigh-in overdue' : 'Next weigh-in') + ' · ' + calendar(parseIsoDateOnly(suggestion));
       next.classList.toggle('is-overdue', suggestion < todayIsoDate());
-      next.hidden = false;
       adjustWeighIn.hidden = false;
+    } else {
+      next.querySelector('span').textContent = 'Log weigh-in';
     }
   }
 }
@@ -1566,13 +1565,17 @@ function bindAddCutDismissGestures() {
   card.addEventListener(
     'touchstart',
     (e) => {
+      state.addModalSwipe = null;
       if (modal.classList.contains('hidden') || e.touches.length !== 1) return;
+      const fromButton = e.target === collapseButton;
+      if (!fromButton && (form.scrollTop > 2 || e.target.closest('input, textarea, select'))) return;
       const t = e.touches[0];
       state.addModalSwipe = {
         startX: t.clientX,
         startY: t.clientY,
-        fromButton: e.target === collapseButton,
+        fromButton,
         draggingDown: false,
+        locked: false,
         deltaY: 0,
       };
     },
@@ -1582,15 +1585,28 @@ function bindAddCutDismissGestures() {
   card.addEventListener(
     'touchmove',
     (e) => {
-      if (!state.addModalSwipe || e.touches.length !== 1) return;
+      const swipe = state.addModalSwipe;
+      if (!swipe || e.touches.length !== 1) return;
       const t = e.touches[0];
-      const dy = t.clientY - state.addModalSwipe.startY;
-      const dx = Math.abs(t.clientX - state.addModalSwipe.startX);
-      if ((state.addModalSwipe.fromButton || form.scrollTop <= 2) && dy > 10 && dy > dx) {
-        state.addModalSwipe.draggingDown = true;
-        state.addModalSwipe.deltaY = dy;
-        const clampedDy = Math.min(280, dy);
-        card.style.transform = `translateY(${clampedDy}px)`;
+      const dy = t.clientY - swipe.startY;
+      const dx = Math.abs(t.clientX - swipe.startX);
+      if (!swipe.locked && (dy < -8 || dx > Math.abs(dy))) {
+        swipe.locked = true;
+        swipe.draggingDown = false;
+        card.style.transform = '';
+        return;
+      }
+      if (swipe.locked) return;
+      if (dy > 10 && dy > dx) {
+        if (!swipe.fromButton && form.scrollTop > 2) {
+          swipe.locked = true;
+          swipe.draggingDown = false;
+          card.style.transform = '';
+          return;
+        }
+        swipe.draggingDown = true;
+        swipe.deltaY = dy;
+        card.style.transform = `translateY(${Math.min(260, dy)}px)`;
       }
     },
     { passive: true }
@@ -1600,7 +1616,7 @@ function bindAddCutDismissGestures() {
     if (!state.addModalSwipe) return;
     const { draggingDown, deltaY, fromButton } = state.addModalSwipe;
     state.addModalSwipe = null;
-    if (e.type === 'touchend' && draggingDown && deltaY > (fromButton ? 42 : 95)) {
+    if (e.type === 'touchend' && draggingDown && deltaY > (fromButton ? 42 : 105)) {
       state.suppressClickUntil = Date.now() + 450;
       closeAddCutModal(true);
     } else {
@@ -1701,16 +1717,23 @@ function bindSheetSwipeToClose() {
   const sheet = document.getElementById('inspector-sheet');
   const panel = sheet?.querySelector('.sheet-panel');
   if (!sheet || !panel) return;
+  const scroller = panel.querySelector('.sheet-body');
+  const atTop = () => !scroller || scroller.scrollTop <= 2;
 
   panel.addEventListener(
     'touchstart',
     (e) => {
-      if (sheet.classList.contains('hidden') || e.touches.length !== 1 || e.target.closest('#sheet-history-list')) return;
+      state.sheetSwipe = null;
+      if (sheet.classList.contains('hidden') || e.touches.length !== 1) return;
+      if (e.target.closest('#sheet-history-list, input, textarea, select')) return;
+      const touchedSurface = scroller?.contains(e.target);
+      if (touchedSurface && !atTop()) return;
       const t = e.touches[0];
       state.sheetSwipe = {
+        startX: t.clientX,
         startY: t.clientY,
-        startScrollTop: panel.scrollTop,
         draggingDown: false,
+        locked: false,
         deltaY: 0,
       };
     },
@@ -1720,13 +1743,27 @@ function bindSheetSwipeToClose() {
   panel.addEventListener(
     'touchmove',
     (e) => {
-      if (!state.sheetSwipe || e.touches.length !== 1) return;
+      const swipe = state.sheetSwipe;
+      if (!swipe || e.touches.length !== 1) return;
       const t = e.touches[0];
-      const dy = t.clientY - state.sheetSwipe.startY;
-
-      if (panel.scrollTop <= 2 && dy > 10) {
-        state.sheetSwipe.draggingDown = true;
-        state.sheetSwipe.deltaY = dy;
+      const dy = t.clientY - swipe.startY;
+      const dx = Math.abs(t.clientX - swipe.startX);
+      if (!swipe.locked && (dy < -8 || dx > Math.abs(dy))) {
+        swipe.locked = true;
+        swipe.draggingDown = false;
+        panel.style.transform = '';
+        return;
+      }
+      if (swipe.locked) return;
+      if (!atTop()) {
+        swipe.locked = true;
+        swipe.draggingDown = false;
+        panel.style.transform = '';
+        return;
+      }
+      if (dy > 10 && dy > dx) {
+        swipe.draggingDown = true;
+        swipe.deltaY = dy;
         panel.style.transform = `translateY(${Math.min(260, dy)}px)`;
       }
     },
@@ -1737,7 +1774,7 @@ function bindSheetSwipeToClose() {
     if (!state.sheetSwipe) return;
     const { draggingDown, deltaY } = state.sheetSwipe;
     state.sheetSwipe = null;
-    if (draggingDown && deltaY > 95) {
+    if (draggingDown && deltaY > 110) {
       dismissInspectorSheet(true);
     } else {
       panel.style.transform = '';
@@ -1753,15 +1790,20 @@ function bindBatchSwipeToClose() {
   const dialog = document.getElementById('batch-dialog');
   const body = document.getElementById('batch-body');
   if (!dialog) return;
+  const atTop = () => (body ? body.scrollTop : dialog.scrollTop) <= 2;
   dialog.addEventListener(
     'touchstart',
     (e) => {
+      state.batchSwipe = null;
       if (!dialog.open || e.touches.length !== 1) return;
+      if (e.target.closest('input, textarea, select')) return;
+      if (body?.contains(e.target) && !atTop()) return;
       const t = e.touches[0];
       state.batchSwipe = {
+        startX: t.clientX,
         startY: t.clientY,
-        startScrollTop: body ? body.scrollTop : 0,
         draggingDown: false,
+        locked: false,
         deltaY: 0,
       };
     },
@@ -1771,13 +1813,27 @@ function bindBatchSwipeToClose() {
   dialog.addEventListener(
     'touchmove',
     (e) => {
-      if (!state.batchSwipe || e.touches.length !== 1) return;
+      const swipe = state.batchSwipe;
+      if (!swipe || e.touches.length !== 1) return;
       const t = e.touches[0];
-      const dy = t.clientY - state.batchSwipe.startY;
-
-      if ((body ? body.scrollTop : dialog.scrollTop) <= 2 && dy > 10) {
-        state.batchSwipe.draggingDown = true;
-        state.batchSwipe.deltaY = dy;
+      const dy = t.clientY - swipe.startY;
+      const dx = Math.abs(t.clientX - swipe.startX);
+      if (!swipe.locked && (dy < -8 || dx > Math.abs(dy))) {
+        swipe.locked = true;
+        swipe.draggingDown = false;
+        dialog.style.transform = '';
+        return;
+      }
+      if (swipe.locked) return;
+      if (!atTop()) {
+        swipe.locked = true;
+        swipe.draggingDown = false;
+        dialog.style.transform = '';
+        return;
+      }
+      if (dy > 10 && dy > dx) {
+        swipe.draggingDown = true;
+        swipe.deltaY = dy;
         dialog.style.transform = `translateY(${Math.min(260, dy)}px)`;
       }
     },
@@ -1788,12 +1844,10 @@ function bindBatchSwipeToClose() {
     if (!state.batchSwipe) return;
     const { draggingDown, deltaY } = state.batchSwipe;
     state.batchSwipe = null;
-    if (draggingDown && deltaY > 95) {
-      dialog.style.transform = '';
+    dialog.style.transform = '';
+    if (draggingDown && deltaY > 110) {
       const closeBtn = document.getElementById('batch-close');
       if (closeBtn) closeBtn.click();
-    } else {
-      dialog.style.transform = '';
     }
   };
 
@@ -2392,7 +2446,7 @@ function bindGlobalDrag() {
         if (cut.status !== 'completed') {
           state.selectedCutId = cut.id;
           gridHighlightSelected(cut.id);
-          openPullModalForCut(cut, 'finish_complete', { completeOnly: true });
+          await completeCutWithConfirm(cut);
         } else if (await commitHoverReorderIfAny(savedHoverTargetId, savedHoverSide, savedDraggedCutId)) {
           renderAll();
         }
@@ -2591,6 +2645,24 @@ function openPullModalForCut(cut, defaultMode = 'finish_complete', options = {})
   pm.classList.remove('hidden');
 }
 
+async function completeCutWithConfirm(cut) {
+  if (!cut || cut.status === 'completed') return;
+  const confirmed = await openConfirmModal({
+    title: 'Complete cut?',
+    message: `Mark "${cut.name}" as completed?`,
+    confirmLabel: 'Complete cut',
+    danger: false,
+  });
+  if (!confirmed) return;
+  try {
+    await completeCut(cut, cut.notes || '');
+    closeInspectorSheet(false);
+    await refreshWorkspace();
+  } catch (error) {
+    showToast(error.message || 'Could not complete the cut.');
+  }
+}
+
 function openEditModalForCut(cut) {
   const isFridge = cut.zone === 'fridge';
   const status = normalizeFridgeStatus(cut.sheet_status);
@@ -2650,7 +2722,66 @@ function syncChoicePicker(selectId) {
   setCutPickerLabel(`${selectId}-trigger`, select.selectedOptions[0]?.textContent.trim() || 'Choose');
 }
 
+function bindSwipeDownToClose(dialog) {
+  if (!dialog || dialog.dataset.swipeDismissBound) return;
+  dialog.dataset.swipeDismissBound = '1';
+  if (['app-calendar', 'app-number-picker', 'quick-tour'].includes(dialog.id)) return;
+  let swipe = null;
+  const scrollables = () => [dialog, ...dialog.querySelectorAll('*')].filter(el => {
+    const style = getComputedStyle(el);
+    return (style.overflowY === 'auto' || style.overflowY === 'scroll') && el.scrollHeight > el.clientHeight + 1;
+  });
+  const reset = () => { dialog.style.transform = ''; };
+  dialog.addEventListener('touchstart', (event) => {
+    swipe = null;
+    if (!dialog.open || event.touches.length !== 1) return;
+    if (event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (scrollables().some(el => el.scrollTop > 2)) return;
+    const touch = event.touches[0];
+    swipe = { startX: touch.clientX, startY: touch.clientY, dragging: false, locked: false, deltaY: 0 };
+  }, { passive: true });
+  dialog.addEventListener('touchmove', (event) => {
+    if (!swipe || event.touches.length !== 1) return;
+    const touch = event.touches[0];
+    const dy = touch.clientY - swipe.startY;
+    const dx = Math.abs(touch.clientX - swipe.startX);
+    if (!swipe.locked && (dy < -8 || dx > Math.abs(dy))) {
+      swipe.locked = true;
+      swipe.dragging = false;
+      swipe.deltaY = 0;
+      reset();
+      return;
+    }
+    if (swipe.locked) return;
+    if (scrollables().some(el => el.scrollTop > 2)) {
+      swipe.locked = true;
+      swipe.dragging = false;
+      reset();
+      return;
+    }
+    if (dy > 10 && dy > dx) {
+      swipe.dragging = true;
+      swipe.deltaY = dy;
+      dialog.style.transform = `translateY(${Math.min(240, dy)}px)`;
+    }
+  }, { passive: true });
+  const finish = (event) => {
+    if (!swipe) return;
+    const { dragging, deltaY } = swipe;
+    swipe = null;
+    reset();
+    if (event.type === 'touchend' && dragging && deltaY > 100) {
+      state.suppressClickUntil = Date.now() + 450;
+      dialog.close();
+    }
+  };
+  dialog.addEventListener('touchend', finish, { passive: true });
+  dialog.addEventListener('touchcancel', finish, { passive: true });
+  dialog.addEventListener('close', () => { swipe = null; reset(); });
+}
+
 function bindDialogBackdrop(dialog) {
+  bindSwipeDownToClose(dialog);
   dialog.addEventListener('click', (event) => {
     if (event.target !== dialog) return;
     const { left, right, top, bottom } = dialog.getBoundingClientRect();
@@ -3148,22 +3279,21 @@ function bindUIEvents() {
     for (const field of [input, date, note]) field.disabled = viewing;
     logSave.hidden = viewing;
     logDelete.hidden = !log || viewing;
+    document.getElementById('sheet-edit-weigh-in').hidden = !(viewing && log && !initial);
     document.getElementById('sheet-cancel-weigh-in').setAttribute('aria-label', 'Close ' + document.getElementById('sheet-weigh-title').textContent.toLowerCase());
     updateLossPreview(cut);
-    weighDialog.showModal();
+    if (!weighDialog.open) weighDialog.showModal();
     if (!initial && !readOnly) input.focus();
   }
+  document.getElementById('sheet-edit-weigh-in').addEventListener('click', () => {
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    if (cut && editingLog) openWeighIn(cut, editingLog, false);
+  });
 
-  document.getElementById('sheet-open-weigh-in').addEventListener('click', () =>
-    openWeighIn(state.cuts.find(item => item.id === state.selectedCutId)));
-  document.getElementById('sheet-next-weigh-in').addEventListener('click', () =>
-    {
-      const cut = state.cuts.find(item => item.id === state.selectedCutId);
-      if (!cut) return;
-      const metrics = computeCutMetrics(cut, cut.logs);
-      if (metrics.lossPct >= metrics.lossMin) openPullModalForCut(cut, 'finish_complete');
-      else openWeighIn(cut);
-    });
+  document.getElementById('sheet-next-weigh-in').addEventListener('click', () => {
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    if (cut) openWeighIn(cut);
+  });
   const historyList = document.getElementById('sheet-history-list');
   const reminderDialog = document.getElementById('weigh-reminder-dialog');
   const reminderDate = document.getElementById('weigh-reminder-date');
@@ -3175,6 +3305,14 @@ function bindUIEvents() {
     reminderDate.value = suggestedWeighInDate(cut, computeCutMetrics(cut, cut.logs)) || todayIsoDate();
     reminderError.textContent = '';
     reminderDialog.showModal();
+  };
+  document.getElementById('sheet-adjust-fermentation').onclick = () => {
+    const cut = state.cuts.find(item => item.id === state.selectedCutId);
+    if (!cut || cut.zone !== 'fermentation') return;
+    openStageTiming(cut, {
+      start: getFermentationStart(cut),
+      hours: computeFermentationInfo(cut).targetHours,
+    });
   };
   document.getElementById('weigh-reminder-close').onclick = () => reminderDialog.close();
   async function saveWeighReminder(date) {
@@ -3396,14 +3534,10 @@ function bindUIEvents() {
   });
 
 
-  document.getElementById('btn-sheet-pull-complete').addEventListener('click', async () => {
+  document.getElementById('btn-sheet-pull-complete').addEventListener('click', () => {
     const cut = state.cuts.find((c) => c.id === state.selectedCutId);
     if (!cut || cut.status === 'completed') return;
-    if (cut.zone === 'fridge') {
-      openPullModalForCut(cut, 'finish_complete', { completeOnly: true });
-    } else {
-      openPullModalForCut(cut, 'finish_complete');
-    }
+    completeCutWithConfirm(cut);
   });
 
   const cutActions = document.getElementById('inspector-cut-actions');
