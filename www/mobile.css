@@ -1857,20 +1857,6 @@ button.cut-log-event { cursor: pointer; }
   justify-content: center;
   padding-top: 0;
 }
-#batch-dialog .modal-head > .inspector-cut-actions {
-  position: absolute;
-  left: 14px;
-  top: -16px;
-  transform: translateY(-50%);
-  z-index: 5;
-}
-#batch-dialog .modal-head > #batch-close {
-  position: absolute;
-  right: 14px;
-  top: -16px;
-  transform: translateY(-50%);
-  z-index: 5;
-}
 #batch-body { min-height: 0; overflow-y: auto; margin-top: 2px; }
 .batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
 .batch-piece-list button { text-align: left; }
