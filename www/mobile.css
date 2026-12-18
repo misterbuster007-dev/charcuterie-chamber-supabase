@@ -1836,7 +1836,7 @@ button.cut-log-event { cursor: pointer; }
 .cut-chart-weigh-marker.is-eq-hang .cut-chart-weigh-center { fill: var(--sky); }
 .cut-chart-weigh-marker.is-fermentation-hang .cut-chart-weigh-center { fill: var(--amber-chart); }
 .new-cut-icon { width: 18px; height: 18px; margin-inline-end: 6px; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
-#batch-dialog { width: min(94vw, 520px); }
+#batch-dialog { width: min(94vw, 520px); gap: 12px; }
 #batch-dialog .modal-head, #batch-actions { flex-shrink: 0; }
 #batch-dialog .modal-head { position: relative; justify-content: space-between; }
 #batch-dialog .modal-title { white-space: nowrap; }
