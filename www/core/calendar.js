@@ -157,7 +157,7 @@ export function bindCalendar() {
     dialog.setAttribute('aria-label', timeOnly ? 'Choose time' : 'Choose date');
     if (timeOnly) dialog.removeAttribute('aria-labelledby');
     else dialog.setAttribute('aria-labelledby', title.id);
-    clear.hidden = input.required;
+    if (clear) clear.hidden = input.required;
     if (!timeOnly) render();
     dialog.showModal();
     if (!timeRow.hidden) {
@@ -194,7 +194,7 @@ export function bindCalendar() {
       render();
     });
   }
-  clear.addEventListener('click', () => commit(''));
+  if (clear) clear.addEventListener('click', () => commit(''));
   timeRow.addEventListener('submit', event => {
     event.preventDefault();
     const time = (typingPanel.hidden ? wheels.map(wheel => wheel.value()) : [hour.value, minute.value])

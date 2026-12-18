@@ -57,7 +57,7 @@ import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=chamber-alerts-6';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
-import { bindCalendar } from './core/calendar.js?v=time-wheels-2';
+import { bindCalendar } from './core/calendar.js?v=time-wheels-3';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-26';
 import { bindNotifications } from './core/notifications.js?v=notif-autosave-7';
