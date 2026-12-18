@@ -1601,7 +1601,7 @@ body.is-dragging-cut .edge-guide {
 }
 .workshop-view { display: grid; gap: 12px; touch-action: pan-y; }
 .workshop-welcome { touch-action: pan-y; }
-.workshop-welcome { font-size: 20px; font-weight: 700; position: sticky; top: 0; background: var(--bg-canvas); padding: 8px 0; z-index: 5; }
+.workshop-welcome { font-size: 20px; font-weight: 700; position: sticky; top: 0; margin: -2px -2px 0; padding: 10px 2px 8px; width: calc(100% + 4px); background: var(--bg-canvas); z-index: 10; }
 .workshop-sub { color: var(--muted); font-size: 13px; }
 .workshop-featured { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px; display: grid; grid-template-columns: 1fr 80px; gap: 10px; align-items: center; }
 .workshop-featured .name { font-size: 16px; font-weight: 700; }
