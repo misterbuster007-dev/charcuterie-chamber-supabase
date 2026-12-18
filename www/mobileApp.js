@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-31';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-32';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -788,22 +788,7 @@ function renderWorkshop() {
   }
   grid.style.display = 'block';
   grid.style.gridTemplateColumns = '1fr';
-  const today = todayIsoDate();
-  const nowMs = Date.now();
-  const due = state.cuts.filter((c) => {
-    if (c.status !== 'active') return false;
-    if (c.zone === 'fridge') {
-      const sched = computeFridgeScheduleInfo(c, today);
-      return sched.daysRemaining !== null && sched.daysRemaining <= 0;
-    }
-    if (c.zone === 'fermentation') {
-      const timing = computeFermentationInfo(c, nowMs);
-      return timing?.remainingHours === 0;
-    }
-    const metrics = computeCutMetrics(c, c.logs);
-    const weighIn = suggestedWeighInDate(c, metrics);
-    return Boolean(weighIn && weighIn <= today);
-  }).slice(0, 6);
+  const due = state.cuts.filter((c) => c.status === 'active').slice(0, 6);
   const done = state.cuts.filter((c) => c.status === 'completed').slice(0, 8);
   const featured = due[0];
   const name = state.session?.user?.user_metadata?.name || state.session?.user?.email?.split('@')[0] || 'Guest';
@@ -815,9 +800,9 @@ function renderWorkshop() {
       ${featured ? `<div class="workshop-featured">
         <div>
           <div class="name">${escapeCardName(featured.name)}</div>
-          <div class="meta">${escapeCardName(featured.zone === 'fridge' ? 'EQ Fridge' : featured.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • ${featured.zone === 'fridge' ? 'Ready for next step' : featured.zone === 'fermentation' ? 'Timer reached' : 'Weigh-in today'}</div>
+          <div class="meta">${escapeCardName(featured.zone === 'fridge' ? 'EQ Fridge' : featured.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • Weigh-in today</div>
           <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
-          <button class="action" type="button" data-cut-id="${featured.id}" data-action="open">${featured.zone === 'curing' ? 'Log weigh-in' : 'Open'}</button>
+          <button class="action" type="button" data-cut-id="${featured.id}" data-action="open">Log weigh-in</button>
         </div>
         <div class="art">${featuredDim ? renderCutArtwork(featuredDim.artwork, featuredDim.widthPx, featuredDim.heightPx) : ''}</div>
       </div>` : ''}
