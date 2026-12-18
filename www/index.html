@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=button-position-43" />
+  <link rel="stylesheet" href="./mobile.css?v=button-position-44" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -843,10 +843,18 @@
   </dialog>
 
   <dialog id="chamber-settings" class="app-dialog" aria-labelledby="chamber-settings-title">
-    <div class="modal-head">
-      <h2 id="chamber-settings-title" class="modal-title">Chamber settings</h2>
-      <form method="dialog"><button class="icon-btn-muted" aria-label="Close chamber settings">✕</button></form>
+    <div class="sheet-sticky-header">
+      <div class="sheet-handle-row">
+        <div class="sheet-handle"></div>
+        <form method="dialog" class="sheet-handle-close"><button class="icon-btn-muted inspector-close" aria-label="Close chamber settings">✕</button></form>
+      </div>
+      <div class="sheet-header-block">
+        <div>
+          <h2 id="chamber-settings-title" class="sheet-title">Chamber settings</h2>
+        </div>
+      </div>
     </div>
+    <div class="sheet-body">
     <label class="field-label">Chamber
       <select id="chamber-settings-zone" class="input-field">
         <option value="curing">Curing Chamber</option>
@@ -958,6 +966,7 @@
     <button id="chamber-settings-disconnect" type="button" class="btn-secondary" hidden>Disconnect feed</button>
     <button id="chamber-settings-remove-connection" type="button" class="btn-danger" hidden>Remove selected connection</button>
     <p id="chamber-settings-status" class="sheet-meta" role="status"></p>
+    </div>
   </dialog>
 
   <dialog id="sensor-history" class="app-dialog" aria-labelledby="sensor-history-title">
