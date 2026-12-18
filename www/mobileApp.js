@@ -97,7 +97,8 @@ const state = {
   holdState: null,
   drag: null,
   chamberSwipe: null,
-  sheetSwipe: null,
+     sheetSwipe: null,
+   batchSwipe: null,
   addModalSwipe: null,
   fabSwipe: null,
   suppressClickUntil: 0,
@@ -1744,6 +1745,58 @@ function bindSheetSwipeToClose() {
 
   panel.addEventListener('touchend', finishSheetSwipe, { passive: true });
   panel.addEventListener('touchcancel', finishSheetSwipe, { passive: true });
+}
+
+/* Swipe Down on Batch Dialog to Close */
+function bindBatchSwipeToClose() {
+  const dialog = document.getElementById('batch-dialog');
+  if (!dialog) return;
+  dialog.addEventListener(
+    'touchstart',
+    (e) => {
+      if (!dialog.open || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      state.batchSwipe = {
+        startY: t.clientY,
+        startScrollTop: dialog.scrollTop,
+        draggingDown: false,
+        deltaY: 0,
+      };
+    },
+    { passive: true }
+  );
+
+  dialog.addEventListener(
+    'touchmove',
+    (e) => {
+      if (!state.batchSwipe || e.touches.length !== 1) return;
+      const t = e.touches[0];
+      const dy = t.clientY - state.batchSwipe.startY;
+
+      if (dialog.scrollTop <= 2 && dy > 10) {
+        state.batchSwipe.draggingDown = true;
+        state.batchSwipe.deltaY = dy;
+        dialog.style.transform = `translateY(${Math.min(260, dy)}px)`;
+      }
+    },
+    { passive: true }
+  );
+
+  const finishBatchSwipe = () => {
+    if (!state.batchSwipe) return;
+    const { draggingDown, deltaY } = state.batchSwipe;
+    state.batchSwipe = null;
+    if (draggingDown && deltaY > 95) {
+      dialog.style.transform = '';
+      const closeBtn = document.getElementById('batch-close');
+      if (closeBtn) closeBtn.click();
+    } else {
+      dialog.style.transform = '';
+    }
+  };
+
+  dialog.addEventListener('touchend', finishBatchSwipe, { passive: true });
+  dialog.addEventListener('touchcancel', finishBatchSwipe, { passive: true });
 }
 
 /* Left/Right Edge Drag to Switch Chamber Tabs, Reorder in Chamber, Scroll, and Trash Delete */
@@ -3794,6 +3847,7 @@ function bindUIEvents() {
   bindGlobalDrag();
   bindChamberHorizontalSwipe();
   bindSheetSwipeToClose();
+  bindBatchSwipeToClose();
   if (!window._pinchGuardBound) {
     window._pinchGuardBound = true;
     document.addEventListener('gesturestart', (ev) => ev.preventDefault(), { passive: false });
