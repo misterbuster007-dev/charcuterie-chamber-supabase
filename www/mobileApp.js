@@ -77,7 +77,7 @@ function popView() { const restore = viewStack.pop(); if (restore) restore(); }
 function hasView() { return viewStack.length > 0; }
 let recipeTools;
 
-const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing', 'completed'];
+const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing'];
 
 const RING_COLORS = {
   sky: 'var(--sky)',
@@ -784,6 +784,7 @@ function renderWorkshop() {
   const done = state.cuts.filter((c) => c.status === 'completed').slice(0, 8);
   const featured = due[0];
   const name = state.user?.email ? state.user.email.split('@')[0] : 'there';
+  const cutArt = `<svg viewBox="0 0 100 120" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M30 20 C20 40 20 80 40 100 C60 110 80 90 80 60 C80 30 60 10 40 10 Z"/><circle cx="50" cy="55" r="15"/></svg>`;
   grid.innerHTML = `
     <div class="workshop-view">
       <div class="workshop-welcome">Welcome, ${escapeCardName(name)}</div>
@@ -793,17 +794,30 @@ function renderWorkshop() {
           <div class="name">${escapeCardName(featured.name)}</div>
           <div class="meta">${escapeCardName(featured.zone === 'fridge' ? 'EQ Fridge' : featured.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • Weigh-in today</div>
           <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
-          <button class="action" type="button">Log weigh-in</button>
+          <button class="action" type="button" data-cut-id="${featured.id}" data-action="open">Log weigh-in</button>
         </div>
-        <div class="art">cut art</div>
+        <div class="art">${cutArt}</div>
       </div>` : ''}
-      ${due.slice(1).map((c) => `<div class="workshop-small"><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • Open</div></div><div class="action">Open</div></div>`).join('')}
+      ${due.slice(1).map((c) => `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • Open</div></div><div class="action">Open</div></div>`).join('')}
       <div class="workshop-archive">
         <h3>Archive</h3>
-        ${done.length ? done.map((c) => `<div class="item"><span>${escapeCardName(c.name)}</span><span>${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')}</span></div>`).join('') : '<div class="item"><span>No completed cuts yet</span></div>'}
+        ${done.length ? done.map((c) => `<div class="item" data-cut-id="${c.id}" data-action="open"><span>${escapeCardName(c.name)}</span><span>${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')}</span></div>`).join('') : '<div class="item"><span>No completed cuts yet</span></div>'}
       </div>
     </div>
   `;
+  grid.querySelectorAll('[data-action="open"]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const cutId = el.getAttribute('data-cut-id');
+      const cut = state.cuts.find((c) => c.id === cutId);
+      if (!cut) return;
+      const sourceTab = state.activeTab;
+      switchToTabWithDirection(cut.status === 'completed' ? 'completed' : cut.zone);
+      state.selectedCutId = cut.id;
+      pushView(() => switchToTabWithDirection(sourceTab));
+      history.pushState({ ...history.state }, '');
+      openInspectorSheet();
+    });
+  });
 }
 
 function renderCutsGrid() {
@@ -2473,7 +2487,7 @@ function bindGlobalDrag() {
         return;
       }
 
-      if (landedTab === 'completed' || landedTab === 'workshop') {
+      if (landedTab === 'completed') {
         if (cut.status !== 'completed') {
           state.selectedCutId = cut.id;
           gridHighlightSelected(cut.id);
