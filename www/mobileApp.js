@@ -94,7 +94,7 @@ const state = {
   authInProgress: false,
   chambers: [],
   cuts: [],
-  activeTab: 'fridge',
+  activeTab: 'workshop',
   chamberSlideDir: 0,
   selectedCutId: '',
   holdState: null,
