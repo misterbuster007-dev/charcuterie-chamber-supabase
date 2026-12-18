@@ -310,14 +310,7 @@ function renderFridgeStage(cut) {
 function ensureBottomNavFourthTab() {
   const nav = document.querySelector('.bottom-nav');
   if (!nav) return;
-  if (!nav.querySelector('[data-nav-tab="completed"]')) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'nav-tab';
-    btn.setAttribute('data-nav-tab', 'completed');
-    btn.innerHTML = `<span class="nav-label">Completed<br>Cuts</span>`;
-    nav.appendChild(btn);
-  }
+  nav.querySelector('[data-nav-tab="completed"]')?.remove();
 }
 
 function removeCompletedAccordionFromSheet() {
@@ -497,8 +490,8 @@ async function submitAuth(createAccount = false) {
 }
 
 function getChamberMeta(zone) {
-  if (zone === 'completed') {
-    return { title: 'Completed Cuts', env: 'Finished & Archived' };
+  if (zone === 'workshop' || zone === 'completed') {
+    return { title: 'Workshop', env: "Today's agenda" };
   }
   const found = state.chambers.find((c) => c.zone_key === zone);
   if (found) {
@@ -784,7 +777,40 @@ function getBatchCardSummary(cuts, zone) {
   };
 }
 
+function renderWorkshop() {
+  const grid = document.getElementById('cuts-grid');
+  if (!grid) return;
+  const due = state.cuts.filter((c) => c.status === 'active').slice(0, 6);
+  const done = state.cuts.filter((c) => c.status === 'completed').slice(0, 8);
+  const featured = due[0];
+  const name = state.user?.email ? state.user.email.split('@')[0] : 'there';
+  grid.innerHTML = `
+    <div class="workshop-view">
+      <div class="workshop-welcome">Welcome, ${escapeCardName(name)}</div>
+      <div class="workshop-sub">${due.length} cuts need attention today</div>
+      ${featured ? `<div class="workshop-featured">
+        <div>
+          <div class="name">${escapeCardName(featured.name)}</div>
+          <div class="meta">${escapeCardName(featured.zone === 'fridge' ? 'EQ Fridge' : featured.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • Weigh-in today</div>
+          <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
+          <button class="action" type="button">Log weigh-in</button>
+        </div>
+        <div class="art">cut art</div>
+      </div>` : ''}
+      ${due.slice(1).map((c) => `<div class="workshop-small"><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')} • Open</div></div><div class="action">Open</div></div>`).join('')}
+      <div class="workshop-archive">
+        <h3>Archive</h3>
+        ${done.length ? done.map((c) => `<div class="item"><span>${escapeCardName(c.name)}</span><span>${escapeCardName(c.zone === 'fridge' ? 'EQ Fridge' : c.zone === 'fermentation' ? 'Fermentation' : 'Curing')}</span></div>`).join('') : '<div class="item"><span>No completed cuts yet</span></div>'}
+      </div>
+    </div>
+  `;
+}
+
 function renderCutsGrid() {
+  if (state.activeTab === 'workshop' || state.activeTab === 'completed') {
+    renderWorkshop();
+    return;
+  }
   const grid = document.getElementById('cuts-grid');
   const { view } = chamberView.get();
   const batches = new Map();
@@ -880,7 +906,7 @@ function renderCutsGrid() {
     return;
   }
 
-  if (state.activeTab === 'completed') {
+  if (state.activeTab === 'completed' || state.activeTab === 'workshop') {
     grid.innerHTML = cuts
       .map((cut) => {
         if (cut.batch_id) return renderBatchCard(cut, batches.get(cut.batch_id));
@@ -2447,7 +2473,7 @@ function bindGlobalDrag() {
         return;
       }
 
-      if (landedTab === 'completed') {
+      if (landedTab === 'completed' || landedTab === 'workshop') {
         if (cut.status !== 'completed') {
           state.selectedCutId = cut.id;
           gridHighlightSelected(cut.id);
