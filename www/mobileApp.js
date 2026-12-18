@@ -55,7 +55,7 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-1';
+import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-3';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=eq-drag-range';
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
@@ -504,7 +504,7 @@ function getChamberMeta(zone) {
   if (found) {
     return {
       title: found.name,
-      env: [formatChamberRange(found.temp_range, '°C'), formatChamberRange(found.humidity_range, '% RH')].filter(Boolean).join(' • '),
+      env: [formatChamberRange(found.temp_range, '°C'), formatChamberRange(found.humidity_range, '% RH')].filter(Boolean).join(' • ') || 'No range set',
     };
   }
   if (zone === 'curing') return { title: 'Curing Chamber', env: '10–15°C • 70–80% RH' };
@@ -1085,7 +1085,7 @@ function renderInspectorSheet() {
   }));
   byId('sheet-recipe-snapshot').hidden = !cut?.recipe_snapshot;
   byId('sheet-cut-name').textContent = cut ? batchPieceLabel(cut) : 'No cut selected';
-  byId('sheet-cut-meta').textContent = '';
+  byId('sheet-cut-meta').hidden = !cut;
   byId('sheet-cut-badge').hidden = !cut;
   byId('inspector-cut-actions').hidden = !cut;
   byId('btn-sheet-open-batch')?.classList.toggle('hidden', !cut?.batch_id);
@@ -2557,7 +2557,7 @@ function closeConfirmModal(result = false) {
   }
 }
 
-const COMPLETE_TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>';
+const COMPLETE_TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>';
 
 function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', danger = true, complete = false } = {}) {
   const modal = document.getElementById('confirm-modal');
@@ -2735,7 +2735,7 @@ function openCompletionPrompt(readyCuts, { total = null, source = 'curing', grou
     const title = document.createElement('h2');
     title.className = 'modal-title';
     title.id = 'completion-prompt-title';
-    title.textContent = multi ? 'Ready to complete' : 'Move to Completed?';
+    title.textContent = multi ? 'Ready to complete' : 'Complete cut?';
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'icon-btn-muted';
@@ -2825,7 +2825,7 @@ function openCompletionPrompt(readyCuts, { total = null, source = 'curing', grou
     confirm.className = 'btn-emerald btn-tick';
     confirm.innerHTML = COMPLETE_TICK_SVG;
     const confirmLabel = document.createElement('span');
-    confirmLabel.textContent = 'Move to Completed';
+    confirmLabel.textContent = 'Complete cut';
     confirm.append(confirmLabel);
     footer.append(keep, confirm);
     dialog.append(status, footer);
@@ -2842,7 +2842,7 @@ function openCompletionPrompt(readyCuts, { total = null, source = 'curing', grou
       }
       const count = rows.filter(row => row.check.checked).length;
       confirm.disabled = saving || count === 0;
-      confirmLabel.textContent = count === 0 ? 'Move to Completed' : `Move ${count} to Completed`;
+      confirmLabel.textContent = count === 0 ? 'Complete cut' : count === 1 ? 'Complete cut' : `Complete ${count} cuts`;
       keep.disabled = saving;
       close.disabled = saving;
     };
@@ -3906,12 +3906,39 @@ function bindUIEvents() {
     const enabled = batchMode.checked;
     batchFields.classList.toggle('hidden', !enabled);
     batchCount.disabled = !enabled;
+    const zone = addField('new-cut-zone').value;
+    const activeWeightId = zone === 'fridge' ? 'new-green-weight' : 'new-start-weight';
     for (const id of ['new-green-weight', 'new-start-weight']) {
-      addField(id).disabled = enabled;
-      addField(`${id}-label`).classList.toggle('hidden', enabled);
+      const input = addField(id);
+      const label = addField(`${id}-label`);
+      const span = label.querySelector('span');
+      input.disabled = false;
+      if (enabled) {
+        span.textContent = 'Number of pieces';
+        input.type = 'number';
+        input.inputMode = 'numeric';
+        input.min = '1';
+        input.max = '30';
+        input.step = '1';
+        input.placeholder = 'e.g., 2';
+      } else {
+        span.textContent = id === 'new-green-weight' ? 'Meat Weight (g)' : 'Initial Hang Weight (g)';
+        input.type = 'number';
+        input.inputMode = 'decimal';
+        input.min = id === 'new-green-weight' ? '0' : '0.1';
+        input.step = '0.1';
+        input.placeholder = id === 'new-green-weight' ? 'e.g., 1020' : 'e.g., 880';
+      }
+      label.classList.remove('hidden');
     }
-    if (enabled && !batchCount.validity.valid) return;
-    const count = enabled ? batchCount.valueAsNumber : 0;
+    const countLabel = batchFields.querySelector('label.field-label');
+    if (countLabel) countLabel.classList.toggle('hidden', enabled);
+    if (enabled) {
+      const activeInput = addField(activeWeightId);
+      if (activeInput.value) batchCount.value = activeInput.value;
+      if (!batchCount.validity.valid) return;
+    }
+    const count = enabled ? (Number(addField(activeWeightId).value) || batchCount.valueAsNumber) : 0;
     while (batchWeights.childElementCount > count) batchWeights.lastElementChild.remove();
     while (batchWeights.childElementCount < count) {
       const label = document.createElement('label');
@@ -3929,6 +3956,9 @@ function bindUIEvents() {
 
   batchMode.addEventListener('change', syncBatchFields);
   batchCount.addEventListener('input', syncBatchFields);
+  for (const id of ['new-green-weight', 'new-start-weight']) {
+    addField(id).addEventListener('input', () => { if (batchMode.checked) syncBatchFields(); });
+  }
   batchWeights.addEventListener('input', () => recipeTools.refreshDraft());
   addForm.addEventListener('reset', () => queueMicrotask(() => {
     pendingBatch = null;
@@ -4072,6 +4102,21 @@ function bindUIEvents() {
   document.getElementById('prep-hang-zone').addEventListener('change', togglePrepHangZoneFields);
   document.getElementById('btn-close-prep-hang').addEventListener('click', () => document.getElementById('prep-hang-modal').classList.add('hidden'));
   document.getElementById('btn-cancel-prep-hang').addEventListener('click', () => document.getElementById('prep-hang-modal').classList.add('hidden'));
+  const prepHangModal = document.getElementById('prep-hang-modal');
+  prepHangModal.addEventListener('click', (event) => {
+    if (event.target === prepHangModal) prepHangModal.classList.add('hidden');
+  });
+  let prepHangTouchStartY = null;
+  prepHangModal.addEventListener('touchstart', (event) => {
+    prepHangTouchStartY = event.changedTouches?.[0]?.clientY ?? null;
+  }, { passive: true });
+  prepHangModal.addEventListener('touchend', (event) => {
+    const endY = event.changedTouches?.[0]?.clientY;
+    if (prepHangTouchStartY != null && endY != null && endY - prepHangTouchStartY > 80) {
+      prepHangModal.classList.add('hidden');
+    }
+    prepHangTouchStartY = null;
+  }, { passive: true });
 
   document.getElementById('prep-hang-form').addEventListener('submit', async (e) => {
     e.preventDefault();

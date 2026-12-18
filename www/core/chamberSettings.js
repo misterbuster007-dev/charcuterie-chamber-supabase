@@ -2,7 +2,6 @@ import { updateChamberRanges } from './api.js?v=account-guest-3';
 import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
 import { bindSensorHistory } from './sensorHistory.js?v=dialog-buttons-1';
-import { mountNumberPicker } from './numberPicker.js?v=number-picker-1';
 
 export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const field = id => document.getElementById(id);
@@ -11,9 +10,6 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const rangeInputs = Object.fromEntries(['temperature', 'humidity'].map(metric => [
     metric, ['low', 'high'].map(bound => field('chamber-settings-' + metric + '-' + bound)),
   ]));
-  for (const metric of ['temperature', 'humidity']) {
-    for (const input of rangeInputs[metric]) if (input) mountNumberPicker(input);
-  }
   const code = field('chamber-settings-code');
   const pairingCode = field('chamber-settings-pairing-code');
   const pairButton = field('chamber-settings-pair');
@@ -46,7 +42,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   const menu = field('chamber-settings-menu');
   const sectionView = field('chamber-settings-section');
   const sectionTitle = field('chamber-settings-section-title');
-  const backButton = field('chamber-settings-back');
+  const closeButton = dialog.querySelector('.modal-head .icon-btn-muted');
   const rangeStatus = field('chamber-settings-range-status');
   const sections = {
     ranges: field('chamber-settings-ranges'),
@@ -83,7 +79,16 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   for (const button of dialog.querySelectorAll('[data-chamber-section]')) {
     button.addEventListener('click', () => showSection(button.dataset.chamberSection));
   }
-  backButton.addEventListener('click', () => showSection(null));
+  if (closeButton) {
+    closeButton.addEventListener('click', (event) => {
+      const sectionOpen = !sectionView.classList.contains('hidden');
+      if (sectionOpen) {
+        event.preventDefault();
+        event.stopPropagation();
+        showSection(null);
+      }
+    });
+  }
 
   function getReadings(chamber) {
     const choice = choices.find(item => item.zone === chamber);

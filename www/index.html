@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=header-settings-1" />
+  <link rel="stylesheet" href="./mobile.css?v=dialog-headers-4" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -118,24 +118,15 @@
     <div class="sheet-panel">
       <div class="sheet-sticky-header">
       <div class="sheet-handle-row">
-        <div class="sheet-handle"></div>
-        <details id="inspector-cut-actions" class="inspector-cut-actions">
-          <summary class="icon-btn-muted" aria-label="Cut actions">⋯</summary>
-          <div class="inspector-popover">
-            <button id="btn-sheet-open-batch" type="button" class="btn-secondary hidden">View batch</button>
-            <button id="btn-sheet-log-ph" type="button" class="btn-secondary hidden">Log pH</button>
-            <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit cut</button>
-            <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete cut</button>
-          </div>
-        </details>
         <button id="btn-close-inspector-sheet" type="button" class="icon-btn-muted inspector-close" aria-label="Close">✕</button>
       </div>
 
       <div class="sheet-header-block">
         <div>
           <h2 id="sheet-cut-name" class="sheet-title">Select a Cut</h2>
-          <div id="sheet-cut-badge" class="pill-badge inspector-stage-pill">Active</div>
-          <p id="sheet-cut-meta" class="sheet-meta"></p>
+          <p id="sheet-cut-meta" class="sheet-meta">
+            <span id="sheet-cut-badge" class="pill-badge inspector-stage-pill">Active</span>
+          </p>
         </div>
 </div>
       </div>
@@ -161,10 +152,19 @@
         <button id="btn-sheet-move-chamber" type="button" class="btn-secondary hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"/></svg><span>Move chamber</span></button>
         <button id="btn-sheet-prep-hang" type="button" class="btn-primary hidden"><span>Hang cut</span></button>
         <button id="btn-sheet-pull-complete" type="button" class="btn-emerald btn-tick">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>
           <span>Complete cut</span>
         </button>
       </div>
+      <details id="inspector-cut-actions" class="inspector-cut-actions-body">
+        <summary class="btn-secondary">More actions</summary>
+        <div class="inspector-popover-body">
+          <button id="btn-sheet-open-batch" type="button" class="btn-secondary hidden">View batch</button>
+          <button id="btn-sheet-log-ph" type="button" class="btn-secondary hidden">Log pH</button>
+          <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit cut</button>
+          <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete cut</button>
+        </div>
+      </details>
       <!-- Weight History List -->
       <div class="card-box">
         <div class="section-kicker">Cut history</div>
@@ -172,14 +172,6 @@
       </div>
 
       <p id="inspector-cut-note" class="sheet-meta" hidden></p>
-      <!-- Pulled / Completed Cuts Accordion -->
-      <div class="card-box">
-        <button id="btn-toggle-completed" type="button" class="completed-toggle">
-          <span>Completed / Pulled</span>
-          <span id="completed-badge-count" class="pill-badge">0</span>
-        </button>
-        <div id="completed-cuts-list" class="history-list hidden"></div>
-      </div>
       </div>
     </div>
   </div>
@@ -187,7 +179,6 @@
   <!-- Modal: Add New Cut -->
   <div id="add-cut-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="add-cut-title">
     <div class="modal-card">
-      <button id="btn-collapse-add-cut" class="add-cut-top-badge" type="button" aria-label="Close Add New Cut">+</button>
       <div class="modal-head">
         <h2 id="add-cut-title" class="modal-title">Add New Cut</h2>
         <button id="btn-close-add-cut" type="button" class="icon-btn-muted" aria-label="Close Add New Cut">✕</button>
@@ -848,13 +839,6 @@
       <form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close chamber settings">✕</button></form>
     </div>
     <div class="sheet-body">
-    <label class="field-label">Chamber
-      <select id="chamber-settings-zone" class="input-field">
-        <option value="curing">Curing Chamber</option>
-        <option value="fermentation">Fermentation Chamber</option>
-        <option value="fridge">EQ Fridge</option>
-      </select>
-    </label>
     <div id="chamber-settings-menu" class="chamber-settings-menu stack-gap">
       <button type="button" class="btn-secondary chamber-settings-menu-btn" data-chamber-section="ranges">
         <span>Range</span>
@@ -870,8 +854,14 @@
       </button>
     </div>
     <div id="chamber-settings-section" class="chamber-settings-section hidden">
+      <label class="field-label">Chamber
+        <select id="chamber-settings-zone" class="input-field">
+          <option value="curing">Curing Chamber</option>
+          <option value="fermentation">Fermentation Chamber</option>
+          <option value="fridge">EQ Fridge</option>
+        </select>
+      </label>
       <div class="chamber-settings-section-head">
-        <button id="chamber-settings-back" type="button" class="btn-secondary">Back</button>
         <h3 id="chamber-settings-section-title" class="modal-title"></h3>
       </div>
     <form id="chamber-settings-ranges" class="stack-gap hidden">
@@ -1191,6 +1181,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=header-settings-1"></script>
+  <script type="module" src="./mobileApp.js?v=dialog-headers-3"></script>
 </body>
 </html>
