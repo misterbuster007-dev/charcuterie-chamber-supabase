@@ -1844,7 +1844,7 @@ button.cut-log-event { cursor: pointer; }
 #batch-dialog .batch-chamber-pill {
   font-size: 9px;
 }
-#batch-body { min-height: 0; overflow-y: auto; margin-top: 0; }
+#batch-body { min-height: 0; overflow-y: auto; margin-top: 0; flex: 1 1 auto; }
 .sheet-body { min-height: 0; overflow-y: auto; flex: 1 1 auto; }
 .sheet-handle-close { display: contents; }
 .batch-piece-list, .batch-move-options { display: grid; gap: 8px; }
@@ -2565,7 +2565,6 @@ body.is-dragging-cut .drag-trash-zone {
 #add-cut-form {
   min-height: 0;
   min-width: 0;
-  overflow: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
 }
