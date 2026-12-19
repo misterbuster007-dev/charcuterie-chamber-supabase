@@ -659,7 +659,7 @@ body {
   align-content: center;
 }
 .chamber-settings-menu-btn span { font-size: 14px; font-weight: 700; }
-.chamber-settings-menu-btn small { color: var(--muted); font-size: 12px; }
+.chamber-settings-menu-btn small { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chamber-settings-section { display: flex; flex-direction: column; gap: 12px; }
 .chamber-settings-section-head { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: center; }
 .chamber-settings-section-head .modal-title { font-size: 1rem; }
