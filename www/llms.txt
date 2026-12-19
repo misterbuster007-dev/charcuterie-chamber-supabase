@@ -10,6 +10,7 @@ Charcuterie Hub is a software app, not a shop, restaurant or catering company.
 - [Open the app](https://charcuterie-chamber-supabase.onrender.com/): Web app. Sign in with Google or email, or continue as a guest.
 - [About page in Markdown](https://charcuterie-chamber-supabase.onrender.com/about.md): Plain markdown copy of the about page.
 - [Privacy policy](https://charcuterie-chamber-supabase.onrender.com/privacy.html)
+- [Terms of use](https://charcuterie-chamber-supabase.onrender.com/terms.html)
 - [Request account deletion](https://charcuterie-chamber-supabase.onrender.com/delete-account.html)
 
 ## Android beta

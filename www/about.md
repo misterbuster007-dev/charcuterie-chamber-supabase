@@ -65,6 +65,7 @@ Charcuterie Hub is free to use today. You can open it at https://charcuterie-cha
 ## More information
 
 - Privacy policy: https://charcuterie-chamber-supabase.onrender.com/privacy.html
+- Terms of use: https://charcuterie-chamber-supabase.onrender.com/terms.html
 - Request account deletion: https://charcuterie-chamber-supabase.onrender.com/delete-account.html
 - Contact: mister.buster.007@gmail.com
 - AI-readable summary: https://charcuterie-chamber-supabase.onrender.com/llms.txt

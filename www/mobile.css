@@ -1556,6 +1556,28 @@ body.is-dragging-cut .edge-guide {
   box-shadow: none;
 }
 
+/* Complete the FAB notch circle when the Workshop archive bar sits above the nav. */
+#workshop-archive-bar:not(.hidden) ~ .bottom-nav::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 20px;
+  width: calc(var(--add-notch-radius) * 2 + 2px);
+  height: calc(var(--add-notch-radius) * 2 + 2px);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  box-sizing: border-box;
+  z-index: 2;
+  pointer-events: none;
+}
+:root[data-theme="light"] #workshop-archive-bar:not(.hidden) ~ .bottom-nav::before {
+  width: calc(var(--add-notch-radius) * 2);
+  height: calc(var(--add-notch-radius) * 2);
+  border: 0;
+}
+
 .nav-fab-circle.is-swiping-up {
   transform: translateY(-18px) scale(1.06);
   box-shadow: 0 14px 26px rgba(245, 158, 11, 0.35);
