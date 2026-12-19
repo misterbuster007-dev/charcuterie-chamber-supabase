@@ -7,6 +7,8 @@ const chambers = { fridge: 'EQ Fridge', fermentation: 'Fermentation', curing: 'C
 const MOVE_PIECES_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>';
 const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="1" width="20" height="4" rx="2"/><line x1="12" y1="5" x2="12" y2="8"/><rect x="9" y="8" width="6" height="2" rx="1"/><path d="M4 10 Q3 10 2 12 L2 20 Q2 22 4 22 L20 22 Q22 22 22 20 L22 12 Q21 10 20 10 Z"/><circle cx="12" cy="16" r="5.5"/><line x1="12" y1="10.5" x2="12" y2="12"/><line x1="12" y1="20" x2="12" y2="21.5"/><line x1="6.5" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="17.5" y2="16"/><line x1="8.1" y1="12.1" x2="9.2" y2="13.2"/><line x1="15.9" y1="12.1" x2="14.8" y2="13.2"/><line x1="8.1" y1="19.9" x2="9.2" y2="18.8"/><line x1="15.9" y1="19.9" x2="14.8" y2="18.8"/><circle cx="12" cy="16" r="0.8" fill="currentColor" stroke="none"/><line x1="12" y1="16" x2="15.5" y2="12.5"/></svg>';
 const SAVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>';
+const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>';
+const CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
 const deletionChambers = { ...chambers, fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
 const zoneOf = cut => cut.status === 'completed' ? 'completed' : cut.zone;
 const pieceNumber = cut => Number(cut.batch_piece_number) || Infinity;
@@ -84,6 +86,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   let mainView = null;
   let currentView = null;
   let previousView = null;
+  const backStack = [];
   const members = (id, zone) => getCuts().filter(cut => cut.batch_id === id && (!zone || zoneOf(cut) === zone)).sort(byPieceNumber);
 
   function button(label, click, primary = false, icon = '') {
@@ -147,6 +150,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   closeButton.addEventListener('click', () => {
     if (batchSecondaryActions) batchSecondaryActions.open = false;
     if (busy) return;
+    if (backStack.length) { const fn = backStack.pop(); fn(); return; }
     if (!inMain && mainView) {
       open(mainView.id, mainView.zone, mainView.sourceZone);
       return;
@@ -163,6 +167,12 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   });
   dialog.addEventListener('cancel', event => {
     if (busy) { event.preventDefault(); return; }
+    if (backStack.length) {
+      event.preventDefault();
+      const fn = backStack.pop();
+      fn();
+      return;
+    }
     if (!inMain && mainView) {
       event.preventDefault();
       open(mainView.id, mainView.zone, mainView.sourceZone);
@@ -180,6 +190,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   });
 
   function open(id, zone, sourceZone = zone ?? getActiveZone()) {
+    backStack.length = 0;
     if (currentView && currentView.id === id && currentView.zone != null && zone == null) {
       previousView = currentView;
     } else if (zone != null) {
@@ -234,6 +245,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
 
   function deletePieces(id, zone, back = () => dialog.close()) {
     inMain = false;
+    const parentView = mainView ? { ...mainView } : (currentView ? { ...currentView } : null);
+    backStack.push(() => { if (parentView) open(parentView.id, parentView.zone, parentView.sourceZone); else dialog.close(); });
     if (busy) return;
     const batchName = members(id)[0]?.batch_name || 'Batch';
     show('Delete pieces');
@@ -357,8 +370,10 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
 
   function weigh(id, zone, cutIds = null) {
     inMain = false;
-    mainView = null;
+    const parentView = mainView ? { ...mainView } : (currentView ? { ...currentView } : null);
+    mainView = parentView;
     previousView = null;
+    backStack.push(() => { if (parentView) open(parentView.id, parentView.zone, parentView.sourceZone); else dialog.close(); });
     show('Log weigh-in');
     const date = field('Weigh-in date', 'date', todayIsoDate());
     body.append(date.wrapper);
@@ -414,7 +429,9 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     const all = members(id);
     const originalMembership = new Set(all.map(cut => cut.id));
     const selectedIds = new Set(originalMembership);
-    const candidateCuts = () => getCuts().filter(cut => cut.batch_id === id || (!cut.batch_id && (!zone || zoneOf(cut) === zone)));
+    const parentView = mainView ? { ...mainView } : (currentView ? { ...currentView } : null);
+    backStack.push(() => { if (parentView) open(parentView.id, parentView.zone, parentView.sourceZone); else dialog.close(); });
+    const candidateCuts = () => getCuts().filter(cut => cut.batch_id === id || !cut.batch_id);
     const fermentation = zone === 'fermentation';
     const stageEdit = fermentation || zone === 'curing';
 
@@ -443,16 +460,17 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         formContainer.append(lo.wrapper, hi.wrapper);
       }
       const inBatch = [...selectedIds].map(sid => candidateCuts().find(c => c.id === sid)).filter(Boolean).sort(byPieceNumber);
-      const available = candidateCuts().filter(c => !selectedIds.has(c.id)).sort(byPieceNumber);
+      const availableAll = candidateCuts().filter(c => !selectedIds.has(c.id)).sort(byPieceNumber);
+      const available = availableAll.filter(c => zoneOf(c) === zone);
       const summaryLine = document.createElement('p');
       summaryLine.className = 'sheet-meta';
       summaryLine.textContent = `In batch: ${inBatch.length} piece${inBatch.length === 1 ? '' : 's'}`;
       formContainer.append(summaryLine);
       const btnRow = document.createElement('div');
       btnRow.className = 'action-grid';
-      const addBtn = button(`Add Cuts${available.length ? ' (' + available.length + ')' : ''}`, () => openPicker('add'));
-      const removeBtn = button(`Remove Cuts${inBatch.length ? ' (' + inBatch.length + ')' : ''}`, () => openPicker('remove'));
-      if (!available.length) addBtn.disabled = true;
+      const addBtn = button(`Add Cuts (${availableAll.length})`, () => openPicker('add'));
+      const removeBtn = button(`Remove Cuts (${inBatch.length})`, () => openPicker('remove'));
+      if (!availableAll.length) addBtn.disabled = true;
       if (!inBatch.length) removeBtn.disabled = true;
       btnRow.append(addBtn, removeBtn);
       formContainer.append(btnRow);
@@ -477,58 +495,84 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       const picker = document.createElement('div');
       body.append(picker);
       const isAdd = mode === 'add';
-      const pool = isAdd
+      let showAll = false;
+      const allPool = isAdd
         ? candidateCuts().filter(c => !selectedIds.has(c.id)).sort(byPieceNumber)
         : candidateCuts().filter(c => selectedIds.has(c.id)).sort(byPieceNumber);
       const checked = new Set();
       const heading = document.createElement('h3');
       heading.className = 'batch-delete-group';
-      heading.textContent = isAdd ? `Available cuts (${pool.length})` : `In batch (${pool.length})`;
       picker.append(heading);
-      if (!pool.length) {
-        const empty = document.createElement('p');
-        empty.className = 'sheet-meta';
-        empty.textContent = isAdd ? 'No available cuts to add.' : 'No cuts in batch to remove.';
-        picker.append(empty);
-      }
+      const filterBtn = button('View all cuts', () => { showAll = !showAll; rebuild(); });
       const list = document.createElement('div');
       list.className = 'batch-piece-list';
-      for (const cut of pool) {
-        const row = document.createElement('label');
-        row.className = 'batch-check-row';
-        const check = document.createElement('input');
-        check.type = 'checkbox';
-        const span = document.createElement('span');
-        span.className = 'batch-check-text';
-        span.textContent = batchPieceLabel(cut);
-        row.append(check, span);
-        check.addEventListener('change', () => {
-          if (check.checked) checked.add(cut.id); else checked.delete(cut.id);
-          confirmBtn.disabled = checked.size === 0;
-        });
-        list.append(row);
-      }
       picker.append(list);
+      const empty = document.createElement('p');
+      empty.className = 'sheet-meta';
+      picker.append(empty);
 
-      actions.replaceChildren();
-      const backBtn = button('Back', () => {
+      function poolFor() {
+        if (!isAdd) return allPool;
+        if (showAll) return allPool;
+        return allPool.filter(c => zoneOf(c) === zone);
+      }
+
+      function rebuild() {
+        const pool = poolFor();
+        heading.textContent = isAdd ? `Available cuts (${pool.length})` : `In batch (${pool.length})`;
+        empty.textContent = isAdd ? 'No available cuts to add.' : 'No cuts in batch to remove.';
+        empty.hidden = pool.length !== 0;
+        list.replaceChildren();
+        for (const cut of pool) {
+          const row = document.createElement('label');
+          row.className = 'batch-check-row';
+          const check = document.createElement('input');
+          check.type = 'checkbox';
+          const span = document.createElement('span');
+          span.className = 'batch-check-text';
+          const label = isAdd
+            ? batchPieceLabel(cut) + (showAll && zoneOf(cut) !== zone ? ' · ' + (chambers[zoneOf(cut)] || zoneOf(cut)) : '')
+            : batchPieceLabel(cut);
+          span.textContent = label;
+          row.append(check, span);
+          check.addEventListener('change', () => {
+            if (check.checked) checked.add(cut.id); else checked.delete(cut.id);
+            confirmBtn.disabled = checked.size === 0;
+          });
+          list.append(row);
+        }
+        filterBtn.textContent = showAll ? 'This chamber only' : 'View all cuts';
+        filterBtn.style.display = isAdd ? '' : 'none';
+      }
+      rebuild();
+
+      backStack.push(() => {
         picker.remove();
         formContainer.style.display = '';
         renderForm();
         actions.replaceChildren(saveBtn);
       });
-      const confirmBtn = button(isAdd ? 'Confirm Add' : 'Confirm Remove', () => {
+
+      actions.replaceChildren();
+      const backBtn = button('Back', () => {
+        const fn = backStack.pop();
+        if (fn) fn();
+      });
+      backBtn.innerHTML = BACK_SVG + backBtn.textContent;
+      if (isAdd) {
+        actions.append(filterBtn);
+      }
+      const confirmLabel = isAdd ? 'Add cuts' : 'Remove cuts';
+      const confirmBtn = button(confirmLabel, () => {
         if (isAdd) checked.forEach(cid => selectedIds.add(cid));
         else checked.forEach(cid => selectedIds.delete(cid));
-        picker.remove();
-        formContainer.style.display = '';
-        renderForm();
-        actions.replaceChildren(saveBtn);
+        const fn = backStack.pop();
+        if (fn) fn();
       }, true);
+      confirmBtn.innerHTML = CHECK_SVG + confirmBtn.textContent;
       confirmBtn.disabled = true;
       actions.append(backBtn, confirmBtn);
     }
-
     renderForm();
     const saveBtn = button('Save edits', () => save(async () => {
       if (!name.input.value.trim()) throw new Error('Enter a batch name.');
@@ -585,10 +629,9 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     show(id ? 'Membership' : 'Group');
     const newBatchId = id || crypto.randomUUID();
     const name = id ? null : field('Batch name', 'text');
-    const candidateCuts = () => getCuts().filter(cut => id
-      ? cut.batch_id === id || (!cut.batch_id && (!zone || zoneOf(cut) === zone))
-      : !cut.batch_id && zoneOf(cut) === zone
-    );
+    const parentView = mainView ? { ...mainView } : (currentView ? { ...currentView } : null);
+    backStack.push(() => { if (parentView) open(parentView.id, parentView.zone, parentView.sourceZone); else dialog.close(); });
+    const candidateCuts = () => getCuts().filter(cut => id ? (cut.batch_id === id || !cut.batch_id) : !cut.batch_id);
     const originalMembership = new Set(id ? members(id).map(cut => cut.id) : []);
     const selectedIds = new Set(originalMembership);
 
@@ -601,16 +644,17 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     function renderForm() {
       membershipContainer.replaceChildren();
       const selected = [...selectedIds].map(sid => candidateCuts().find(c => c.id === sid)).filter(Boolean).sort(byPieceNumber);
-      const available = candidateCuts().filter(c => !selectedIds.has(c.id)).sort(byPieceNumber);
+      const availableAll = candidateCuts().filter(c => !selectedIds.has(c.id)).sort(byPieceNumber);
+      const available = availableAll.filter(c => zoneOf(c) === zone);
       const summaryLine = document.createElement('p');
       summaryLine.className = 'sheet-meta';
       summaryLine.textContent = `${id ? 'In batch' : 'Selected'}: ${selected.length} piece${selected.length === 1 ? '' : 's'}`;
       membershipContainer.append(summaryLine);
       const btnRow = document.createElement('div');
       btnRow.className = 'action-grid';
-      const addBtn = button(`Add Cuts${available.length ? ' (' + available.length + ')' : ''}`, () => openPicker('add'));
-      const removeBtn = button(`Remove Cuts${selected.length ? ' (' + selected.length + ')' : ''}`, () => openPicker('remove'));
-      if (!available.length) addBtn.disabled = true;
+      const addBtn = button(`Add Cuts (${availableAll.length})`, () => openPicker('add'));
+      const removeBtn = button(`Remove Cuts (${selected.length})`, () => openPicker('remove'));
+      if (!availableAll.length) addBtn.disabled = true;
       if (!selected.length) removeBtn.disabled = true;
       btnRow.append(addBtn, removeBtn);
       membershipContainer.append(btnRow);
@@ -636,58 +680,80 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       const picker = document.createElement('div');
       body.append(picker);
       const isAdd = mode === 'add';
-      const pool = isAdd
+      let showAll = false;
+      const allPool = isAdd
         ? candidateCuts().filter(c => !selectedIds.has(c.id)).sort(byPieceNumber)
         : candidateCuts().filter(c => selectedIds.has(c.id)).sort(byPieceNumber);
       const checked = new Set();
       const heading = document.createElement('h3');
       heading.className = 'batch-delete-group';
-      heading.textContent = isAdd ? `Available cuts (${pool.length})` : `${id ? 'In batch' : 'Selected'} (${pool.length})`;
       picker.append(heading);
-      if (!pool.length) {
-        const empty = document.createElement('p');
-        empty.className = 'sheet-meta';
-        empty.textContent = isAdd ? 'No available cuts to add.' : 'No cuts to remove.';
-        picker.append(empty);
-      }
+      const filterBtn = button('View all cuts', () => { showAll = !showAll; rebuild(); });
       const list = document.createElement('div');
       list.className = 'batch-piece-list';
-      for (const cut of pool) {
-        const row = document.createElement('label');
-        row.className = 'batch-check-row';
-        const check = document.createElement('input');
-        check.type = 'checkbox';
-        const span = document.createElement('span');
-        span.className = 'batch-check-text';
-        span.textContent = id ? batchPieceLabel(cut) : cut.name;
-        row.append(check, span);
-        check.addEventListener('change', () => {
-          if (check.checked) checked.add(cut.id); else checked.delete(cut.id);
-          confirmBtn.disabled = checked.size === 0;
-        });
-        list.append(row);
-      }
       picker.append(list);
+      const empty = document.createElement('p');
+      empty.className = 'sheet-meta';
+      picker.append(empty);
 
-      actions.replaceChildren();
-      const backBtn = button('Back', () => {
+      function poolFor() {
+        if (!isAdd) return allPool;
+        if (showAll) return allPool;
+        return allPool.filter(c => zoneOf(c) === zone);
+      }
+
+      function rebuild() {
+        const pool = poolFor();
+        heading.textContent = isAdd ? `Available cuts (${pool.length})` : `${id ? 'In batch' : 'Selected'} (${pool.length})`;
+        empty.textContent = isAdd ? 'No available cuts to add.' : 'No cuts to remove.';
+        empty.hidden = pool.length !== 0;
+        list.replaceChildren();
+        for (const cut of pool) {
+          const row = document.createElement('label');
+          row.className = 'batch-check-row';
+          const check = document.createElement('input');
+          check.type = 'checkbox';
+          const span = document.createElement('span');
+          span.className = 'batch-check-text';
+          const label = id ? batchPieceLabel(cut) : cut.name;
+          span.textContent = isAdd && showAll && zoneOf(cut) !== zone ? label + ' · ' + (chambers[zoneOf(cut)] || zoneOf(cut)) : label;
+          row.append(check, span);
+          check.addEventListener('change', () => {
+            if (check.checked) checked.add(cut.id); else checked.delete(cut.id);
+            confirmBtn.disabled = checked.size === 0;
+          });
+          list.append(row);
+        }
+        filterBtn.textContent = showAll ? 'This chamber only' : 'View all cuts';
+        filterBtn.style.display = isAdd ? '' : 'none';
+      }
+      rebuild();
+
+      backStack.push(() => {
         picker.remove();
         formContainer.style.display = '';
         renderForm();
         actions.replaceChildren(saveBtn);
       });
-      const confirmBtn = button(isAdd ? 'Confirm Add' : 'Confirm Remove', () => {
+
+      actions.replaceChildren();
+      const backBtn = button('Back', () => {
+        const fn = backStack.pop();
+        if (fn) fn();
+      });
+      backBtn.innerHTML = BACK_SVG + backBtn.textContent;
+      if (isAdd) actions.append(filterBtn);
+      const confirmLabel = isAdd ? 'Add cuts' : 'Remove cuts';
+      const confirmBtn = button(confirmLabel, () => {
         if (isAdd) checked.forEach(cid => selectedIds.add(cid));
         else checked.forEach(cid => selectedIds.delete(cid));
-        picker.remove();
-        formContainer.style.display = '';
-        renderForm();
-        actions.replaceChildren(saveBtn);
+        const fn = backStack.pop();
+        if (fn) fn();
       }, true);
+      confirmBtn.innerHTML = CHECK_SVG + confirmBtn.textContent;
       confirmBtn.disabled = true;
       actions.append(backBtn, confirmBtn);
     }
-
     renderForm();
     const saveBtn = button(id ? 'Save' : 'Group', () => save(async () => {
       if (id) {
@@ -710,8 +776,10 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   }
   function move(id, source, destination = '', cutIds = null) {
     inMain = false;
-    mainView = null;
+    const parentView = mainView ? { ...mainView } : (currentView ? { ...currentView } : null);
+    mainView = parentView;
     previousView = null;
+    backStack.push(() => { if (parentView) open(parentView.id, parentView.zone, parentView.sourceZone); else dialog.close(); });
     show('Move pieces');
     const allCuts = members(id, source);
     const preselected = cutIds ? new Set(cutIds) : null;
