@@ -63,7 +63,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-64';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-69';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -3080,7 +3080,7 @@ function openCompletionPrompt(readyCuts, { total = null, source = 'curing', grou
       if (source === 'fridge') {
         message.textContent = `${count} piece${one ? '' : 's'} finished EQ and ${one ? 'is' : 'are'} ready to complete. Uncheck ${one ? 'the piece' : 'pieces'} to keep in ${chamber}.`;
       } else {
-        message.textContent = `${count} of ${total ?? count} piece${one ? '' : 's'} ${one ? 'is' : 'are'} ready to complete. Uncheck ${one ? 'the piece' : 'pieces'} to keep in curing.`;
+        message.textContent = `${count} piece${one ? '' : 's'} ${one ? 'is' : 'are'} ready to complete. Uncheck ${one ? 'the piece' : 'pieces'} to keep in curing.`;
       }
     } else {
       message.textContent = source === 'fridge'

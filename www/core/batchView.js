@@ -507,8 +507,11 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     mainView = null;
     previousView = null;
     show('Move pieces');
-    const cuts = members(id, source);
+    const allCuts = members(id, source);
     const preselected = cutIds ? new Set(cutIds) : null;
+    const cuts = destination === 'completed' && preselected
+      ? allCuts.filter(cut => preselected.has(cut.id))
+      : allCuts;
     const destinationField = document.createElement('select');
     destinationField.id = 'batch-move-destination-' + Math.random().toString(36).slice(2);
     destinationField.className = 'input-field';
