@@ -505,12 +505,14 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     show('Move pieces');
     const cuts = members(id, source);
     const destinationField = document.createElement('select');
+    destinationField.id = 'batch-move-destination-' + Math.random().toString(36).slice(2);
     destinationField.className = 'input-field';
     destinationField.setAttribute('aria-label', 'Destination chamber');
     if (!destination) destinationField.append(new Option('Choose a chamber', ''));
     for (const [zone, label] of Object.entries(chambers)) if (zone !== source) destinationField.append(new Option(label, zone));
     destinationField.value = destination;
     body.append(destinationField);
+    if (window.bindChoicePicker) window.bindChoicePicker(destinationField.id, 'Destination chamber');
     const options = document.createElement('div');
     options.className = 'batch-move-options';
     body.append(options);
@@ -549,6 +551,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       options.replaceChildren();
       const dest = destinationField.value;
       const mode = document.createElement('select');
+      mode.id = 'batch-move-mode-' + Math.random().toString(36).slice(2);
       mode.className = 'input-field';
       mode.setAttribute('aria-label', 'EQ mode');
       mode.append(new Option('Mid-cure EQ', 'eq_mid_cure'), new Option('Post-cure EQ', 'eq_post_cure'));
@@ -563,6 +566,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       time.input.required = true;
       if (dest === 'fridge') options.append(mode, date.wrapper);
       if (dest === 'curing' || dest === 'fermentation') options.append(date.wrapper);
+      if (window.bindChoicePicker && !document.getElementById(mode.id + '-trigger')) window.bindChoicePicker(mode.id, 'EQ mode');
       if (dest === 'fermentation') options.append(hours.wrapper, time.wrapper);
       const list = document.createElement('div');
       options.append(list);
