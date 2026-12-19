@@ -63,7 +63,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-2';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-91';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-92';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -2900,7 +2900,7 @@ function closeConfirmModal(result = false) {
 }
 
 const COMPLETE_TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>';
-const SCALE_SVG = '<img src="./scale-icon.jpg" alt="" style="height:16px;width:auto;vertical-align:middle;" />';
+const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="1" width="20" height="4" rx="2"/><line x1="12" y1="5" x2="12" y2="8"/><rect x="9" y="8" width="6" height="2" rx="1"/><path d="M4 10 Q3 10 2 12 L2 20 Q2 22 4 22 L20 22 Q22 22 22 20 L22 12 Q21 10 20 10 Z"/><circle cx="12" cy="16" r="5.5"/><line x1="12" y1="10.5" x2="12" y2="12"/><line x1="12" y1="20" x2="12" y2="21.5"/><line x1="6.5" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="17.5" y2="16"/><line x1="8.1" y1="12.1" x2="9.2" y2="13.2"/><line x1="15.9" y1="12.1" x2="14.8" y2="13.2"/><line x1="8.1" y1="19.9" x2="9.2" y2="18.8"/><line x1="15.9" y1="19.9" x2="14.8" y2="18.8"/><circle cx="12" cy="16" r="0.8" fill="currentColor" stroke="none"/><line x1="12" y1="16" x2="15.5" y2="12.5"/></svg>';
 const HANG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M12 12a5 5 0 1 0 5 5"/><path d="M9 3h6"/></svg>';
 const MOVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>';
 const ROTATE_CCW_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/></svg>';
