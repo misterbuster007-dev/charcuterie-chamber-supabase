@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-54';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-55';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -843,23 +843,36 @@ function renderWorkshop() {
     return 'btn-secondary';
   }
 
-  const featured = due[0];
   const name = state.session?.user?.user_metadata?.name || state.session?.user?.email?.split('@')[0] || 'Guest';
-  const featuredDim = due[0] ? computeVisualDimensions(due[0]) : null;
+  const groups = [];
+  const groupMap = new Map();
+  for (const cut of due) {
+    const batchId = cut.batch_id || cut.id;
+    const action = workshopActionKey(cut);
+    const key = batchId + '|' + cut.zone + '|' + action;
+    if (!groupMap.has(key)) {
+      groupMap.set(key, { batchId, zone: cut.zone, action, cuts: [] });
+      groups.push(groupMap.get(key));
+    }
+    groupMap.get(key).cuts.push(cut);
+  }
+  const featuredGroup = groups[0] || null;
+  const featured = featuredGroup ? featuredGroup.cuts[0] : null;
+  const featuredDim = featured ? computeVisualDimensions(featured) : null;
   grid.innerHTML = `
     <div class="workshop-view">
       <div class="workshop-welcome">Welcome, ${escapeCardName(name)}</div>
       <div class="workshop-sub">${due.length} cuts need attention today</div>
-      ${featured ? `<div class="workshop-featured" data-cut-id="${featured.id}" data-action="open">
+      ${featuredGroup ? `<div class="workshop-featured" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-action="${featuredGroup.batchId === featured.id ? 'open' : 'batch'}">
         <div>
-          <div class="name">${escapeCardName(featured.name)}</div>
+          <div class="name">${escapeCardName(featured.batch_name || featured.name)}${featuredGroup.cuts.length > 1 ? ' · ' + featuredGroup.cuts.length + ' pieces' : ''}</div>
           <div class="meta">${escapeCardName(workshopZoneLabel(featured))}</div>
           <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
-          <button class="action ${workshopActionClass(workshopActionKey(featured))}" type="button" data-cut-id="${featured.id}" data-workshop-action="${workshopActionKey(featured)}">${workshopActionIcon(workshopActionKey(featured))}<span>${escapeCardName(workshopActionLabel(featured))}</span></button>
+          <button class="action ${workshopActionClass(featuredGroup.action)}" type="button" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-workshop-action="${featuredGroup.action}">${workshopActionIcon(featuredGroup.action)}<span>${escapeCardName(workshopActionLabel(featured))}</span></button>
         </div>
         <div class="art">${featuredDim ? renderCutArtwork(featuredDim.artwork, featuredDim.widthPx, featuredDim.heightPx) : ''}</div>
       </div>` : ''}
-      ${due.slice(1).map((c) => { const d = computeVisualDimensions(c); const k = workshopActionKey(c); return `<div class="workshop-small" data-cut-id="${c.id}" data-action="open"><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.name)}</div><div class="meta">${escapeCardName(workshopZoneLabel(c))}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${escapeCardName(workshopActionLabel(c))}</span></button></div>`; }).join('')}
+      ${groups.slice(1).map((g) => { const c = g.cuts[0]; const d = computeVisualDimensions(c); const k = g.action; const isBatch = g.batchId !== c.id || g.cuts.length > 1; return `<div class="workshop-small" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-action="${isBatch ? 'batch' : 'open'}" ${isBatch ? '' : 'data-cut-id="' + c.id + '"'}><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.batch_name || c.name)}${g.cuts.length > 1 ? ' · ' + g.cuts.length + ' pieces' : ''}</div><div class="meta">${escapeCardName(workshopZoneLabel(c))}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${escapeCardName(workshopActionLabel(c))}</span></button></div>`; }).join('')}
     </div>
   `;
   grid.querySelectorAll('[data-action="open"]').forEach((el) => {
@@ -883,13 +896,26 @@ function renderWorkshop() {
       openInspectorSheet();
     });
   });
+  grid.querySelectorAll('[data-action="batch"]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const batchId = el.getAttribute('data-batch-id');
+      const zone = el.getAttribute('data-zone');
+      if (batchId && batchView) batchView.open(batchId, zone || undefined);
+    });
+  });
   grid.querySelectorAll('[data-workshop-action]').forEach((el) => {
     el.addEventListener('click', (event) => {
       event.stopPropagation();
       const cutId = el.getAttribute('data-cut-id');
-      const cut = state.cuts.find((c) => c.id === cutId);
+      const batchId = el.getAttribute('data-batch-id');
+      const zone = el.getAttribute('data-zone');
+      const cut = state.cuts.find((c) => c.id === cutId) || state.cuts.find((c) => c.batch_id === batchId);
       if (!cut) return;
       const action = el.getAttribute('data-workshop-action');
+      if (batchId && cut.batch_id) {
+        if (batchView) batchView.open(batchId, zone || cut.zone);
+        return;
+      }
       if (action === 'weigh') window.workshopWeighIn?.(cutId);
       else if (action === 'hang' || action === 'return') window.workshopPrepHang?.(cutId, 'curing');
       else if (action === 'complete') window.workshopComplete?.(cutId);
