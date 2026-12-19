@@ -3041,6 +3041,11 @@ input, textarea, select, [contenteditable="true"] {
 }
 .home-assistant-tutorial ol { padding-inline-start: 20px; margin-block: 4px 8px; }
 .home-assistant-tutorial li + li { margin-block-start: 7px; }
+.home-assistant-tutorial .sheet-meta {
+  font: inherit;
+  line-height: 1.45;
+}
+.home-assistant-tutorial details { margin-block-start: 8px; }
 
 .today-page {
   position: fixed;

@@ -944,15 +944,21 @@
     <div id="chamber-settings-connect" class="stack-gap hidden">
     <form id="chamber-settings-pairing" class="stack-gap">
       <p id="chamber-settings-connection" class="sheet-meta"></p>
-      <a class="btn-secondary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=misterbuster007-dev&amp;repository=curing-chamber-bridge&amp;category=integration" target="_blank" rel="noopener noreferrer">Install in Home Assistant Marketplace</a>
       <details class="home-assistant-tutorial">
-        <summary>Setup tutorial</summary>
+        <summary>Home Assistant setup</summary>
         <ol class="sheet-meta">
-          <li>Open the Marketplace link and enter your local or Tailscale Home Assistant address if prompted.</li>
-          <li>Approve adding the custom repository and install Curing Chamber Bridge. Marketplace may ask you to connect GitHub.</li>
-          <li>Generate a pairing code below. In Home Assistant, go to Settings → Devices &amp; services → Add integration → Curing Chamber Bridge and enter the code.</li>
-          <li>Return here to choose your sensors.</li>
+          <li>In Home Assistant, search HACS or Marketplace for <strong>Charcuterie Hub Bridge</strong>. Download it and restart Home Assistant.</li>
+          <li>Tap <strong>Connect Home Assistant</strong> below to generate a one-time pairing code.</li>
+          <li>Tap <strong>Open integration setup</strong> and enter the code in Home Assistant.</li>
+          <li>Return here, choose your chamber sensors, and tap <strong>Save sensors</strong>.</li>
         </ol>
+        <details>
+          <summary>Other installation options</summary>
+          <p class="sheet-meta">If the integration is missing, refresh HACS or Marketplace. You can also add the integration repository manually.</p>
+          <a class="btn-secondary" href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=misterbuster007-dev&amp;repository=curing-chamber-bridge&amp;category=integration" target="_blank" rel="noopener noreferrer">Open integration repository</a>
+          <p class="sheet-meta">On Home Assistant OS, you can install the Supervisor add-on instead. Confirm adding the repository, install and start Curing Chamber Bridge, then paste the pairing code into its Web UI.</p>
+          <a class="btn-secondary" href="https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fmisterbuster007-dev%2Fcharcuterie-chamber-supabase" target="_blank" rel="noopener noreferrer">Add HAOS repository</a>
+        </details>
       </details>
       <label class="field-label">New Home Assistant connection name (optional)
         <input id="chamber-settings-pair-name" class="input-field" type="text" maxlength="60" placeholder="e.g. Basement">
@@ -964,7 +970,7 @@
           <input id="chamber-settings-code" class="input-field mono" type="text" readonly autocomplete="off" spellcheck="false">
         </label>
         <button id="chamber-settings-copy" type="button" class="btn-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H8a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6z"/><path d="M4 7v12a2 2 0 0 0 2 2h9"/></svg>Copy code</button>
-        <p class="sheet-meta">In Home Assistant, open Curing Chamber Telemetry Bridge setup and paste this code. Then return here to choose your sensors.</p>
+        <p class="sheet-meta">Paste this code into Charcuterie Hub Bridge in Home Assistant, then return here to choose your sensors.</p>
         <a class="btn-secondary" href="https://my.home-assistant.io/redirect/config_flow_start/?domain=curing_chamber_bridge" target="_blank" rel="noopener noreferrer">Open integration setup</a>
         <details>
           <summary>Using an existing bridge?</summary>
