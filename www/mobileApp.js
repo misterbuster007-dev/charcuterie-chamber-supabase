@@ -63,7 +63,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-2';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-97';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-98';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -1462,9 +1462,12 @@ function renderInspectorSheet() {
       + (mid && metrics.estFinishDate && metrics.remainingGrams > 0 ? detail('Estimated finish', calendar(metrics.estFinishDate)) : roughStageFinish);
     bindInspectorTiming(metricsBox, '.inspector-progress-stats > div', 'Adjust EQ due date', () =>
       openStageTiming(cut, { dateOnly: true, start, end }));
-    if (!cut.eq_only) {
+    if (!cut.eq_only && !post) {
       prep.classList.remove('hidden');
-      prep.innerHTML = ROTATE_CCW_SVG + 'Return cut';
+      if (mid) prep.innerHTML = ROTATE_CCW_SVG + 'Return cut';
+      else prep.innerHTML = HANG_SVG + 'Hang cut';
+    } else {
+      prep.classList.add('hidden');
     }
   } else if (ferment) {
     const timing = fermentationTiming;
