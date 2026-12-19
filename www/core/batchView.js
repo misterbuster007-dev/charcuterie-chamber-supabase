@@ -566,7 +566,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       time.input.required = true;
       if (dest === 'fridge') options.append(mode, date.wrapper);
       if (dest === 'curing' || dest === 'fermentation') options.append(date.wrapper);
-      if (window.bindChoicePicker && !document.getElementById(mode.id + '-trigger')) window.bindChoicePicker(mode.id, 'EQ mode');
+      if (dest === 'fridge' && window.bindChoicePicker && !document.getElementById(mode.id + '-trigger')) window.bindChoicePicker(mode.id, 'EQ mode');
       if (dest === 'fermentation') options.append(hours.wrapper, time.wrapper);
       const list = document.createElement('div');
       options.append(list);
@@ -588,7 +588,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
           const reached = dest === 'completed' && completedTargetReached(cut, source);
           const detail = movePieceDetail(cut, source);
           const eligible = dest === 'completed' ? reached : !reason;
-          const row = checkbox(cut, reason, eligible, detail);
+          const row = checkbox(cut, reason, eligible, detail, reached);
           row.eligible = eligible;
           row.check.addEventListener('change', updateCount);
           list.append(row.label);
