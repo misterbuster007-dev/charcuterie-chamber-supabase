@@ -191,7 +191,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     if (batchSecondaryActions) batchSecondaryActions.open = false;
     const all = members(id);
     const cuts = members(id, zone);
-    show(all[0]?.batch_name || 'Batch');
+    show(all[0]?.batch_name || 'Group');
     if (batchSecondaryActions) batchSecondaryActions.style.display = all.length ? '' : 'none';
     if (subtitle) {
       const chamberLabels = { fridge: 'EQ Fridge', fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
@@ -222,7 +222,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       list.append(item);
     }
     body.append(list);
-    if (cuts.some(cut => zoneOf(cut) === 'curing')) actions.append(button('Log batch weigh-in', () => weigh(id, zone), true, SCALE_SVG));
+    if (cuts.some(cut => zoneOf(cut) === 'curing')) actions.append(button('Log weigh-in', () => weigh(id, zone), true, SCALE_SVG));
     if (zone && cuts.length) {
       const moveBtn = button('Move pieces', () => move(id, zone));
       moveBtn.innerHTML = MOVE_PIECES_SVG + moveBtn.textContent;
@@ -252,7 +252,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       const labels = [
         ...(local.length ? [['chamber', `This chamber · ${deletionChambers[zone]} (${local.length})`]] : []),
         ['selected', 'Choose pieces'],
-        ['batch', `Entire batch (${all.length})`],
+        ['batch', `All pieces (${all.length})`],
       ];
 
       function showSelection() {
@@ -316,7 +316,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         const across = views.size > 1 ? ` across ${views.size} chamber views` : '';
         const where = zoneFilter ? ` from ${deletionChambers[zoneFilter]} in ${batchName}` : ` from ${batchName}${across}`;
         const selection = scope === 'selected' ? 'selected ' : '';
-        show(scope === 'batch' ? 'Delete entire batch?' : 'Delete pieces?');
+        show(scope === 'batch' ? 'Delete all pieces?' : 'Delete pieces?');
         const message = document.createElement('p');
         message.textContent = `Delete ${cuts.length} ${selection}${noun}${where}, including their weight histories? This cannot be undone.`;
         body.append(message);
@@ -359,7 +359,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     inMain = false;
     mainView = null;
     previousView = null;
-    show('Log batch weigh-in');
+    show('Log weigh-in');
     const date = field('Weigh-in date', 'date', todayIsoDate());
     body.append(date.wrapper);
     const weights = members(id, zone).filter(cut => zoneOf(cut) === 'curing' && (!cutIds || cutIds.includes(cut.id))).map(cut => {
@@ -410,7 +410,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
 
   function edit(id, zone) {
     inMain = false;
-    show('Edit batch');
+    show('Edit');
     const all = members(id);
     const name = field('Batch name', 'text', all[0]?.batch_name);
     body.append(name.wrapper);
@@ -535,7 +535,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
 
   function membership(id, zone) {
     inMain = false;
-    show(id ? 'Batch membership' : 'Group into batch');
+    show(id ? 'Membership' : 'Group');
     const newBatchId = id || crypto.randomUUID();
     const name = id ? null : field('Batch name', 'text');
     if (name) body.append(name.wrapper);
@@ -601,7 +601,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       host.append(availSection);
     }
     render();
-    actions.append(button('Save batch', () => save(async () => {
+    actions.append(button('Save', () => save(async () => {
       if (id) {
         for (const cut of candidateCuts()) {
           const nowIn = selectedIds.has(cut.id);
@@ -615,7 +615,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       }
       await refresh();
       dialog.close();
-      notify('Batch saved.');
+      notify('Saved.');
     }), true, SAVE_SVG));
   }
 
@@ -794,11 +794,11 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     inMain = false;
     const batch = members(id, zone)[0];
     if (!batch || cut.batch_id || busy) return;
-    show('Add piece to batch?');
+    show('Add piece?');
     const message = document.createElement('p');
-    message.textContent = `Add ${cut.name} to ${batch.batch_name || 'this batch'}?`;
+    message.textContent = `Add ${cut.name} to ${batch.batch_name || 'this group'}?`;
     body.append(message);
-    actions.append(button('Cancel', () => open(id, zone)), button('Add to batch', () => save(async () => {
+    actions.append(button('Cancel', () => open(id, zone)), button('Add', () => save(async () => {
       await setCutBatch(cut.id, id);
       dialog.close();
       try { await refresh(); }
