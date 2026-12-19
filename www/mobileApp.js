@@ -4793,11 +4793,19 @@ async function syncAuthScreen(session) {
   state.session = session;
   notifications?.setUser(session?.user?.id || null);
   chamberSettings?.setUser(session?.user?.id || null);
-  import('./core/pushNotifications.js?v=push-fix-3').then(m => m.registerPushToken(session?.user?.id || null)).catch(() => {});
+  import('./core/pushNotifications.js?v=push-fix-4').then(m => m.registerPushToken(session?.user?.id || null)).catch(() => {});
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
 
   if (!session) {
+    try {
+      const capacitor = window.Capacitor;
+      if (capacitor?.getPlatform?.() === 'android' && capacitor.isPluginAvailable?.('LocalNotifications')) {
+        const plugin = capacitor.Plugins.LocalNotifications;
+        const { notifications } = await plugin.getPending();
+        if (notifications?.length) await plugin.cancel({ notifications: notifications.map(n => ({ id: n.id })) });
+      }
+    } catch (_) { /* best effort */ }
     recipeTools?.signOut();
     document.getElementById('workspace-export-status').textContent = '';
     document.getElementById('account-menu').close();
