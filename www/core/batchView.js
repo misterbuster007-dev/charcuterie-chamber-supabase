@@ -550,6 +550,16 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         row.weight.disabled = !row.check.checked;
         row.weight.closest('label').hidden = !row.check.checked;
       }
+      for (const row of rows) {
+        if (row.targetMin) {
+          row.targetMin.disabled = !row.check.checked;
+          row.targetMin.closest('label').hidden = !row.check.checked;
+        }
+        if (row.targetMax) {
+          row.targetMax.disabled = !row.check.checked;
+          row.targetMax.closest('label').hidden = !row.check.checked;
+        }
+      }
       syncSelectAll();
     }
     function setup() {
@@ -607,6 +617,19 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
             weight.input.required = true;
             row.weight = weight.input;
             list.append(weight.wrapper);
+            if (dest === 'curing' && !isCuringReturn(cut)) {
+              const minTarget = field(`${batchPieceLabel(cut)} · Target min loss (%)`, 'number', String(cut.target_min_pct || 30));
+              const maxTarget = field(`${batchPieceLabel(cut)} · Target max loss (%)`, 'number', String(cut.target_max_pct || 35));
+              for (const t of [minTarget, maxTarget]) {
+                t.input.min = '0';
+                t.input.max = '99';
+                t.input.step = '0.1';
+                t.input.required = true;
+              }
+              row.targetMin = minTarget.input;
+              row.targetMax = maxTarget.input;
+              list.append(minTarget.wrapper, maxTarget.wrapper);
+            }
           }
           return row;
         });
@@ -643,7 +666,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         updateCount();
       }
       mode.addEventListener('change', populate);
-      buildMove = ({ cut, weight }) => {
+      buildMove = ({ cut, weight, targetMin, targetMax }) => {
         if (dest === 'completed') return { cut, destination: dest };
         if (dest === 'fridge') {
           if (date.input.value < todayIsoDate()) throw new Error('The EQ due date must be today or later.');
@@ -651,7 +674,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         }
         return {
           cut, destination: dest, hangWeightG: weight?.value, hangDate: date.input.value,
-          targetMinPct: cut.target_min_pct, targetMaxPct: cut.target_max_pct,
+          targetMinPct: targetMin ? Number(targetMin.value) : (cut.target_min_pct || 30),
+          targetMaxPct: targetMax ? Number(targetMax.value) : (cut.target_max_pct || 35),
           fermentationTargetHours: Number(hours.input.value), fermentationStartTime: time.input.value,
         };
       };
