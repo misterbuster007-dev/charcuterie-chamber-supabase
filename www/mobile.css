@@ -13,7 +13,7 @@
   --sky: #38bdf8;
   --chamber-temperature: #c3f56a;
   --emerald: #34d399;
-  --rose: #fb7185;
+  --rose: #f87171;
   --teal: #5eead4;
   --add-button-size: 44px;
   --add-button-ink: #0b1120;
@@ -35,7 +35,7 @@
   --sky: #086c9a;
   --chamber-temperature: #377519;
   --emerald: #087754;
-  --rose: #a52c46;
+  --rose: #dc2626;
   --teal: #087168;
   --add-button-ink: #0b1120;
 }
@@ -1626,7 +1626,7 @@ body.is-dragging-cut .edge-guide {
 .workshop-archive-overlay.is-open { opacity: 1; pointer-events: auto; }
 .workshop-archive-overlay .archive-panel { width: 100%; height: 100%; background: var(--bg-canvas); padding: 0 12px 24px; overflow-y: auto; transform: translateY(100%); transition: transform .25s ease; }
 
-.workshop-archive-overlay .modal-head { margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; padding-top: 10px; }
+.workshop-archive-overlay .modal-head { position: sticky; top: 0; z-index: 2; margin-left: -12px; margin-right: -12px; padding-left: 12px; padding-right: 12px; padding-top: 10px; padding-bottom: 6px; background: var(--bg-canvas); }
 .workshop-archive-bar { flex-shrink: 0; padding: 0 14px; background: var(--bg-canvas); }
 .workshop-archive-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 60px; border: 1px solid var(--border); border-bottom: 0; background: var(--bg-surface); color: var(--ink); border-radius: 16px 16px 0 0; padding: 12px; font-size: 15px; font-weight: 700; cursor: pointer; }
 .workshop-archive-btn .archive-arrow { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -2368,6 +2368,12 @@ button.cut-log-event { cursor: pointer; }
   flex: none;
 }
 
+.btn-danger svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
 .btn-scale {
   display: inline-flex;
   align-items: center;
@@ -2771,6 +2777,9 @@ body.is-dragging-cut .drag-trash-zone {
   border-radius: 50%;
   background: var(--amber);
   color: var(--add-button-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 29px;
   font-weight: 700;
   line-height: 1;

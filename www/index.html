@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=workshop-43" />
+  <link rel="stylesheet" href="./mobile.css?v=workshop-44" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -177,7 +177,7 @@
 
       <div class="action-grid inspector-primary">
         <button id="btn-sheet-move-chamber" type="button" class="btn-secondary hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4"/></svg><span>Move chamber</span></button>
-        <button id="btn-sheet-prep-hang" type="button" class="btn-primary hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4"/><path d="M8 7h8"/><path d="M10 7v11a2 2 0 0 0 4 0V7"/><path d="M6 21h12"/></svg><span>Hang cut</span></button>
+        <button id="btn-sheet-prep-hang" type="button" class="btn-primary hidden"><span>Hang cut</span></button>
         <button id="btn-sheet-pull-complete" type="button" class="btn-emerald btn-tick">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>
           <span>Complete cut</span>
@@ -187,7 +187,7 @@
         <button id="btn-sheet-open-batch" type="button" class="btn-secondary hidden">View batch</button>
         <button id="btn-sheet-log-ph" type="button" class="btn-secondary hidden">Log pH</button>
         <button id="btn-sheet-edit-cut" type="button" class="btn-secondary">Edit cut</button>
-        <button id="btn-sheet-delete-cut" type="button" class="btn-danger">Delete cut</button>
+        <button id="btn-sheet-delete-cut" type="button" class="btn-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Delete cut</button>
       </div>
       <!-- Weight History List -->
       <div class="card-box">
@@ -592,7 +592,7 @@
     </section>
     <section class="account-section account-danger" aria-labelledby="account-close-title">
       <h3 id="account-close-title">Close account</h3>
-      <button id="btn-delete-account" type="button" class="btn-danger">Delete account…</button>
+      <button id="btn-delete-account" type="button" class="btn-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Delete account…</button>
       <button id="btn-sign-out" type="button" class="btn-secondary">Sign out</button>
     </section>
   </dialog>
@@ -639,7 +639,7 @@
     <p id="delete-account-status" class="sheet-meta" role="status"></p>
     <div class="modal-footer">
       <button id="delete-account-cancel" type="button" class="btn-secondary">Cancel</button>
-      <button id="delete-account-confirm" type="button" class="btn-danger" disabled>Delete account</button>
+      <button id="delete-account-confirm" type="button" class="btn-danger" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Delete account</button>
     </div>
   </dialog>
 
@@ -743,7 +743,7 @@
       <button id="recipe-add-ingredient" type="button" class="btn-secondary">Add ingredient</button>
       <p id="recipe-editor-status" class="sheet-meta" role="status"></p>
       <div class="recipe-actions">
-        <button id="recipe-delete" type="button" class="btn-danger" hidden>Delete recipe</button>
+        <button id="recipe-delete" type="button" class="btn-danger" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Delete recipe</button>
         <button id="recipe-save" class="btn-primary">Save recipe</button>
       </div>
     </form>
@@ -852,7 +852,7 @@
     <div id="batch-actions" class="action-grid"></div>
     <div id="batch-secondary-actions" class="action-grid">
       <button id="btn-batch-edit" type="button" class="btn-secondary">Edit batch</button>
-      <button id="btn-batch-delete" type="button" class="btn-danger">Delete pieces</button>
+      <button id="btn-batch-delete" type="button" class="btn-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Delete pieces</button>
     </div>
   </dialog>
 
@@ -990,7 +990,7 @@
       <button id="chamber-settings-link" class="btn-primary">Save sensors</button>
     </form>
     <button id="chamber-settings-disconnect" type="button" class="btn-secondary" hidden>Disconnect feed</button>
-    <button id="chamber-settings-remove-connection" type="button" class="btn-danger" hidden>Remove selected connection</button>
+    <button id="chamber-settings-remove-connection" type="button" class="btn-danger" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Remove selected connection</button>
     <p id="chamber-settings-status" class="sheet-meta" role="status"></p>
     </div>
     </div>
@@ -1145,7 +1145,7 @@
         <p id="sheet-last-weigh-in" class="sheet-meta"></p>
         </div>
         <button id="sheet-save-weigh-in" type="submit" class="btn-primary w-full">Save weigh-in</button>
-        <button id="sheet-delete-weigh-in" type="button" class="btn-danger" hidden>Delete weigh-in</button>
+        <button id="sheet-delete-weigh-in" type="button" class="btn-danger" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Delete weigh-in</button>
       </form>
 </dialog>
   <dialog id="history-date-dialog" class="app-dialog" aria-labelledby="history-date-title">
@@ -1176,7 +1176,7 @@
         <label class="field-label">Entered EQ<input id="eq-rest-start" class="input-field" type="date" required></label>
         <label class="field-label">Returned to curing<input id="eq-rest-return" class="input-field" type="date" required></label>
         <button class="btn-primary">Save EQ rest</button>
-        <button id="eq-rest-delete" type="button" class="btn-danger">Delete EQ rest</button>
+        <button id="eq-rest-delete" type="button" class="btn-danger"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>Delete EQ rest</button>
       </fieldset>
     </form>
   </dialog>
@@ -1205,6 +1205,6 @@
       <button class="btn-primary">Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=workshop-43"></script>
+  <script type="module" src="./mobileApp.js?v=workshop-44"></script>
 </body>
 </html>

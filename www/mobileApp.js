@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=batch-mode-38';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-44';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -109,6 +109,8 @@ const state = {
   edgeDir: 0,
   toastTimer: null,
   sheetCloseTimer: null,
+  workshopScrollTop: 0,
+  archiveOpenBehindInspector: false,
   addModalCloseTimer: null,
 };
 
@@ -831,7 +833,6 @@ function renderWorkshop() {
   function workshopActionIcon(key) {
     if (key === 'complete') return COMPLETE_TICK_SVG;
     if (key === 'weigh') return SCALE_SVG;
-    if (key === 'hang' || key === 'return') return HANG_SVG;
     return '';
   }
   function workshopActionClass(key) {
@@ -960,7 +961,6 @@ function openWorkshopArchive() {
             ${renderCompletedWeights(startWeight, w, weightChange)}
           </div>`;
         item.addEventListener('click', () => {
-          closeWorkshopArchive();
           state.selectedCutId = cut.id;
           openInspectorSheet();
         });
@@ -974,10 +974,15 @@ function openWorkshopArchive() {
   void overlay.offsetWidth;
   overlay.classList.add('is-open');
 }
-function closeWorkshopArchive() {
+function closeWorkshopArchive(immediate = false) {
   const overlay = document.getElementById('workshop-archive-overlay');
   if (!overlay) return;
   overlay.classList.remove('is-open');
+  if (immediate) {
+    overlay.classList.add('hidden');
+    overlay.style.top = '';
+    return;
+  }
   setTimeout(() => { overlay.classList.add('hidden'); overlay.style.top = ''; }, 250);
 }
 
@@ -1586,6 +1591,12 @@ function openInspectorSheet() {
   const sheet = document.getElementById('inspector-sheet');
   const panel = sheet?.querySelector('.sheet-panel');
   if (!sheet || !panel) return;
+  const archive = document.getElementById('workshop-archive-overlay');
+  const archiveOpen = archive && !archive.classList.contains('hidden') && archive.classList.contains('is-open');
+  if (archiveOpen) { sheet.style.zIndex = '90'; state.archiveOpenBehindInspector = true; }
+  else { sheet.style.zIndex = ''; state.archiveOpenBehindInspector = false; }
+  const main = document.getElementById('chamber-scroll-area');
+  if (main) state.workshopScrollTop = main.scrollTop;
   panel.style.transform = '';
   panel.scrollTop = 0;
   state.sheetSwipe = null;
@@ -1623,6 +1634,9 @@ function closeInspectorSheet(animated = true) {
   if (!animated) {
     sheet.classList.remove('is-rising', 'is-closing');
     sheet.classList.add('hidden');
+    sheet.style.zIndex = '';
+    const main = document.getElementById('chamber-scroll-area');
+    if (main && state.workshopScrollTop != null) main.scrollTop = state.workshopScrollTop;
     return;
   }
 
@@ -1632,6 +1646,9 @@ function closeInspectorSheet(animated = true) {
     sheet.classList.remove('is-closing');
     sheet.classList.add('hidden');
     if (panel) panel.style.transform = '';
+    sheet.style.zIndex = '';
+    const main = document.getElementById('chamber-scroll-area');
+    if (main && state.workshopScrollTop != null) main.scrollTop = state.workshopScrollTop;
   }, 210);
 }
 
