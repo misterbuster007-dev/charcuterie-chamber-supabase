@@ -5,6 +5,7 @@ import { readBatchDeletion, deleteConfirmedBatchCuts } from './batchDeletion.js?
 
 const chambers = { fridge: 'EQ Fridge', fermentation: 'Fermentation', curing: 'Curing', completed: 'Completed' };
 const MOVE_PIECES_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>';
+const SAVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>';
 const deletionChambers = { ...chambers, fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
 const zoneOf = cut => cut.status === 'completed' ? 'completed' : cut.zone;
 const pieceNumber = cut => Number(cut.batch_piece_number) || Infinity;
@@ -84,11 +85,11 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
   let previousView = null;
   const members = (id, zone) => getCuts().filter(cut => cut.batch_id === id && (!zone || zoneOf(cut) === zone)).sort(byPieceNumber);
 
-  function button(label, click, primary = false) {
+  function button(label, click, primary = false, icon = '') {
     const node = document.createElement('button');
     node.type = 'button';
     node.className = primary ? 'btn-primary' : 'btn-secondary';
-    node.textContent = label;
+    node.innerHTML = icon ? (icon + label) : label;
     node.addEventListener('click', click);
     return node;
   }
@@ -394,11 +395,12 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       });
       open(id, zone);
       notify(`Saved ${values.length} weigh-in${values.length === 1 ? '' : 's'}.`);
-    }), true);
+    }), true, SAVE_SVG);
+    submit.innerHTML = SAVE_SVG + 'Save weigh-ins';
     function updateCount() {
       const count = weights.filter(row => row.input.value !== '').length;
       submit.disabled = count === 0;
-      submit.textContent = count ? `Save ${count} weigh-in${count === 1 ? '' : 's'}` : 'Save weigh-ins';
+      submit.innerHTML = (count ? `${SAVE_SVG}Save ${count} weigh-in${count === 1 ? '' : 's'}` : `${SAVE_SVG}Save weigh-ins`);
     }
     weights.forEach(row => row.input.addEventListener('input', updateCount));
     updateCount();
@@ -447,7 +449,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       if (changeTarget || changeHours) await updateBatchCutSettings(id, selected.map(({ cut }) => cut.id), patch, zone);
       await refresh();
       open(id, zone);
-    }), true), button('Change membership', () => membership(id, zone)));
+    }), true, SAVE_SVG), button('Change membership', () => membership(id, zone), false, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>'));
   }
 
   function checkbox(cut, reason = '', checked = true, detail = '') {
@@ -504,7 +506,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       await refresh();
       dialog.close();
       notify('Batch saved.');
-    }), true));
+    }), true, SAVE_SVG));
   }
 
   function move(id, source, destination = '', cutIds = null) {

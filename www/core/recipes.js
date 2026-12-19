@@ -199,7 +199,9 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
       detail.textContent = `${zones[recipe.starting_zone]} · ${recipe.ingredients.length} ingredients`;
       const actions = document.createElement('div');
       actions.className = 'recipe-actions';
-      actions.append(button('Open recipe', () => openDetail(recipe), 'btn-primary'),
+      const openRecipeBtn = button('Open recipe', () => openDetail(recipe), 'btn-primary');
+      openRecipeBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>Open recipe';
+      actions.append(openRecipeBtn,
         button('Edit', () => openEditor(recipe)));
       card.append(title, detail, actions);
       recipeList.append(card);
