@@ -13,6 +13,8 @@ import {
   fetchWorkspaceData,
   createCut,
   updateCut,
+  canRevertCuringToFridgeEq,
+  revertCuringCutToFridgeEq,
   deleteCut,
   addWeightLog,
   updateWeightLog,
@@ -22,7 +24,7 @@ import {
   completeCut,
   createCutBatch,
   correctCutHistoryDate,
-} from './core/api.js?v=account-guest-3';
+} from './core/api.js?v=revert-eq-1';
 import {
   pad2,
   formatShortSlashedDate,
@@ -61,7 +63,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-63';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-64';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -3999,6 +4001,7 @@ function bindUIEvents() {
   const historyDateDetails = document.getElementById('history-date-details');
   const historyDateEdit = document.getElementById('history-date-edit');
   const historyDateError = document.getElementById('history-date-error');
+  const historyDateRevert = document.getElementById('history-date-revert');
   let dateSelection;
   bindDialogBackdrop(historyDateDialog);
   document.getElementById('history-date-close').onclick = () => historyDateDialog.close();
@@ -4008,7 +4011,31 @@ function bindUIEvents() {
     historyDateFields.disabled = !editing;
     historyDateDetails.hidden = editing;
     historyDateEdit.hidden = editing;
+    const canRevert = Boolean(editing && dateSelection && dateSelection.stageIndex == null
+      && canRevertCuringToFridgeEq(dateSelection.cut));
+    if (historyDateRevert) historyDateRevert.hidden = !canRevert;
   }
+  if (historyDateRevert) historyDateRevert.onclick = async () => {
+    if (!dateSelection) return;
+    const { cut } = dateSelection;
+    historyDateRevert.disabled = true;
+    try {
+      const confirmed = await openConfirmModal({
+        title: 'Revert to EQ fridge?',
+        message: 'This moves the cut back to the EQ fridge and removes its first hang entry. Only do this if the move was a mistake.',
+        confirmLabel: 'Revert to EQ',
+      });
+      if (!confirmed) return;
+      await revertCuringCutToFridgeEq(cut, state.chambers);
+      if (historyDateDialog.open) historyDateDialog.close();
+      await refreshWorkspace();
+      showToast('Cut reverted to EQ fridge.');
+    } catch (error) {
+      historyDateError.textContent = error.message || 'Could not revert this cut.';
+    } finally {
+      historyDateRevert.disabled = false;
+    }
+  };
   historyDateEdit.onclick = () => setHistoryDateEditing(true);
   document.getElementById('history-date-form').onsubmit = async event => {
     event.preventDefault();

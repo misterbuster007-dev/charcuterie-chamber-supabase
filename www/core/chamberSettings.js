@@ -1,4 +1,4 @@
-import { updateChamberRanges } from './api.js?v=account-guest-3';
+import { updateChamberRanges } from './api.js?v=revert-eq-1';
 import { supabase } from './supabaseClient.js';
 import { parseChamberRange } from './chamberRanges.js';
 import { bindSensorHistory } from './sensorHistory.js?v=dialog-buttons-1';

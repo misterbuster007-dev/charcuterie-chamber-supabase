@@ -818,6 +818,53 @@ export async function moveBatchCuts(batchId, selections, chambers = []) {
   return data;
 }
 
+export function canRevertCuringToFridgeEq(cut) {
+  if (!cut || cut.batch_id) return false;
+  if (cut.zone !== 'curing' || cut.status !== 'active') return false;
+  const stages = Array.isArray(cut.initial_stages) ? cut.initial_stages : [];
+  if (!stages.some(stage => stage.zone === 'fridge')) return false;
+  const logs = Array.isArray(cut.logs) ? cut.logs : [];
+  return logs.length === 1 && logs[0].note === 'Initial hang weight';
+}
+
+export async function revertCuringCutToFridgeEq(cut, chambers = []) {
+  if (!canRevertCuringToFridgeEq(cut)) throw new Error('This cut cannot be reverted to the EQ fridge.');
+  const userId = await requireUserId();
+  const fridge = chambers.find(chamber => chamber.zone_key === 'fridge');
+  const stages = Array.isArray(cut.initial_stages) ? cut.initial_stages : [];
+  let eqIndex = -1;
+  for (let index = stages.length - 1; index >= 0; index--) {
+    if (stages[index].zone === 'fridge') { eqIndex = index; break; }
+  }
+  const eqStage = stages[eqIndex];
+  const green = Number(eqStage.weight_g) || Number(cut.green_weight_g) || Number(cut.current_weight_g) || 0;
+  const startDate = historyDay(eqStage.started_at) || cut.start_date;
+  const remainingStages = stages.filter((_, index) => index !== eqIndex);
+  await updateCut(cut.id, {
+    chamber_id: fridge?.id || null,
+    stage: 'fridge',
+    zone: 'fridge',
+    status: 'active',
+    sheet_status: 'Fridge Curing',
+    start_date: startDate,
+    chamber_start_date: null,
+    ready_date: cut.ready_date || formatOffsetIsoDate(7),
+    start_weight_g: 0,
+    current_weight_g: green,
+    green_weight_g: green,
+    initial_stages: remainingStages,
+    fermentation_started_at: null,
+    last_fermentation_started_at: remainingStages.some(stage => stage.zone === 'fermentation')
+      ? cut.last_fermentation_started_at : null,
+  }, { expectedUpdatedAt: cut.updated_at ?? null });
+  const hangLog = cut.logs[0];
+  if (hangLog?.id) {
+    const { error } = await supabase.from('weight_logs').delete()
+      .eq('id', hangLog.id).eq('cut_id', cut.id).eq('user_id', userId);
+    if (error) throw error;
+  }
+}
+
 export async function restoreCutToActive(cut, chambers = []) {
   const isFridge = cut.stage === 'fridge' || cut.zone === 'fridge';
   const chamber = chambers.find((c) => c.zone_key === cut.zone);
