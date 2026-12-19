@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-53';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-54';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -110,6 +110,7 @@ const state = {
   toastTimer: null,
   sheetCloseTimer: null,
   workshopScrollTop: 0,
+  savedWorkshopScrollTop: 0,
   archiveOpenBehindInspector: false,
   addModalCloseTimer: null,
 };
@@ -867,9 +868,17 @@ function renderWorkshop() {
       const cut = state.cuts.find((c) => c.id === cutId);
       if (!cut) return;
       const sourceTab = state.activeTab;
+      const grid = document.getElementById('cuts-grid');
+      if (sourceTab === 'workshop' && grid) state.savedWorkshopScrollTop = grid.scrollTop;
       if (cut.status !== 'completed') switchToTabWithDirection(cut.zone);
       state.selectedCutId = cut.id;
-      pushView(() => switchToTabWithDirection(sourceTab));
+      pushView(() => {
+        switchToTabWithDirection(sourceTab);
+        if (sourceTab === 'workshop') {
+          const g = document.getElementById('cuts-grid');
+          if (g) g.scrollTop = state.savedWorkshopScrollTop;
+        }
+      });
       history.pushState({ ...history.state }, '');
       openInspectorSheet();
     });
