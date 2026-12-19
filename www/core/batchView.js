@@ -430,14 +430,64 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       targets.append(summary, lo.wrapper, hi.wrapper);
       body.append(targets);
     } else if (stageEdit) body.append(lo.wrapper, hi.wrapper);
-    const originalMembership = new Set(members(id).map(cut => cut.id));
-    const rows = getCuts().filter(cut => cut.batch_id === id || (!cut.batch_id && (!zone || zoneOf(cut) === zone)))
-      .sort((a, b) => Number(b.batch_id === id) - Number(a.batch_id === id) || (a.batch_id === id ? byPieceNumber(a, b) : 0))
-      .map(cut => checkbox(cut, '', Boolean(cut.batch_id === id)));
-    body.append(...rows.map(row => row.label));
+    const candidateCuts = () => getCuts().filter(cut => cut.batch_id === id || (!cut.batch_id && (!zone || zoneOf(cut) === zone)));
+    const originalMembership = new Set(all.map(cut => cut.id));
+    const selectedIds = new Set(originalMembership);
+    const membershipHost = document.createElement('div');
+    body.append(membershipHost);
+    function renderMembership() {
+      membershipHost.replaceChildren();
+      const candidates = candidateCuts().slice().sort((a, b) => Number(b.batch_id === id) - Number(a.batch_id === id) || (a.batch_id === id ? byPieceNumber(a, b) : 0));
+      const inBatch = candidates.filter(cut => selectedIds.has(cut.id)).slice().sort(byPieceNumber);
+      const available = candidates.filter(cut => !selectedIds.has(cut.id)).slice().sort(byPieceNumber);
+      function row(cut, label, cls, action) {
+        const node = document.createElement('div');
+        node.className = 'batch-check-row';
+        const text = document.createElement('span');
+        text.className = 'batch-check-text';
+        text.textContent = batchPieceLabel(cut);
+        const btn = button(label, action);
+        btn.className = cls;
+        node.append(text, btn);
+        return node;
+      }
+      const inSection = document.createElement('section');
+      const inTitle = document.createElement('h3');
+      inTitle.className = 'batch-delete-group';
+      inTitle.textContent = `In batch (${inBatch.length})`;
+      inSection.append(inTitle);
+      const inList = document.createElement('div');
+      inList.className = 'batch-piece-list';
+      if (!inBatch.length) {
+        const empty = document.createElement('p');
+        empty.className = 'sheet-meta';
+        empty.textContent = 'No pieces in this batch.';
+        inList.append(empty);
+      }
+      for (const cut of inBatch) inList.append(row(cut, 'Remove', 'btn-secondary', () => { selectedIds.delete(cut.id); renderMembership(); }));
+      inSection.append(inList);
+      membershipHost.append(inSection);
+      const availSection = document.createElement('section');
+      const availTitle = document.createElement('h3');
+      availTitle.className = 'batch-delete-group';
+      availTitle.textContent = `Available to add (${available.length})`;
+      availSection.append(availTitle);
+      const availList = document.createElement('div');
+      availList.className = 'batch-piece-list';
+      if (!available.length) {
+        const empty = document.createElement('p');
+        empty.className = 'sheet-meta';
+        empty.textContent = 'No ungrouped pieces in this chamber.';
+        availList.append(empty);
+      }
+      for (const cut of available) availList.append(row(cut, 'Add', 'btn-primary', () => { selectedIds.add(cut.id); renderMembership(); }));
+      availSection.append(availList);
+      membershipHost.append(availSection);
+    }
+    renderMembership();
     actions.append(button('Save edits', () => save(async () => {
       if (!name.input.value.trim()) throw new Error('Enter a batch name.');
-      const selected = rows.filter(row => row.check.checked && !row.check.disabled);
+      const selected = [...selectedIds];
       const changeTarget = lo.input.value !== '' || hi.input.value !== '';
       const changeHours = fermentation && hours.input.value !== '';
       if (changeHours && (!selected.length || !hours.input.checkValidity())) {
@@ -450,10 +500,11 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       const patch = {};
       if (changeTarget) Object.assign(patch, { target_min_pct: lo.input.valueAsNumber, target_max_pct: hi.input.valueAsNumber });
       if (changeHours) patch.fermentation_target_hours = hours.input.valueAsNumber;
-      if (changeTarget || changeHours) await updateBatchCutSettings(id, selected.map(({ cut }) => cut.id), patch, zone);
-      for (const { cut, check } of rows) {
+      if ((changeTarget || changeHours) && selected.length) await updateBatchCutSettings(id, selected, patch, zone);
+      for (const cut of candidateCuts()) {
+        const nowIn = selectedIds.has(cut.id);
         const wasIn = originalMembership.has(cut.id);
-        if (check.checked !== wasIn) await setCutBatch(cut.id, check.checked ? id : null);
+        if (nowIn !== wasIn) await setCutBatch(cut.id, nowIn ? id : null);
       }
       await refresh();
       open(id, zone);
@@ -488,26 +539,77 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     const newBatchId = id || crypto.randomUUID();
     const name = id ? null : field('Batch name', 'text');
     if (name) body.append(name.wrapper);
-    const rows = getCuts().filter(cut => id
+    const candidateCuts = () => getCuts().filter(cut => id
       ? cut.batch_id === id || (!cut.batch_id && (!zone || zoneOf(cut) === zone))
       : !cut.batch_id && zoneOf(cut) === zone
-    ).sort((a, b) => id ? (Number(b.batch_id === id) - Number(a.batch_id === id) || (a.batch_id === id ? byPieceNumber(a, b) : 0)) : 0)
-      .map(cut => checkbox(cut, '', Boolean(id && cut.batch_id === id)));
-    if (!id) {
-      const previewNumbers = () => {
-        let next = 1;
-        for (const { cut, check, copy } of rows) copy.textContent = check.checked ? `#${next++} · ${cut.name}` : cut.name;
-      };
-      rows.forEach(({ check }) => check.addEventListener('change', previewNumbers));
+    );
+    const originalMembership = new Set(id ? members(id).map(cut => cut.id) : []);
+    const selectedIds = new Set(originalMembership);
+    const host = document.createElement('div');
+    body.append(host);
+    function render() {
+      host.replaceChildren();
+      const candidates = candidateCuts().slice().sort((a, b) => id ? (Number(b.batch_id === id) - Number(a.batch_id === id) || (a.batch_id === id ? byPieceNumber(a, b) : 0)) : 0);
+      const selected = candidates.filter(cut => selectedIds.has(cut.id)).slice().sort(byPieceNumber);
+      const available = candidates.filter(cut => !selectedIds.has(cut.id)).slice().sort(byPieceNumber);
+      function row(cut, label, cls, action, text) {
+        const node = document.createElement('div');
+        node.className = 'batch-check-row';
+        const span = document.createElement('span');
+        span.className = 'batch-check-text';
+        span.textContent = text || batchPieceLabel(cut);
+        const btn = button(label, action);
+        btn.className = cls;
+        node.append(span, btn);
+        return node;
+      }
+      const inSection = document.createElement('section');
+      const inTitle = document.createElement('h3');
+      inTitle.className = 'batch-delete-group';
+      inTitle.textContent = `${id ? 'In batch' : 'Selected'} (${selected.length})`;
+      inSection.append(inTitle);
+      const inList = document.createElement('div');
+      inList.className = 'batch-piece-list';
+      if (!selected.length) {
+        const empty = document.createElement('p');
+        empty.className = 'sheet-meta';
+        empty.textContent = id ? 'No pieces in this batch.' : 'Select pieces to group.';
+        inList.append(empty);
+      }
+      let n = 1;
+      for (const cut of selected) {
+        const label = id ? batchPieceLabel(cut) : `#${n++} · ${cut.name}`;
+        inList.append(row(cut, 'Remove', 'btn-secondary', () => { selectedIds.delete(cut.id); render(); }, label));
+      }
+      inSection.append(inList);
+      host.append(inSection);
+      const availSection = document.createElement('section');
+      const availTitle = document.createElement('h3');
+      availTitle.className = 'batch-delete-group';
+      availTitle.textContent = `Available (${available.length})`;
+      availSection.append(availTitle);
+      const availList = document.createElement('div');
+      availList.className = 'batch-piece-list';
+      if (!available.length) {
+        const empty = document.createElement('p');
+        empty.className = 'sheet-meta';
+        empty.textContent = 'No available pieces.';
+        availList.append(empty);
+      }
+      for (const cut of available) availList.append(row(cut, 'Add', 'btn-primary', () => { selectedIds.add(cut.id); render(); }));
+      availSection.append(availList);
+      host.append(availSection);
     }
-    body.append(...rows.map(row => row.label));
+    render();
     actions.append(button('Save batch', () => save(async () => {
       if (id) {
-        for (const { cut, check } of rows) {
-          if (check.checked !== (cut.batch_id === id)) await setCutBatch(cut.id, check.checked ? id : null);
+        for (const cut of candidateCuts()) {
+          const nowIn = selectedIds.has(cut.id);
+          const wasIn = originalMembership.has(cut.id);
+          if (nowIn !== wasIn) await setCutBatch(cut.id, nowIn ? id : null);
         }
       } else {
-        const ids = rows.filter(row => row.check.checked).map(row => row.cut.id);
+        const ids = [...selectedIds];
         if (ids.length < 2 || !name.input.value.trim()) throw new Error('Enter a batch name and select at least two pieces.');
         await groupCutsIntoBatch(ids, name.input.value.trim(), newBatchId);
       }
