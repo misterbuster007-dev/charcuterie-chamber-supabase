@@ -2499,12 +2499,29 @@ button.cut-log-event { cursor: pointer; }
   flex: none;
 }
 
+.btn-primary img,
+.btn-secondary img,
+.btn-sky img,
+.btn-emerald img,
+.btn-danger img,
+.btn-tick img {
+  height: 18px;
+  width: auto;
+  flex: none;
+}
+
 .btn-primary:has(> svg),
+.btn-primary:has(> img),
 .btn-secondary:has(> svg),
+.btn-secondary:has(> img),
 .btn-sky:has(> svg),
+.btn-sky:has(> img),
 .btn-emerald:has(> svg),
+.btn-emerald:has(> img),
 .btn-danger:has(> svg),
-.btn-tick:has(> svg) {
+.btn-danger:has(> img),
+.btn-tick:has(> svg),
+.btn-tick:has(> img) {
   display: inline-flex;
   align-items: center;
   gap: 6px;
