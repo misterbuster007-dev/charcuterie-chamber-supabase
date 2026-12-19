@@ -600,8 +600,13 @@ body {
 
 #account-theme {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5em), 1fr));
   gap: 6px;
+}
+
+#account-theme .btn-secondary {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 
 #account-theme [aria-pressed="true"] {
@@ -878,7 +883,7 @@ body {
 #cuts-grid .cut-batch-info { grid-template-rows: none; grid-auto-rows: auto; align-content: end; gap: 2px; }
 .cut-batch-summary { color: var(--muted); font: 11px ui-monospace, monospace; }
 .cut-batch-summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cut-batch-summary > .pill-badge { flex: 0 0 auto; font-size: 11px; padding: 1px 5px; }
+.cut-batch-summary > .pill-badge { flex: 0 0 auto; padding: 1px 5px; }
 .cut-card-art { position: relative; min-height: 0; }
 .cut-card-art-layer { position: absolute; inset: 0; z-index: var(--art-layer); }
 .cut-card-art--stack .cut-card-art-layer {
@@ -1421,7 +1426,7 @@ body {
   text-align: center;
   line-height: 1.1;
   white-space: nowrap;
-  font-size: 9px;
+  font-size: 0.6875rem;
   font-family: ui-monospace, monospace;
   padding: 2px 6px;
   border-radius: 999px;
@@ -1606,9 +1611,13 @@ body.is-dragging-cut .edge-guide {
 }
 
 .nav-tab[data-nav-tab="workshop"].is-active {
-  color: #a855f7;
+  color: #e9c5ff;
   background: rgba(168, 85, 247, 0.14);
   border-color: rgba(168, 85, 247, 0.45);
+}
+
+:root[data-theme="light"] .nav-tab[data-nav-tab="workshop"].is-active {
+  color: #581c87;
 }
 
 .nav-icon {
@@ -1674,7 +1683,9 @@ body.is-dragging-cut .edge-guide {
 }
 
 .nav-label {
-  font-size: clamp(8px, 2.4vw, 10.5px);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1.15;
   text-align: center;
@@ -2200,6 +2211,17 @@ button.cut-log-event { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.app-dialog .modal-head {
+  margin-inline: -14px;
+  padding-inline: 14px;
+  padding-inline-end: 60px;
+}
+
+.app-dialog .modal-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .app-dialog::backdrop {
