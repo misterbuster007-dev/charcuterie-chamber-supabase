@@ -295,6 +295,11 @@ body {
   display: none !important;
 }
 
+#history-date-edit[hidden],
+#history-date-revert[hidden] {
+  display: none !important;
+}
+
 .mono {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }

@@ -4019,18 +4019,25 @@ function bindUIEvents() {
     if (!dateSelection) return;
     const { cut } = dateSelection;
     historyDateRevert.disabled = true;
+    historyDateError.textContent = '';
+    const wasOpen = historyDateDialog.open;
+    if (wasOpen) historyDateDialog.close();
     try {
       const confirmed = await openConfirmModal({
         title: 'Revert to EQ fridge?',
         message: 'This moves the cut back to the EQ fridge and removes its first hang entry. Only do this if the move was a mistake.',
         confirmLabel: 'Revert to EQ',
       });
-      if (!confirmed) return;
+      if (!confirmed) {
+        if (wasOpen && !historyDateDialog.open) historyDateDialog.showModal();
+        return;
+      }
       await revertCuringCutToFridgeEq(cut, state.chambers);
       if (historyDateDialog.open) historyDateDialog.close();
       await refreshWorkspace();
       showToast('Cut reverted to EQ fridge.');
     } catch (error) {
+      if (wasOpen && !historyDateDialog.open) historyDateDialog.showModal();
       historyDateError.textContent = error.message || 'Could not revert this cut.';
     } finally {
       historyDateRevert.disabled = false;
