@@ -63,7 +63,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-2';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-92';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-93';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';

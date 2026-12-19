@@ -430,11 +430,14 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       targets.append(summary, lo.wrapper, hi.wrapper);
       body.append(targets);
     } else if (stageEdit) body.append(lo.wrapper, hi.wrapper);
-    const boxes = stageEdit ? members(id, zone).map(cut => checkbox(cut)) : [];
-    body.append(...boxes.map(row => row.label));
+    const originalMembership = new Set(members(id).map(cut => cut.id));
+    const rows = getCuts().filter(cut => cut.batch_id === id || (!cut.batch_id && (!zone || zoneOf(cut) === zone)))
+      .sort((a, b) => Number(b.batch_id === id) - Number(a.batch_id === id) || (a.batch_id === id ? byPieceNumber(a, b) : 0))
+      .map(cut => checkbox(cut, '', Boolean(cut.batch_id === id)));
+    body.append(...rows.map(row => row.label));
     actions.append(button('Save edits', () => save(async () => {
       if (!name.input.value.trim()) throw new Error('Enter a batch name.');
-      const selected = boxes.filter(row => row.check.checked && !row.check.disabled);
+      const selected = rows.filter(row => row.check.checked && !row.check.disabled);
       const changeTarget = lo.input.value !== '' || hi.input.value !== '';
       const changeHours = fermentation && hours.input.value !== '';
       if (changeHours && (!selected.length || !hours.input.checkValidity())) {
@@ -448,9 +451,13 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       if (changeTarget) Object.assign(patch, { target_min_pct: lo.input.valueAsNumber, target_max_pct: hi.input.valueAsNumber });
       if (changeHours) patch.fermentation_target_hours = hours.input.valueAsNumber;
       if (changeTarget || changeHours) await updateBatchCutSettings(id, selected.map(({ cut }) => cut.id), patch, zone);
+      for (const { cut, check } of rows) {
+        const wasIn = originalMembership.has(cut.id);
+        if (check.checked !== wasIn) await setCutBatch(cut.id, check.checked ? id : null);
+      }
       await refresh();
       open(id, zone);
-    }), true, SAVE_SVG), button('Change membership', () => membership(id, zone), false, '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M16 11h6"/></svg>'));
+    }), true, SAVE_SVG));
   }
 
   function checkbox(cut, reason = '', checked = true, detail = '') {
