@@ -2274,10 +2274,16 @@ button.cut-log-event { cursor: pointer; }
 .cut-picker-card {
   display: flex;
   flex-direction: column;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  overflow: visible;
+  padding: 0;
+}
+
+#cut-picker {
+  padding: 0;
+  gap: 0;
 }
 
 .cut-picker-row {
@@ -2305,6 +2311,17 @@ button.cut-log-event { cursor: pointer; }
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.cut-picker-row-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cut-picker-row {
   min-width: 0;
 }
 .cut-picker-row-art {

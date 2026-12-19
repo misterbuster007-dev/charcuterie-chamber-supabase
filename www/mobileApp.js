@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-48';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-50';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -3351,6 +3351,7 @@ function bindCutPickers() {
             left.append(image);
           }
           const text = document.createElement('span');
+          text.className = 'cut-picker-row-text';
           text.textContent = option.label;
           left.append(text);
           button.append(left);
