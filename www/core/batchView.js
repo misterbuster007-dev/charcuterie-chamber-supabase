@@ -348,12 +348,12 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     }, 'Loading batch pieces…');
   }
 
-  function weigh(id, zone) {
+  function weigh(id, zone, cutIds = null) {
     inMain = false;
     show('Log batch weigh-in');
     const date = field('Weigh-in date', 'date', todayIsoDate());
     body.append(date.wrapper);
-    const weights = members(id, zone).filter(cut => zoneOf(cut) === 'curing').map(cut => {
+    const weights = members(id, zone).filter(cut => zoneOf(cut) === 'curing' && (!cutIds || cutIds.includes(cut.id))).map(cut => {
       const grams = Number(cut.start_weight_g);
       const last = getLatestCutWeight(cut, cut.logs);
       const { wrapper, input } = field(batchPieceLabel(cut), 'number');
@@ -500,10 +500,11 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     }), true));
   }
 
-  function move(id, source, destination = '') {
+  function move(id, source, destination = '', cutIds = null) {
     inMain = false;
     show('Move pieces');
     const cuts = members(id, source);
+    const preselected = cutIds ? new Set(cutIds) : null;
     const destinationField = document.createElement('select');
     destinationField.id = 'batch-move-destination-' + Math.random().toString(36).slice(2);
     destinationField.className = 'input-field';
@@ -588,7 +589,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
           const reached = dest === 'completed' && completedTargetReached(cut, source);
           const detail = movePieceDetail(cut, source);
           const eligible = dest === 'completed' ? reached : !reason;
-          const row = checkbox(cut, reason, eligible, detail, reached);
+          const initialChecked = preselected ? preselected.has(cut.id) : eligible;
+          const row = checkbox(cut, reason, initialChecked, detail, reached);
           row.eligible = eligible;
           row.check.addEventListener('change', updateCount);
           list.append(row.label);
@@ -675,5 +677,5 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     }), true));
   }
 
-  return { open, move, confirmAdd, deletePieces, group: zone => membership(null, zone) };
+  return { open, move, weigh, confirmAdd, deletePieces, group: zone => membership(null, zone) };
 }
