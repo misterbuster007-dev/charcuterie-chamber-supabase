@@ -651,10 +651,10 @@ body {
 }
 .chamber-settings-menu-btn {
   display: grid;
-  justify-items: start;
+  justify-items: center;
   gap: 2px;
   padding: 12px;
-  text-align: left;
+  text-align: center;
   min-height: 56px;
   align-content: center;
 }
