@@ -2499,6 +2499,17 @@ button.cut-log-event { cursor: pointer; }
   flex: none;
 }
 
+.btn-primary:has(> svg),
+.btn-secondary:has(> svg),
+.btn-sky:has(> svg),
+.btn-emerald:has(> svg),
+.btn-danger:has(> svg),
+.btn-tick:has(> svg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .btn-scale {
   display: inline-flex;
   align-items: center;
