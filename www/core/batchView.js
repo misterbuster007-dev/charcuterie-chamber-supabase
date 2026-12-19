@@ -5,7 +5,7 @@ import { readBatchDeletion, deleteConfirmedBatchCuts } from './batchDeletion.js?
 
 const chambers = { fridge: 'EQ Fridge', fermentation: 'Fermentation', curing: 'Curing', completed: 'Completed' };
 const MOVE_PIECES_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>';
-const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16"/><path d="M4 7h16"/><path d="M4 7l-1 6h4l-1-6"/><path d="M20 7l-1 6h4l-1-6"/><circle cx="12" cy="3" r="1"/></svg>';
+const SCALE_SVG = '<img src="./scale-icon.jpg" alt="" style="height:18px;width:auto;vertical-align:middle;" />';
 const SAVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>';
 const deletionChambers = { ...chambers, fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
 const zoneOf = cut => cut.status === 'completed' ? 'completed' : cut.zone;

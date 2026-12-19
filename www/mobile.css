@@ -1806,6 +1806,7 @@ body.is-dragging-cut .edge-guide {
 .inspector-next:not([hidden]) { display: flex; align-items: center; justify-content: center; gap: 8px; text-align: center; }
 .inspector-next:not([hidden]) > svg:last-of-type { margin-left: 0; }
 .inspector-next svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.inspector-next img { height: 18px; width: auto; }
 .inspector-next.is-overdue { color: #dc2626; }
 .cut-log-event small > span, .cut-log-target small > span { display: block; }
 .cut-log-strip { touch-action: pan-x; }
