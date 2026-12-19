@@ -1646,6 +1646,7 @@ body.is-dragging-cut .edge-guide {
 .workshop-small .name { font-weight: 700; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workshop-small .meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workshop-featured .action svg, .workshop-small .action svg { width: 16px; height: 16px; flex-shrink: 0; }
+.workshop-featured .action img, .workshop-small .action img { width: 16px; height: 16px; flex-shrink: 0; object-fit: contain; }
 .workshop-small .action { flex: 0 0 auto; width: 120px; justify-content: center; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
 .workshop-archive { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
 .workshop-archive h3 { margin: 0 0 8px; font-size: 14px; }
