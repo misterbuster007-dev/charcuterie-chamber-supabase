@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-52';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-53';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -1595,8 +1595,8 @@ function openInspectorSheet() {
   const archiveOpen = archive && !archive.classList.contains('hidden') && archive.classList.contains('is-open');
   if (archiveOpen) { sheet.style.zIndex = '90'; state.archiveOpenBehindInspector = true; }
   else { sheet.style.zIndex = ''; state.archiveOpenBehindInspector = false; }
-  const main = document.getElementById('chamber-scroll-area');
-  if (main) state.workshopScrollTop = main.scrollTop;
+  const grid = document.getElementById('cuts-grid');
+  if (grid) state.workshopScrollTop = grid.scrollTop;
   panel.style.transform = '';
   panel.scrollTop = 0;
   state.sheetSwipe = null;
@@ -1635,8 +1635,8 @@ function closeInspectorSheet(animated = true) {
     sheet.classList.remove('is-rising', 'is-closing');
     sheet.classList.add('hidden');
     sheet.style.zIndex = '';
-    const main = document.getElementById('chamber-scroll-area');
-    if (main && state.workshopScrollTop != null) main.scrollTop = state.workshopScrollTop;
+    const grid = document.getElementById('cuts-grid');
+    if (grid && state.workshopScrollTop != null) grid.scrollTop = state.workshopScrollTop;
     return;
   }
 
@@ -1647,8 +1647,8 @@ function closeInspectorSheet(animated = true) {
     sheet.classList.add('hidden');
     if (panel) panel.style.transform = '';
     sheet.style.zIndex = '';
-    const main = document.getElementById('chamber-scroll-area');
-    if (main && state.workshopScrollTop != null) main.scrollTop = state.workshopScrollTop;
+    const grid = document.getElementById('cuts-grid');
+    if (grid && state.workshopScrollTop != null) grid.scrollTop = state.workshopScrollTop;
   }, 210);
 }
 
