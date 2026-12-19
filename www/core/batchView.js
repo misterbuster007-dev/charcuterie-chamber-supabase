@@ -563,8 +563,9 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       const date = field(dest === 'fridge' ? 'EQ due date' : 'Move date', 'date',
         dest === 'fridge' ? formatOffsetIsoDate(7) : todayIsoDate());
       date.input.required = true;
-      const targetMinField = dest === 'curing' ? field('Target min loss (%)', 'number', '30') : null;
-      const targetMaxField = dest === 'curing' ? field('Target max loss (%)', 'number', '35') : null;
+      const needsTarget = dest === 'curing' && cuts.some(cut => !isCuringReturn(cut));
+      const targetMinField = needsTarget ? field('Target min loss (%)', 'number', '30') : null;
+      const targetMaxField = needsTarget ? field('Target max loss (%)', 'number', '35') : null;
       if (targetMinField) { targetMinField.input.min = '0'; targetMinField.input.max = '99'; targetMinField.input.step = '0.1'; }
       if (targetMaxField) { targetMaxField.input.min = '0'; targetMaxField.input.max = '99'; targetMaxField.input.step = '0.1'; }
       const hours = field('Fermentation hours', 'number', '48');
