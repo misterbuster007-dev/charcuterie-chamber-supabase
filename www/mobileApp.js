@@ -62,7 +62,7 @@ import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=workshop-42';
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-2';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
-import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
+import { bindChamberView } from './core/chamberView.js?v=workshop-79';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-72';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 

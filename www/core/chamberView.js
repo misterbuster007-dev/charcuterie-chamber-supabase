@@ -59,7 +59,7 @@ export function bindChamberView({ getZone, onChange }) {
       option.setAttribute('aria-pressed', String(sort === current.sort));
       option.addEventListener('click', () => {
         if (sort !== current.sort) save({ sort, direction: ['loss', 'done'].includes(sort) ? -1 : 1 });
-        renderChoices();
+        dialog.close();
       });
       return option;
     }));
