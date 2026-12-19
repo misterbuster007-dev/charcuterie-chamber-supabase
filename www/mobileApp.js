@@ -886,7 +886,7 @@ function renderWorkshop() {
   const featuredAttrs = (featuredGroup && (featuredGroup.batchId !== featured?.id || featuredGroup.cuts.length > 1))
     ? `data-cut-ids="${featuredGroup.cuts.map(c => c.id).join(',')}"`
     : '';
-  const featuredCardHtml = featuredGroup ? `<div class="workshop-featured" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-action="${featuredGroup.batchId === featured.id ? 'open' : 'batch'}" ${featuredAttrs}>
+  const featuredCardHtml = featuredGroup ? `<div class="workshop-featured" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-action="${featuredGroup.batchId === featured.id ? 'open' : 'batch'}" ${featuredAttrs}>
         <div>
           <div class="name">${escapeCardName(featured.batch_name || featured.name)}${featuredGroup.cuts.length > 1 ? ' · ' + featuredGroup.cuts.length + ' pieces' : ''}</div>
           <div class="meta">${escapeCardName(workshopZoneLabel(featured))}</div>
