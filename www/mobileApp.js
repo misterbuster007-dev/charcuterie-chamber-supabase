@@ -55,13 +55,13 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-4';
+import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-5';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=workshop-42';
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-44';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-48';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -3326,45 +3326,47 @@ function bindDialogBackdrop(dialog) {
 
 function bindCutPickers() {
   const picker = document.getElementById('cut-picker');
-  const title = document.getElementById('cut-picker-title');
   const list = document.getElementById('cut-picker-options');
 
   bindDialogBackdrop(picker);
 
-  function bindPicker(triggerId, heading, groups, onSelect) {
+  function bindPicker(triggerId, groups, onSelect) {
     document.getElementById(triggerId).addEventListener('click', () => {
-      title.textContent = heading;
       list.replaceChildren();
-      for (const [label, options] of groups()) {
+      for (const [, options] of groups()) {
         const group = document.createElement('section');
-        if (label) {
-          const groupHeading = document.createElement('h3');
-          groupHeading.textContent = label;
-          group.append(groupHeading);
-        }
-        const grid = document.createElement('div');
-        grid.className = 'cut-picker-grid';
-        if (options.every(option => !option.artwork)) grid.classList.add('cut-picker-grid--text');
+        const card = document.createElement('div');
+        card.className = 'cut-picker-card';
         for (const option of options) {
           const button = document.createElement('button');
           button.type = 'button';
-          button.className = 'cut-picker-option';
+          button.className = 'cut-picker-row' + (option.selected ? ' is-selected' : '');
+          const left = document.createElement('span');
+          left.className = 'cut-picker-row-label';
           if (option.artwork) {
             const image = document.createElement('img');
             image.src = cutArtworkUrl(option.artwork);
             image.alt = '';
-            button.append(image);
+            image.className = 'cut-picker-row-art';
+            left.append(image);
           }
-          const label = document.createElement('span');
-          label.textContent = option.label;
-          button.append(label);
+          const text = document.createElement('span');
+          text.textContent = option.label;
+          left.append(text);
+          button.append(left);
+          const ring = document.createElement('span');
+          ring.className = 'cut-picker-row-ring';
+          const dot = document.createElement('span');
+          dot.className = 'cut-picker-row-dot';
+          ring.append(dot);
+          button.append(ring);
           button.addEventListener('click', () => {
             onSelect(option);
             picker.close();
           });
-          grid.append(button);
+          card.append(button);
         }
-        group.append(grid);
+        group.append(card);
         list.append(group);
       }
       list.scrollTop = 0;
@@ -3372,7 +3374,7 @@ function bindCutPickers() {
     });
   }
 
-  bindPicker('btn-sheet-move-chamber', 'Move chamber', () => {
+  bindPicker('btn-sheet-move-chamber', () => {
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
     const options = [{ label: 'Mid-cure EQ', value: 'eq_mid_cure' }];
     if (canEnterPostCureEq(cut)) options.push({ label: 'Post-cure EQ', value: 'eq_post_cure' });
@@ -3400,10 +3402,10 @@ function bindCutPickers() {
     if (label) label.htmlFor = trigger.id;
     syncChoicePicker(selectId);
 
-    bindPicker(trigger.id, heading, () => {
+    bindPicker(trigger.id, () => {
       const options = Array.from(select.options)
         .filter(option => !option.disabled && !option.hidden)
-        .map(option => ({ label: option.textContent.trim(), value: option.value }));
+        .map(option => ({ label: option.textContent.trim(), value: option.value, selected: option.value === select.value }));
       return [['', options]];
     }, (option) => {
       select.value = option.value;
@@ -3422,7 +3424,7 @@ function bindCutPickers() {
       })),
     ]),
   ];
-  bindPicker('new-cut-preset', 'Choose a cut preset', () => presetGroups, (option) => {
+  bindPicker('new-cut-preset', () => presetGroups, (option) => {
     setCutPickerLabel('new-cut-preset', option.label);
     recipeTools.setPreset(option.value);
     if (!option.value) return;
@@ -3438,11 +3440,11 @@ function bindCutPickers() {
     ['', [{ label: 'Automatic from cut name', value: '' }]],
     ['Artwork', CUT_ARTWORK_OPTIONS],
   ];
-  bindPicker('new-cut-shape-trigger', 'Choose artwork', () => shapeGroups, (option) => {
+  bindPicker('new-cut-shape-trigger', () => shapeGroups, (option) => {
     setCutShape('new', option.value);
     setCutPickerLabel('new-cut-preset', 'Custom cut');
   });
-  bindPicker('edit-cut-shape-trigger', 'Choose artwork', () => shapeGroups, (option) => {
+  bindPicker('edit-cut-shape-trigger', () => shapeGroups, (option) => {
     setCutShape('edit', option.value);
   });
   nameInput.addEventListener('input', () => setCutPickerLabel('new-cut-preset', 'Custom cut'));
@@ -3453,6 +3455,12 @@ function bindCutPickers() {
   bindChoicePicker('recipe-zone', 'Starting chamber');
   bindChoicePicker('recipe-artwork', 'Choose artwork');
   bindChoicePicker('recipe-cure-method', 'Curing method');
+  bindChoicePicker('edit-post-cure-mode', 'Post-cure mode');
+  bindChoicePicker('chamber-settings-zone', 'Chamber');
+  bindChoicePicker('chamber-settings-source', 'Sensor source');
+  bindChoicePicker('chamber-settings-temperature-sensor', 'Temperature sensor');
+  bindChoicePicker('chamber-settings-humidity-sensor', 'Humidity sensor');
+  window.syncChoicePicker = syncChoicePicker;
 }
 
 function bindUIEvents() {

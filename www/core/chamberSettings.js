@@ -167,6 +167,9 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
     setOptions(temperatureSensor, options('temperature'), 'Choose a temperature sensor', choice?.temperature_id);
     setOptions(humiditySensor, options('humidity'), 'Choose a humidity sensor', choice?.humidity_id);
     link.disabled = !sources.length;
+    window.syncChoicePicker?.('chamber-settings-source');
+    window.syncChoicePicker?.('chamber-settings-temperature-sensor');
+    window.syncChoicePicker?.('chamber-settings-humidity-sensor');
   }
 
   function renderLink(resetSelection = false) {
@@ -218,6 +221,7 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   }
 
   function loadZone() {
+    window.syncChoicePicker?.('chamber-settings-zone');
     const chamber = getChambers().find(item => item.zone_key === zone.value);
     for (const [metric, saved] of [['temperature', chamber?.temp_range], ['humidity', chamber?.humidity_range]]) {
       const pair = parseChamberRange(saved);
@@ -599,7 +603,8 @@ export function bindChamberSettings({ getChambers, getZone, onRangesSaved }) {
   function openSettings(requestedZone) {
     if (dialog.open && !requestedZone) return;
     const current = requestedZone || getZone();
-    zone.value = current === 'completed' ? 'curing' : current;
+    const next = current === 'completed' ? 'curing' : current;
+    zone.value = ['curing', 'fermentation', 'fridge'].includes(next) ? next : 'curing';
     loadZone();
     if (!dialog.open) {
       showSection(null);

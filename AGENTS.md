@@ -8,3 +8,4 @@ Use the requesting-code-review and verification-before-completion skills for del
 - Window headers: title is left-aligned. One ✕ close control sits at the top right, at the same offset in every window.
 - Swipe-down dismiss: a sheet, dialog, or overlay closes on swipe down only when its scrollable content is at the top (scrollTop 2 or less) at the start of the gesture. If the content is scrolled, the swipe scrolls first. The user must release, scroll back to the top, then swipe again to close.
 - Headers: a header must be flush with the top of its container, with no gap above it. Top padding belongs to the header, not to the container.
+- Choice boxes: use the themed picker (`bindChoicePicker`) with the single card row design (blue ring, lime selected dot). Do not use native `<select>` dropdowns. New choice boxes must follow this design.
