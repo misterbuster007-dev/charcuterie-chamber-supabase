@@ -824,20 +824,35 @@ function renderWorkshop() {
     if (metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin) return 'Complete cut';
     return 'Open';
   }
-  function isDueToday(cut) {
-    if (cut.status !== 'active') return false;
+  function workshopDueTiming(cut) {
+    if (cut.status !== 'active') return null;
     if (cut.zone === 'fridge') {
-      const sched = computeFridgeScheduleInfo(cut, today);
-      return sched.daysRemaining !== null && sched.daysRemaining <= 0;
+      return dateTiming(computeFridgeScheduleInfo(cut, today).daysRemaining);
     }
     if (cut.zone === 'fermentation') {
       const timing = computeFermentationInfo(cut, nowMs);
-      return timing?.remainingHours != null && timing.remainingHours <= 0;
+      if (timing?.remainingHours !== 0) return null;
+      const hours = timing.overdueHours;
+      return {
+        overdueHours: hours,
+        label: hours >= 1 ? `${Math.floor(hours)} h overdue` : hours > 0 ? '<1 h overdue' : 'Due now',
+      };
     }
     const metrics = computeCutMetrics(cut, cut.logs);
     const weighIn = suggestedWeighInDate(cut, metrics);
-    if (weighIn && weighIn <= today) return true;
-    return metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin;
+    if (weighIn && weighIn <= today) {
+      return dateTiming(computeFridgeScheduleInfo({ ready_date: weighIn }, today).daysRemaining);
+    }
+    return metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin
+      ? { overdueHours: 0, label: 'In target range' }
+      : null;
+  }
+  function dateTiming(days) {
+    if (days === null || days > 0) return null;
+    return {
+      overdueHours: -days * 24,
+      label: days === 0 ? 'Due today' : `${-days} day${days === -1 ? '' : 's'} overdue`,
+    };
   }
   function workshopActionKey(cut) {
     if (cut.zone === 'fridge') {
@@ -852,7 +867,10 @@ function renderWorkshop() {
     if (metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin) return 'complete';
     return 'open';
   }
-  const due = state.cuts.filter(isDueToday);
+  const due = state.cuts.flatMap(cut => {
+    const timing = workshopDueTiming(cut);
+    return timing ? [{ cut, timing }] : [];
+  });
 
   function workshopZoneLabel(cut) { return cut.zone === 'fridge' ? 'EQ Fridge' : cut.zone === 'fermentation' ? 'Fermentation' : 'Curing'; }
   function workshopActionIcon(key) {
@@ -872,15 +890,21 @@ function renderWorkshop() {
   const name = state.session?.user?.user_metadata?.name || state.session?.user?.email?.split('@')[0] || 'Guest';
   const groups = [];
   const groupMap = new Map();
-  for (const cut of due) {
+  for (const { cut, timing } of due) {
     const batchId = cut.batch_id || cut.id;
     const action = workshopActionKey(cut);
     const key = batchId + '|' + cut.zone + '|' + action;
     if (!groupMap.has(key)) {
-      groupMap.set(key, { batchId, zone: cut.zone, action, cuts: [] });
+      groupMap.set(key, { batchId, zone: cut.zone, action, cuts: [], timing });
       groups.push(groupMap.get(key));
     }
-    groupMap.get(key).cuts.push(cut);
+    const group = groupMap.get(key);
+    group.cuts.push(cut);
+    if (timing.overdueHours > group.timing.overdueHours) group.timing = timing;
+  }
+  groups.sort((a, b) => b.timing.overdueHours - a.timing.overdueHours);
+  function workshopMeta(cut, timing) {
+    return `${workshopZoneLabel(cut)} · <span class="${timing.overdueHours > 0 ? 'workshop-overdue' : ''}">${escapeCardName(timing.label)}</span>`;
   }
   const featuredGroup = groups[0] || null;
   const featured = featuredGroup ? featuredGroup.cuts[0] : null;
@@ -891,7 +915,7 @@ function renderWorkshop() {
   const featuredCardHtml = featuredGroup ? `<div class="workshop-featured" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-action="${featuredGroup.batchId === featured.id ? 'open' : 'batch'}" ${featuredAttrs}>
         <div>
           <div class="name">${escapeCardName(featured.batch_name || featured.name)}${featuredGroup.cuts.length > 1 ? ' · ' + featuredGroup.cuts.length + ' pieces' : ''}</div>
-          <div class="meta">${escapeCardName(workshopZoneLabel(featured))}</div>
+          <div class="meta">${workshopMeta(featured, featuredGroup.timing)}</div>
           <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
           <button class="action ${workshopActionClass(featuredGroup.action)}" type="button" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-workshop-action="${featuredGroup.action}">${workshopActionIcon(featuredGroup.action)}<span>${escapeCardName(workshopActionLabel(featured))}</span></button>
         </div>
@@ -902,7 +926,7 @@ function renderWorkshop() {
       <div class="workshop-welcome">Welcome, ${escapeCardName(name)}</div>
       <div class="workshop-sub">${due.length} cuts need attention today</div>
       ${featuredCardHtml}
-      ${groups.slice(1).map((g) => { const c = g.cuts[0]; const d = computeVisualDimensions(c); const k = g.action; const isBatch = g.batchId !== c.id || g.cuts.length > 1; return `<div class="workshop-small" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-action="${isBatch ? 'batch' : 'open'}" ${isBatch ? '' : 'data-cut-id="' + c.id + '"'}><div class="thumb">${g.cuts.length > 1 ? renderListThumbnail(g.cuts) : renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.batch_name || c.name)}${g.cuts.length > 1 ? ' · ' + g.cuts.length + ' pieces' : ''}</div><div class="meta">${escapeCardName(workshopZoneLabel(c))}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${escapeCardName(workshopActionLabel(c))}</span></button></div>`; }).join('')}
+      ${groups.slice(1).map((g) => { const c = g.cuts[0]; const d = computeVisualDimensions(c); const k = g.action; const isBatch = g.batchId !== c.id || g.cuts.length > 1; return `<div class="workshop-small" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-action="${isBatch ? 'batch' : 'open'}" ${isBatch ? '' : 'data-cut-id="' + c.id + '"'}><div class="thumb">${g.cuts.length > 1 ? renderListThumbnail(g.cuts) : renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.batch_name || c.name)}${g.cuts.length > 1 ? ' · ' + g.cuts.length + ' pieces' : ''}</div><div class="meta">${workshopMeta(c, g.timing)}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${escapeCardName(workshopActionLabel(c))}</span></button></div>`; }).join('')}
     </div>
   `;
   grid.querySelectorAll('[data-action="open"]').forEach((el) => {
@@ -4942,7 +4966,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.setInterval(() => {
     const grid = document.getElementById('cuts-grid');
     if (document.hidden || document.getElementById('app-shell').classList.contains('hidden') ||
-      !['fridge', 'fermentation'].includes(state.activeTab) ||
+      !['workshop', 'fridge', 'fermentation'].includes(state.activeTab) ||
       state.drag || state.holdState || grid.contains(document.activeElement)) return;
     renderCutsGrid();
   }, 60000);
