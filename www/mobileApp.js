@@ -813,7 +813,7 @@ function renderWorkshop() {
   const nowMs = Date.now();
   function workshopActionLabel(cut) {
     if (cut.zone === 'fridge') {
-      if (cut.sheet_status === 'Mid-Cure EQ') return 'Hang cut';
+      if (cut.sheet_status === 'Mid-Cure EQ') return 'Return cut';
       if (cut.sheet_status === 'Post-Cure EQ') return 'Complete cut';
       return cut.eq_only ? 'Complete cut' : 'Hang cut';
     }
@@ -859,7 +859,7 @@ function renderWorkshop() {
     if (key === 'complete') return COMPLETE_TICK_SVG;
     if (key === 'weigh') return SCALE_SVG;
     if (key === 'hang') return HANG_SVG;
-    if (key === 'return') return HANG_SVG;
+    if (key === 'return') return ROTATE_CCW_SVG;
     return '';
   }
   function workshopActionClass(key) {
@@ -1464,7 +1464,7 @@ function renderInspectorSheet() {
       openStageTiming(cut, { dateOnly: true, start, end }));
     if (!cut.eq_only) {
       prep.classList.remove('hidden');
-      prep.innerHTML = HANG_SVG + 'Hang cut';
+      prep.innerHTML = ROTATE_CCW_SVG + 'Return cut';
     }
   } else if (ferment) {
     const timing = fermentationTiming;
@@ -2947,7 +2947,7 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
   document.getElementById('prep-hang-min').closest('label').classList.toggle('hidden', returning || presetZone === 'fermentation');
   modal.querySelector('.modal-title').textContent = returning ? 'Return to Curing'
     : presetZone === 'fermentation' ? 'Move to Fermentation' : 'Prep & Hang';
-  modal.querySelector('button[type="submit"]').innerHTML = (presetZone === 'fermentation' && !returning ? '' : HANG_SVG) + (returning ? 'Hang cut'
+  modal.querySelector('button[type="submit"]').innerHTML = (returning ? ROTATE_CCW_SVG : (presetZone === 'fermentation' ? '' : HANG_SVG)) + (returning ? 'Return cut'
     : presetZone === 'fermentation' ? 'Start fermentation' : 'Hang cut');
   destination.value = presetZone;
   syncChoicePicker('prep-hang-zone');
