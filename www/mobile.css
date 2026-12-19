@@ -2488,6 +2488,17 @@ button.cut-log-event { cursor: pointer; }
   flex: none;
 }
 
+.btn-primary svg,
+.btn-primary-sm svg,
+.btn-secondary svg,
+.btn-sky svg,
+.btn-emerald svg,
+.account-link svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
 .btn-scale {
   display: inline-flex;
   align-items: center;
