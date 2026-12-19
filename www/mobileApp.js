@@ -969,13 +969,7 @@ function renderWorkshop() {
   });
 }
 
-function openWorkshopArchive() {
-  const overlay = document.getElementById('workshop-archive-overlay');
-  const list = document.getElementById('workshop-archive-list');
-  if (!overlay || !list) return;
-  const welcome = document.querySelector('.workshop-welcome');
-  const rect = welcome?.getBoundingClientRect();
-  overlay.style.top = rect ? `${Math.max(0, Math.round(rect.top))}px` : '0';
+function renderWorkshopArchiveList(list) {
   list.replaceChildren();
   const completed = state.cuts.filter((c) => c.status === 'completed');
   if (!completed.length) {
@@ -1041,6 +1035,26 @@ function openWorkshopArchive() {
       }
     }
   }
+}
+
+function refreshWorkshopArchiveIfOpen() {
+  const overlay = document.getElementById('workshop-archive-overlay');
+  const list = document.getElementById('workshop-archive-list');
+  if (!overlay || !list || overlay.classList.contains('hidden') || !overlay.classList.contains('is-open')) return;
+  const panel = overlay.querySelector('.archive-panel');
+  const scroll = panel ? panel.scrollTop : 0;
+  renderWorkshopArchiveList(list);
+  if (panel) panel.scrollTop = scroll;
+}
+
+function openWorkshopArchive() {
+  const overlay = document.getElementById('workshop-archive-overlay');
+  const list = document.getElementById('workshop-archive-list');
+  if (!overlay || !list) return;
+  const welcome = document.querySelector('.workshop-welcome');
+  const rect = welcome?.getBoundingClientRect();
+  overlay.style.top = rect ? `${Math.max(0, Math.round(rect.top))}px` : '0';
+  renderWorkshopArchiveList(list);
   const panel = overlay.querySelector('.archive-panel');
   if (panel) panel.scrollTop = 0;
   overlay.classList.remove('hidden');
@@ -1605,6 +1619,7 @@ function updateLossPreview(cut) {
 function renderAll() {
   renderTopAndNav();
   renderCutsGrid();
+  refreshWorkshopArchiveIfOpen();
   notifications?.refresh();
   if (!document.getElementById('inspector-sheet').classList.contains('hidden')) {
     renderInspectorSheet();
@@ -3841,6 +3856,10 @@ function bindUIEvents() {
     signOutButton.disabled = true;
     try {
       viewStack.length = 0;
+      closeWorkshopArchive(true);
+      closeInspectorSheet(false);
+      const batchDialog = document.getElementById('batch-dialog');
+      if (batchDialog?.open) batchDialog.close();
       await signOut();
     } catch (error) {
       showToast(error.message || 'Could not sign out.');
@@ -4268,6 +4287,7 @@ function bindUIEvents() {
     if (btn) btn.disabled = true;
     try {
       await deleteCut(cut.id);
+      if (state.selectedCutId === cut.id) state.selectedCutId = '';
       closeInspectorSheet(false);
       await refreshWorkspace();
     } finally {
@@ -4881,6 +4901,10 @@ async function syncAuthScreen(session) {
     document.getElementById('workspace-export-status').textContent = '';
     document.getElementById('account-menu').close();
     document.getElementById('voice-assistant').close();
+    closeWorkshopArchive(true);
+    closeInspectorSheet(false);
+    const batchDialog = document.getElementById('batch-dialog');
+    if (batchDialog?.open) batchDialog.close();
     authScreen.classList.remove('hidden');
     appShell.classList.add('hidden');
     return;
