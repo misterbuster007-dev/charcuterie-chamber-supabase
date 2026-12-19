@@ -350,6 +350,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
 
   function weigh(id, zone, cutIds = null) {
     inMain = false;
+    mainView = null;
+    previousView = null;
     show('Log batch weigh-in');
     const date = field('Weigh-in date', 'date', todayIsoDate());
     body.append(date.wrapper);
@@ -502,6 +504,8 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
 
   function move(id, source, destination = '', cutIds = null) {
     inMain = false;
+    mainView = null;
+    previousView = null;
     show('Move pieces');
     const cuts = members(id, source);
     const preselected = cutIds ? new Set(cutIds) : null;

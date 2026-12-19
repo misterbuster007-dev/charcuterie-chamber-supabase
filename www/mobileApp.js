@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-58';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-59';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -904,18 +904,7 @@ function renderWorkshop() {
     el.addEventListener('click', () => {
       const batchId = el.getAttribute('data-batch-id');
       const zone = el.getAttribute('data-zone');
-      const btn = el.querySelector('[data-workshop-action]');
-      const action = el.getAttribute('data-workshop-action') || btn?.getAttribute('data-workshop-action');
-      const card = el.closest('[data-cut-ids]');
-      let cutIds = (card?.getAttribute('data-cut-ids') || el.getAttribute('data-cut-ids') || '').split(',').filter(Boolean);
-      if (!cutIds.length && action) {
-        const group = groups.find((g) => g.batchId === batchId && g.zone === zone && g.action === action);
-        if (group) cutIds = group.cuts.map((c) => c.id);
-      }
       if (!batchId || !batchView) return;
-      if (action === 'weigh') { batchView.weigh(batchId, zone || undefined, cutIds.length ? cutIds : null); return; }
-      if (action === 'complete') { batchView.move(batchId, zone || undefined, 'completed', cutIds.length ? cutIds : null); return; }
-      if (action === 'hang' || action === 'return') { batchView.move(batchId, zone || undefined, 'curing', cutIds.length ? cutIds : null); return; }
       batchView.open(batchId, zone || undefined);
     });
   });
