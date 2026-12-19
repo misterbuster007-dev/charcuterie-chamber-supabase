@@ -61,7 +61,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-59';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-60';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -144,6 +144,20 @@ function renderListThumbnail(cuts) {
   return `<div class="cut-list-thumbnail${visible.length > 1 ? ' cut-list-thumbnail--stack' : ''}">${visible.map((cut, index) => {
     const { artwork } = computeVisualDimensions(cut);
     return `<span class="cut-list-thumb-layer" style="--thumb-offset:${index - (visible.length - 1) / 2}">${renderCutArtwork(artwork, 44, 44)}</span>`;
+  }).join('')}</div>`;
+}
+
+function renderWorkshopFeaturedArt(cuts) {
+  const visible = (cuts || []).slice(0, 3);
+  if (!visible.length) return '';
+  if (visible.length === 1) {
+    const dim = computeVisualDimensions(visible[0]);
+    return dim ? renderCutArtwork(dim.artwork, dim.widthPx, dim.heightPx) : '';
+  }
+  return `<div class="cut-list-thumbnail cut-list-thumbnail--stack" style="width:100%;height:100%;display:grid;place-items:center;">${visible.map((cut, index) => {
+    const { artwork } = computeVisualDimensions(cut);
+    const offset = index - (visible.length - 1) / 2;
+    return `<span class="cut-list-thumb-layer" style="--thumb-offset:${offset};transform:translate(calc(${offset} * 12px), calc(${offset} * 8px))">${renderCutArtwork(artwork, 52, 52)}</span>`;
   }).join('')}</div>`;
 }
 
@@ -796,7 +810,11 @@ function renderWorkshop() {
   const today = todayIsoDate();
   const nowMs = Date.now();
   function workshopActionLabel(cut) {
-    if (cut.zone === 'fridge') return cut.sheet_status === 'Mid-Cure EQ' ? 'Return to curing' : 'Complete cut';
+    if (cut.zone === 'fridge') {
+      if (cut.sheet_status === 'Mid-Cure EQ') return 'Return to curing';
+      if (cut.sheet_status === 'Post-Cure EQ') return 'Complete cut';
+      return cut.eq_only ? 'Complete cut' : 'Hang cut';
+    }
     if (cut.zone === 'fermentation') return 'Hang cut';
     const metrics = computeCutMetrics(cut, cut.logs);
     const weighIn = suggestedWeighInDate(cut, metrics);
@@ -820,7 +838,11 @@ function renderWorkshop() {
     return metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin;
   }
   function workshopActionKey(cut) {
-    if (cut.zone === 'fridge') return cut.sheet_status === 'Mid-Cure EQ' ? 'return' : 'complete';
+    if (cut.zone === 'fridge') {
+      if (cut.sheet_status === 'Mid-Cure EQ') return 'return';
+      if (cut.sheet_status === 'Post-Cure EQ') return 'complete';
+      return cut.eq_only ? 'complete' : 'hang';
+    }
     if (cut.zone === 'fermentation') return 'hang';
     const metrics = computeCutMetrics(cut, cut.logs);
     const weighIn = suggestedWeighInDate(cut, metrics);
@@ -860,7 +882,7 @@ function renderWorkshop() {
   const featured = featuredGroup ? featuredGroup.cuts[0] : null;
   const featuredDim = featured ? computeVisualDimensions(featured) : null;
   const featuredAttrs = (featuredGroup && (featuredGroup.batchId !== featured?.id || featuredGroup.cuts.length > 1))
-    ? `data-workshop-action="${featuredGroup.action}" data-cut-ids="${featuredGroup.cuts.map(c => c.id).join(',')}"`
+    ? `data-cut-ids="${featuredGroup.cuts.map(c => c.id).join(',')}"`
     : '';
   const featuredCardHtml = featuredGroup ? `<div class="workshop-featured" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-action="${featuredGroup.batchId === featured.id ? 'open' : 'batch'}" ${featuredAttrs}>
         <div>
@@ -869,14 +891,14 @@ function renderWorkshop() {
           <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
           <button class="action ${workshopActionClass(featuredGroup.action)}" type="button" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-workshop-action="${featuredGroup.action}">${workshopActionIcon(featuredGroup.action)}<span>${escapeCardName(workshopActionLabel(featured))}</span></button>
         </div>
-        <div class="art">${featuredDim ? renderCutArtwork(featuredDim.artwork, featuredDim.widthPx, featuredDim.heightPx) : ''}</div>
+        <div class="art">${featuredGroup ? renderWorkshopFeaturedArt(featuredGroup.cuts) : ''}</div>
       </div>` : '';
   grid.innerHTML = `
     <div class="workshop-view">
       <div class="workshop-welcome">Welcome, ${escapeCardName(name)}</div>
       <div class="workshop-sub">${due.length} cuts need attention today</div>
       ${featuredCardHtml}
-      ${groups.slice(1).map((g) => { const c = g.cuts[0]; const d = computeVisualDimensions(c); const k = g.action; const isBatch = g.batchId !== c.id || g.cuts.length > 1; return `<div class="workshop-small" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-action="${isBatch ? 'batch' : 'open'}" ${isBatch ? '' : 'data-cut-id="' + c.id + '"'}><div class="thumb">${renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.batch_name || c.name)}${g.cuts.length > 1 ? ' · ' + g.cuts.length + ' pieces' : ''}</div><div class="meta">${escapeCardName(workshopZoneLabel(c))}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${escapeCardName(workshopActionLabel(c))}</span></button></div>`; }).join('')}
+      ${groups.slice(1).map((g) => { const c = g.cuts[0]; const d = computeVisualDimensions(c); const k = g.action; const isBatch = g.batchId !== c.id || g.cuts.length > 1; return `<div class="workshop-small" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-action="${isBatch ? 'batch' : 'open'}" ${isBatch ? '' : 'data-cut-id="' + c.id + '"'}><div class="thumb">${g.cuts.length > 1 ? renderListThumbnail(g.cuts) : renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.batch_name || c.name)}${g.cuts.length > 1 ? ' · ' + g.cuts.length + ' pieces' : ''}</div><div class="meta">${escapeCardName(workshopZoneLabel(c))}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${escapeCardName(workshopActionLabel(c))}</span></button></div>`; }).join('')}
     </div>
   `;
   grid.querySelectorAll('[data-action="open"]').forEach((el) => {
