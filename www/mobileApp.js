@@ -57,13 +57,13 @@ import {
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
-import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-5';
+import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-6';
 import { formatChamberRange } from './core/chamberRanges.js';
 import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=workshop-42';
-import { bindCalendar } from './core/calendar.js?v=dialog-buttons-1';
+import { bindCalendar } from './core/calendar.js?v=dialog-buttons-2';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=chamber-batch';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-69';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-72';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -858,6 +858,8 @@ function renderWorkshop() {
   function workshopActionIcon(key) {
     if (key === 'complete') return COMPLETE_TICK_SVG;
     if (key === 'weigh') return SCALE_SVG;
+    if (key === 'hang') return HANG_SVG;
+    if (key === 'return') return ROTATE_CCW_SVG;
     return '';
   }
   function workshopActionClass(key) {
@@ -1462,7 +1464,7 @@ function renderInspectorSheet() {
       openStageTiming(cut, { dateOnly: true, start, end }));
     if (!cut.eq_only) {
       prep.classList.remove('hidden');
-      prep.textContent = mid ? 'Return to curing' : 'Hang cut';
+      prep.innerHTML = (mid ? ROTATE_CCW_SVG : HANG_SVG) + (mid ? 'Return to curing' : 'Hang cut');
     }
   } else if (ferment) {
     const timing = fermentationTiming;
@@ -2899,8 +2901,10 @@ function closeConfirmModal(result = false) {
 
 const COMPLETE_TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>';
 const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10h14l2 10H3zM7 10a5 5 0 0 1 10 0m-5-3 2-2"/></svg>';
-const HANG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4"/><path d="M8 7h8"/><path d="M10 7v11a2 2 0 0 0 4 0V7"/><path d="M6 21h12"/></svg>';
-const MOVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>';
+const HANG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M12 12a5 5 0 1 0 5 5"/><path d="M9 3h6"/></svg>';
+const MOVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>';
+const ROTATE_CCW_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/></svg>';
+const CLOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
 
 function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', danger = true, complete = false } = {}) {
   const modal = document.getElementById('confirm-modal');
@@ -2943,8 +2947,8 @@ function openPrepHangModalForCut(cut, presetZone = 'curing') {
   document.getElementById('prep-hang-min').closest('label').classList.toggle('hidden', returning || presetZone === 'fermentation');
   modal.querySelector('.modal-title').textContent = returning ? 'Return to Curing'
     : presetZone === 'fermentation' ? 'Move to Fermentation' : 'Prep & Hang';
-  modal.querySelector('button[type="submit"]').textContent = returning ? 'Return to curing'
-    : presetZone === 'fermentation' ? 'Start fermentation' : 'Hang cut';
+  modal.querySelector('button[type="submit"]').innerHTML = (returning ? ROTATE_CCW_SVG : (presetZone === 'fermentation' ? '' : HANG_SVG)) + (returning ? 'Return to curing'
+    : presetZone === 'fermentation' ? 'Start fermentation' : 'Hang cut');
   destination.value = presetZone;
   syncChoicePicker('prep-hang-zone');
   document.getElementById('prep-hang-weight').value = latestW > 0 ? String(latestW) : '';
@@ -3163,7 +3167,7 @@ function openCompletionPrompt(readyCuts, { total = null, source = 'curing', grou
     const keep = document.createElement('button');
     keep.type = 'button';
     keep.className = 'btn-secondary';
-    keep.textContent = source === 'fridge' ? 'Keep in EQ Fridge' : 'Keep in curing';
+    keep.innerHTML = CLOCK_SVG + (source === 'fridge' ? 'Keep in EQ Fridge' : 'Keep in curing');
     const confirm = document.createElement('button');
     confirm.type = 'button';
     confirm.className = 'btn-emerald btn-tick';

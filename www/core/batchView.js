@@ -4,6 +4,7 @@ import { canEnterPostCureEq, computeCutMetrics, computeFermentationInfo, compute
 import { readBatchDeletion, deleteConfirmedBatchCuts } from './batchDeletion.js?v=delete-pieces';
 
 const chambers = { fridge: 'EQ Fridge', fermentation: 'Fermentation', curing: 'Curing', completed: 'Completed' };
+const MOVE_PIECES_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>';
 const deletionChambers = { ...chambers, fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };
 const zoneOf = cut => cut.status === 'completed' ? 'completed' : cut.zone;
 const pieceNumber = cut => Number(cut.batch_piece_number) || Infinity;
@@ -220,7 +221,11 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     }
     body.append(list);
     if (cuts.some(cut => zoneOf(cut) === 'curing')) actions.append(button('Log batch weigh-in', () => weigh(id, zone), true));
-    if (zone && cuts.length) actions.append(button('Move pieces', () => move(id, zone)));
+    if (zone && cuts.length) {
+      const moveBtn = button('Move pieces', () => move(id, zone));
+      moveBtn.innerHTML = MOVE_PIECES_SVG + moveBtn.textContent;
+      actions.append(moveBtn);
+    }
     // Edit batch and Delete pieces moved to the header three-dots menu.
     if (zone && cuts.length !== all.length) actions.append(button(`All ${all.length} pieces`, () => open(id, undefined, sourceZone)));
   }
@@ -548,7 +553,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     function updateCount() {
       const count = rows.filter(row => row.check.checked && !row.check.disabled).length;
       submit.disabled = !count || !destinationField.value;
-      submit.textContent = destinationField.value ? `Move ${count} of ${cuts.length} to ${chambers[destinationField.value]}` : 'Move pieces';
+      submit.innerHTML = destinationField.value ? `${MOVE_PIECES_SVG}Move ${count} of ${cuts.length} to ${chambers[destinationField.value]}` : `${MOVE_PIECES_SVG}Move pieces`;
       for (const row of rows) if (row.weight) {
         row.weight.disabled = !row.check.checked;
         row.weight.closest('label').hidden = !row.check.checked;
