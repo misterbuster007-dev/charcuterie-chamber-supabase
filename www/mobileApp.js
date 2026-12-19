@@ -67,7 +67,7 @@ import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-7
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
-import { bindRecipeTools } from './core/recipes.js?v=chamber-batch';
+import { bindRecipeTools } from './core/recipes.js?v=workshop-82';
 
 let chamberSettings;
 let notifications;

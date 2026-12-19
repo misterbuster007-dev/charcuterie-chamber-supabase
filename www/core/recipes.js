@@ -95,6 +95,8 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
   function browse(cut = '') {
     if (!recipesDialog.open) recipesDialog.showModal();
     field('recipe-new').hidden = true;
+    field('recipe-cuts').hidden = !cut;
+    field('recipe-personal').hidden = Boolean(cut);
     field('recipes-title').textContent = cut || 'Choose a cut';
     recipeList.replaceChildren();
     if (cut) {
@@ -212,6 +214,8 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     if (tools.open) tools.close();
     field('recipes-title').textContent = 'My recipes';
     field('recipe-new').hidden = false;
+    field('recipe-cuts').hidden = false;
+    field('recipe-personal').hidden = true;
     recipeList.textContent = 'Loading recipes…';
     if (!recipesDialog.open) recipesDialog.showModal();
     try {
