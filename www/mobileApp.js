@@ -24,7 +24,7 @@ import {
   completeCut,
   createCutBatch,
   correctCutHistoryDate,
-} from './core/api.js?v=revert-eq-1';
+} from './core/api.js?v=revert-eq-2';
 import {
   pad2,
   formatShortSlashedDate,
@@ -4035,6 +4035,7 @@ function bindUIEvents() {
       await revertCuringCutToFridgeEq(cut, state.chambers);
       if (historyDateDialog.open) historyDateDialog.close();
       await refreshWorkspace();
+      dismissInspectorSheet(false);
       showToast('Cut reverted to EQ fridge.');
     } catch (error) {
       if (wasOpen && !historyDateDialog.open) historyDateDialog.showModal();

@@ -819,7 +819,7 @@ export async function moveBatchCuts(batchId, selections, chambers = []) {
 }
 
 export function canRevertCuringToFridgeEq(cut) {
-  if (!cut || cut.batch_id) return false;
+  if (!cut) return false;
   if (cut.zone !== 'curing' || cut.status !== 'active') return false;
   const stages = Array.isArray(cut.initial_stages) ? cut.initial_stages : [];
   if (!stages.some(stage => stage.zone === 'fridge')) return false;

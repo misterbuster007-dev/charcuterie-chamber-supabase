@@ -1,4 +1,4 @@
-import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=revert-eq-1';
+import { addBatchWeightLogs, groupCutsIntoBatch, moveBatchCuts, renameCutBatch, setCutBatch, updateBatchCutSettings } from './api.js?v=revert-eq-2';
 import { canEnterPostCureEq, computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, formatOffsetIsoDate, getLatestCutWeight, isCuringReturn, todayIsoDate } from './curingMath.js?v=batch-mode';
 
 import { readBatchDeletion, deleteConfirmedBatchCuts } from './batchDeletion.js?v=delete-pieces';

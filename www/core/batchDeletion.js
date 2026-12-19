@@ -1,4 +1,4 @@
-import { getSession } from './api.js?v=revert-eq-1';
+import { getSession } from './api.js?v=revert-eq-2';
 import { supabase } from './supabaseClient.js';
 
 export async function readBatchDeletion(batchId) {
