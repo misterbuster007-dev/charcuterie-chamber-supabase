@@ -550,16 +550,6 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         row.weight.disabled = !row.check.checked;
         row.weight.closest('label').hidden = !row.check.checked;
       }
-      for (const row of rows) {
-        if (row.targetMin) {
-          row.targetMin.disabled = !row.check.checked;
-          row.targetMin.closest('label').hidden = !row.check.checked;
-        }
-        if (row.targetMax) {
-          row.targetMax.disabled = !row.check.checked;
-          row.targetMax.closest('label').hidden = !row.check.checked;
-        }
-      }
       syncSelectAll();
     }
     function setup() {
@@ -573,6 +563,10 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       const date = field(dest === 'fridge' ? 'EQ due date' : 'Move date', 'date',
         dest === 'fridge' ? formatOffsetIsoDate(7) : todayIsoDate());
       date.input.required = true;
+      const targetMinField = dest === 'curing' ? field('Target min loss (%)', 'number', '30') : null;
+      const targetMaxField = dest === 'curing' ? field('Target max loss (%)', 'number', '35') : null;
+      if (targetMinField) { targetMinField.input.min = '0'; targetMinField.input.max = '99'; targetMinField.input.step = '0.1'; }
+      if (targetMaxField) { targetMaxField.input.min = '0'; targetMaxField.input.max = '99'; targetMaxField.input.step = '0.1'; }
       const hours = field('Fermentation hours', 'number', '48');
       hours.input.min = '1';
       hours.input.step = '0.1';
@@ -581,6 +575,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       time.input.required = true;
       if (dest === 'fridge') options.append(mode, date.wrapper);
       if (dest === 'curing' || dest === 'fermentation') options.append(date.wrapper);
+      if (dest === 'curing' && targetMinField && targetMaxField) options.append(targetMinField.wrapper, targetMaxField.wrapper);
       if (dest === 'fridge' && window.bindChoicePicker && !document.getElementById(mode.id + '-trigger')) window.bindChoicePicker(mode.id, 'EQ mode');
       if (dest === 'fermentation') options.append(hours.wrapper, time.wrapper);
       const list = document.createElement('div');
@@ -617,19 +612,6 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
             weight.input.required = true;
             row.weight = weight.input;
             list.append(weight.wrapper);
-            if (dest === 'curing' && !isCuringReturn(cut)) {
-              const minTarget = field(`${batchPieceLabel(cut)} · Target min loss (%)`, 'number', String(cut.target_min_pct || 30));
-              const maxTarget = field(`${batchPieceLabel(cut)} · Target max loss (%)`, 'number', String(cut.target_max_pct || 35));
-              for (const t of [minTarget, maxTarget]) {
-                t.input.min = '0';
-                t.input.max = '99';
-                t.input.step = '0.1';
-                t.input.required = true;
-              }
-              row.targetMin = minTarget.input;
-              row.targetMax = maxTarget.input;
-              list.append(minTarget.wrapper, maxTarget.wrapper);
-            }
           }
           return row;
         });
@@ -666,16 +648,18 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
         updateCount();
       }
       mode.addEventListener('change', populate);
-      buildMove = ({ cut, weight, targetMin, targetMax }) => {
+      buildMove = ({ cut, weight }) => {
         if (dest === 'completed') return { cut, destination: dest };
         if (dest === 'fridge') {
           if (date.input.value < todayIsoDate()) throw new Error('The EQ due date must be today or later.');
           return { cut, destination: dest, mode: mode.value, readyDate: date.input.value };
         }
+        const batchMin = targetMinField?.input.value;
+        const batchMax = targetMaxField?.input.value;
         return {
           cut, destination: dest, hangWeightG: weight?.value, hangDate: date.input.value,
-          targetMinPct: targetMin ? Number(targetMin.value) : (cut.target_min_pct || 30),
-          targetMaxPct: targetMax ? Number(targetMax.value) : (cut.target_max_pct || 35),
+          targetMinPct: (batchMin !== '' && batchMin != null) ? Number(batchMin) : (cut.target_min_pct || 30),
+          targetMaxPct: (batchMax !== '' && batchMax != null) ? Number(batchMax) : (cut.target_max_pct || 35),
           fermentationTargetHours: Number(hours.input.value), fermentationStartTime: time.input.value,
         };
       };
