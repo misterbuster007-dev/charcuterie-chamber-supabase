@@ -655,6 +655,8 @@ body {
   gap: 2px;
   padding: 12px;
   text-align: left;
+  min-height: 56px;
+  align-content: center;
 }
 .chamber-settings-menu-btn span { font-size: 14px; font-weight: 700; }
 .chamber-settings-menu-btn small { color: var(--muted); font-size: 12px; }
