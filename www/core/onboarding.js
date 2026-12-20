@@ -211,38 +211,38 @@ export function createOnboarding(ctx) {
     }
     markSeen('tour:seen');
     if (finished) {
-      promptKeepSample();
+      promptKeepSample().then(() => startLesson());
     }
   }
 
   function promptKeepSample() {
     const id = seededCutId || lsGet('tour:sampleCutId');
-    if (!id) return;
+    if (!id) return Promise.resolve();
     // only prompt if the cut still exists
     const exists = (state.cuts || []).some((c) => c.id === id);
-    if (!exists) { lsSet('tour:sampleCutId', ''); return; }
+    if (!exists) { lsSet('tour:sampleCutId', ''); return Promise.resolve(); }
     const finish = (remove) => {
       if (remove) {
-        deleteCut(id).then(() => {
+        return deleteCut(id).then(() => {
           state.cuts = (state.cuts || []).filter((c) => c.id !== id);
           if (typeof renderCutsGrid === 'function') renderCutsGrid();
           showToast('Sample cut removed.');
-        }).catch(() => {});
+        }).catch(() => {}).then(() => { lsSet('tour:sampleCutId', ''); seededCutId = null; });
       }
       lsSet('tour:sampleCutId', '');
       seededCutId = null;
+      return Promise.resolve();
     };
     if (window.openConfirmModal) {
-      window.openConfirmModal({
+      return window.openConfirmModal({
         title: 'Sample cut',
         message: 'Keep the sample cut, or remove it?',
         confirmLabel: 'Remove cut',
         cancelLabel: 'Keep cut',
         danger: true,
       }).then((remove) => finish(Boolean(remove)));
-    } else {
-      finish(!window.confirm('Keep the sample cut, or remove it?'));
     }
+    return finish(!window.confirm('Keep the sample cut, or remove it?'));
   }
 
   function startTour() {
@@ -361,9 +361,286 @@ export function createOnboarding(ctx) {
     }, 100);
   }
 
+  // --- Lesson 1: Create your first cut (guided inside the real Add cut form) ---
+  let lessonActive = false;
+  let lessonIndex = 0;
+  let lessonPanel = null;
+  let lessonSteps = [];
+  let lessonHighlighted = null;
+  let lessonKeyHandler = null;
+
+  function clearLessonHighlight() {
+    if (lessonHighlighted) {
+      lessonHighlighted.classList.remove('lesson-highlight');
+      lessonHighlighted.style.zIndex = '';
+      lessonHighlighted = null;
+    }
+  }
+
+  function highlightLesson(el) {
+    clearLessonHighlight();
+    if (!el) return;
+    lessonHighlighted = el;
+    el.classList.add('lesson-highlight');
+    el.style.zIndex = '10002';
+  }
+
+  function buildLessonSteps() {
+    const byId = (id) => document.getElementById(id);
+    const modalOpen = () => {
+      const m = byId('add-cut-modal');
+      return m && !m.classList.contains('hidden');
+    };
+    return [
+      {
+        key: 'fab', title: 'Create your first cut',
+        text: 'Tap + to open the Add New Cut form.',
+        resolve: () => byId('btn-open-add-cut'), advanceOn: 'addCutOpened',
+        demo: () => byId('btn-open-add-cut')?.click(),
+      },
+      {
+        key: 'recipe', title: 'Start from a recipe',
+        text: 'Tap Start from recipe. A recipe sets the salt, spices, and curing time. It fills the form for you.',
+        resolve: () => (modalOpen() ? byId('new-cut-recipe') : null),
+        advanceOn: 'recipeBrowse',
+        demo: () => byId('new-cut-recipe')?.click(),
+      },
+      {
+        key: 'pick', title: 'Pick a recipe',
+        text: 'Choose a cut, then a recipe. Open it to see the ingredients and the method.',
+        resolve: () => (byId('recipes-dialog')?.open ? byId('recipe-list') : null),
+        advanceOn: 'recipeDetail',
+        demo: () => {
+          const list = byId('recipe-list');
+          if (!list) return false;
+          const grid = list.querySelector('.recipe-preset-grid button');
+          if (grid) {
+            grid.click();
+            setTimeout(() => list.querySelector(':scope > button')?.click(), 200);
+          } else {
+            list.querySelector(':scope > button')?.click();
+          }
+        },
+      },
+      {
+        key: 'use', title: 'Use the recipe',
+        text: 'Check the ingredients and the method. The amounts scale to your meat weight. Tap Use in Add cut.',
+        resolve: () => (byId('recipe-detail')?.open ? byId('recipe-detail-apply') : null),
+        advanceOn: 'recipeApplied',
+        demo: () => byId('recipe-detail-apply')?.click(),
+      },
+      {
+        key: 'preview', title: 'Your ingredients',
+        text: 'The recipe fills the name, the settings, and the ingredients for your weight.',
+        resolve: () => {
+          const p = byId('new-recipe-preview');
+          return modalOpen() && p && !p.hidden ? p : null;
+        },
+      },
+      {
+        key: 'name', title: 'Cut name',
+        text: 'Keep the recipe name, or type your own.',
+        resolve: () => (modalOpen() ? byId('new-cut-name') : null),
+      },
+      {
+        key: 'chamber', title: 'Starting chamber',
+        text: 'Choose where the cut starts. Shape sets the drawing. Method sets the salt cure.',
+        resolve: () => (modalOpen() ? byId('new-cut-zone-trigger') : null),
+      },
+      {
+        key: 'details', title: 'Weight and dates',
+        text: 'Add the weight and the dates. The app uses them for the weight loss and the forecast.',
+        resolve: () => {
+          if (!modalOpen()) return null;
+          const zone = byId('new-cut-zone')?.value;
+          return zone === 'fridge' ? byId('new-fridge-fields') : byId('new-chamber-fields');
+        },
+      },
+      {
+        key: 'create', title: 'Create the cut',
+        text: 'Tap Create cut to save it to your workspace.',
+        resolve: () => (modalOpen() ? byId('btn-create-cut') : null),
+        advanceOn: 'cutCreated',
+        demo: () => byId('btn-create-cut')?.click(),
+      },
+      {
+        key: 'done', title: 'Lesson complete', completion: true,
+        text: 'Your first cut is saved. To replay this lesson, open Account and tap Create a cut lesson.',
+      },
+    ];
+  }
+
+  function raiseLessonPanel() {
+    if (!lessonPanel) return;
+    try {
+      if (lessonPanel.matches(':popover-open')) lessonPanel.hidePopover();
+      if (typeof lessonPanel.showPopover === 'function') lessonPanel.showPopover();
+    } catch (e) {}
+  }
+
+  function positionLessonPanel(target) {
+    if (!lessonPanel) return;
+    const margin = 12;
+    const pw = Math.min(360, window.innerWidth - margin * 2);
+    const ph = lessonPanel.offsetHeight || 150;
+    lessonPanel.style.width = pw + 'px';
+    let left = (window.innerWidth - pw) / 2;
+    let top = window.innerHeight - ph - margin;
+    const rect = target ? target.getBoundingClientRect() : null;
+    if (rect && rect.height > 0) {
+      left = rect.left + rect.width / 2 - pw / 2;
+      if (rect.top + rect.height / 2 > window.innerHeight / 2) top = rect.top - ph - margin;
+      else top = rect.bottom + margin;
+    }
+    left = Math.max(margin, Math.min(left, window.innerWidth - pw - margin));
+    top = Math.max(margin, Math.min(top, window.innerHeight - ph - margin));
+    lessonPanel.style.left = Math.round(left) + 'px';
+    lessonPanel.style.top = Math.round(top) + 'px';
+    lessonPanel.style.right = 'auto';
+    lessonPanel.style.bottom = 'auto';
+  }
+
+  function showLessonStep(i) {
+    if (!lessonActive || !lessonPanel) return false;
+    const last = lessonSteps.length - 1;
+    lessonIndex = Math.max(0, Math.min(i, last));
+    const step = lessonSteps[lessonIndex];
+    const target = step.completion ? null : (step.resolve ? step.resolve() : null);
+    if (!step.completion && !target) return false;
+    lessonPanel.querySelector('.tour-counter').textContent = step.completion ? 'Lesson complete' : `Step ${lessonIndex + 1} of ${last}`;
+    lessonPanel.querySelector('.tour-title').textContent = step.title;
+    lessonPanel.querySelector('.tour-text').textContent = step.text;
+    const skipBtn = lessonPanel.querySelector('[data-lesson="skip"]');
+    const nextBtn = lessonPanel.querySelector('[data-lesson="next"]');
+    if (skipBtn) skipBtn.style.display = step.completion ? 'none' : '';
+    if (nextBtn) nextBtn.textContent = step.completion ? 'Done' : 'Next';
+    highlightLesson(target);
+    if (target && target.closest('dialog, #add-cut-modal')) {
+      try { target.scrollIntoView({ block: 'center' }); } catch (e) {}
+    }
+    // A modal dialog makes everything outside it inert. Put the lesson panel inside the open dialog
+    // so its buttons still receive taps.
+    const hostDialog = target && target.closest ? target.closest('dialog[open]') : null;
+    const host = hostDialog || document.body;
+    if (lessonPanel.parentNode !== host) host.appendChild(lessonPanel);
+    raiseLessonPanel();
+    positionLessonPanel(target);
+    requestAnimationFrame(() => positionLessonPanel(target && target.isConnected ? target : null));
+    lessonPanel.setAttribute('aria-label', step.completion ? 'Lesson complete' : `${step.title}. Step ${lessonIndex + 1} of ${last}`);
+    return true;
+  }
+
+  function advanceLesson(fromIndex = lessonIndex) {
+    if (!lessonActive || !lessonPanel) return;
+    for (let i = fromIndex + 1; i < lessonSteps.length; i++) {
+      const next = lessonSteps[i];
+      const t = next.completion ? null : (next.resolve ? next.resolve() : null);
+      if (next.completion || t) { showLessonStep(i); return; }
+    }
+    finishLesson(true);
+  }
+
+  function finishLesson(completed = false) {
+    if (!lessonActive) return;
+    lessonActive = false;
+    clearLessonHighlight();
+    if (lessonKeyHandler) {
+      document.removeEventListener('keydown', lessonKeyHandler);
+      lessonKeyHandler = null;
+    }
+    if (lessonPanel) {
+      try { if (lessonPanel.matches(':popover-open')) lessonPanel.hidePopover(); } catch (e) {}
+      if (lessonPanel.parentNode) lessonPanel.parentNode.removeChild(lessonPanel);
+    }
+    lessonPanel = null;
+    lessonSteps = [];
+    if (completed) markSeen('lesson1:seen');
+  }
+
+  function startLesson(replay = false) {
+    if (lessonActive) return;
+    if (!replay && isSeen('lesson1:seen')) return;
+    if (!document.getElementById('btn-open-add-cut')) return;
+    if (active) closeTour(false);
+    lessonSteps = buildLessonSteps();
+    lessonPanel = document.createElement('div');
+    lessonPanel.className = 'tour-popover lesson-panel';
+    lessonPanel.setAttribute('popover', 'manual');
+    lessonPanel.setAttribute('role', 'dialog');
+    lessonPanel.setAttribute('aria-label', 'Create a cut lesson');
+    lessonPanel.innerHTML = `
+      <div class="tour-counter"></div>
+      <div class="tour-title"></div>
+      <div class="tour-text"></div>
+      <div class="tour-actions">
+        <button type="button" class="tour-btn tour-btn--ghost" data-lesson="skip">Skip</button>
+        <button type="button" class="tour-btn tour-btn--primary" data-lesson="next">Next</button>
+      </div>
+    `;
+    document.body.appendChild(lessonPanel);
+    lessonPanel.querySelector('[data-lesson="skip"]').addEventListener('click', () => finishLesson(false));
+    lessonPanel.querySelector('[data-lesson="next"]').addEventListener('click', () => {
+      if (!lessonActive) return;
+      const step = lessonSteps[lessonIndex];
+      if (!step) return;
+      if (step.completion) { finishLesson(true); return; }
+      if (step.demo) step.demo();
+      else advanceLesson();
+    });
+    lessonKeyHandler = (e) => {
+      if (!lessonActive || e.key !== 'Escape') return;
+      if (document.querySelector('dialog[open]')) return;
+      e.preventDefault();
+      finishLesson(false);
+    };
+    document.addEventListener('keydown', lessonKeyHandler);
+    lessonActive = true;
+    lessonIndex = 0;
+    if (!showLessonStep(0)) finishLesson(false);
+  }
+
+  function lessonEvent(name) {
+    if (!lessonActive || !lessonPanel) return;
+    const step = lessonSteps[lessonIndex];
+    if (!step) return;
+    if (step.advanceOn === name) {
+      const delay = name === 'addCutOpened' ? 320 : 180;
+      setTimeout(() => {
+        if (!lessonActive) return;
+        advanceLesson(lessonIndex);
+        raiseLessonPanel();
+      }, delay);
+      return;
+    }
+    if (name === 'recipeClosed' || name === 'recipeDetailClosed') {
+      setTimeout(() => {
+        if (!lessonActive) return;
+        const cur = lessonSteps[lessonIndex];
+        if (!cur) return;
+        if (cur.key === 'pick' || cur.key === 'use') {
+          const ri = lessonSteps.findIndex((s) => s.key === 'recipe');
+          if (ri >= 0 && lessonSteps[ri].resolve && lessonSteps[ri].resolve()) showLessonStep(ri);
+          else finishLesson(false);
+        } else {
+          raiseLessonPanel();
+        }
+      }, 160);
+      return;
+    }
+    if (name === 'addCutClosed') {
+      setTimeout(() => {
+        if (!lessonActive) return;
+        const cur = lessonSteps[lessonIndex];
+        if (!cur || cur.advanceOn === 'cutCreated') return;
+        const m = document.getElementById('add-cut-modal');
+        if (m && m.classList.contains('hidden')) finishLesson(false);
+      }, 280);
+    }
+  }
+
   // expose for external callers
   window.startOnboardingTour = startTour;
   window.showTourTip = showTip;
 
-  return { startTour, showTip, isSeen, markSeen };
+  return { startTour, showTip, startLesson: () => startLesson(true), lessonEvent, isSeen, markSeen };
 }

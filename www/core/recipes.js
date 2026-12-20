@@ -90,10 +90,12 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     detailWeight.value = getDraft().weight || recipe.base_weight_g;
     renderDetail();
     detail.showModal();
+    window.onboarding?.lessonEvent?.('recipeDetail');
   }
 
   function browse(cut = '') {
     if (!recipesDialog.open) recipesDialog.showModal();
+    window.onboarding?.lessonEvent?.('recipeBrowse');
     field('recipe-new').hidden = true;
     field('recipe-cuts').hidden = !cut;
     field('recipe-personal').hidden = Boolean(cut);
@@ -160,7 +162,10 @@ export function bindRecipeTools({ getUserId, getDraft, applyRecipe, syncPicker }
     applyRecipe(recipe, detailWeight.valueAsNumber);
     selected = recipe;
     renderDraft();
+    window.onboarding?.lessonEvent?.('recipeApplied');
   });
+  recipesDialog.addEventListener('close', () => window.onboarding?.lessonEvent?.('recipeClosed'));
+  detail.addEventListener('close', () => window.onboarding?.lessonEvent?.('recipeDetailClosed'));
 
   for (const option of CUT_ARTWORK_OPTIONS) {
     field('recipe-artwork').add(new Option(option.label, option.value));

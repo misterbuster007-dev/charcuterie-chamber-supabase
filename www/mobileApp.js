@@ -65,10 +65,10 @@ import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-98';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
-import { createOnboarding } from './core/onboarding.js?v=workshop-104';
+import { createOnboarding } from './core/onboarding.js?v=workshop-106';
 
 import { exportWorkspace } from './core/workspaceExport.js';
-import { bindRecipeTools } from './core/recipes.js?v=workshop-82';
+import { bindRecipeTools } from './core/recipes.js?v=workshop-83';
 
 let chamberSettings;
 let notifications;
@@ -1828,6 +1828,7 @@ function openAddCutModal() {
   modal.classList.remove('is-closing', 'is-rising', 'hidden');
   void modal.offsetWidth;
   modal.classList.add('is-rising');
+  window.onboarding?.lessonEvent?.('addCutOpened');
 }
 
 function closeAddCutModal(animated = true) {
@@ -1837,6 +1838,7 @@ function closeAddCutModal(animated = true) {
   const modal = document.getElementById('add-cut-modal');
   const card = modal?.querySelector('.modal-card');
   if (!modal || modal.classList.contains('hidden')) return;
+  window.onboarding?.lessonEvent?.('addCutClosed');
   state.addModalSwipe = null;
   if (card) {
     card.style.setProperty('--add-cut-close-from', card.style.transform || 'translateY(0)');
@@ -3759,11 +3761,18 @@ function bindUIEvents() {
     tourBtn.addEventListener('click', () => {
       try {
         Object.keys(localStorage).forEach((k) => {
-          if (k.startsWith('charcuterie:onboarding:')) localStorage.removeItem(k);
+          if (k.startsWith('charcuterie:onboarding:') && !k.startsWith('charcuterie:onboarding:lesson1:')) localStorage.removeItem(k);
         });
       } catch (e) {}
       accountMenu.close();
       onboarding?.startTour();
+    });
+  }
+  const lessonBtn = document.getElementById('btn-show-cut-lesson');
+  if (lessonBtn) {
+    lessonBtn.addEventListener('click', () => {
+      accountMenu.close();
+      onboarding?.startLesson();
     });
   }
   const welcomeToggle = document.getElementById('account-play-welcome');
@@ -4542,6 +4551,7 @@ function bindUIEvents() {
       state.activeTab = zone;
       state.selectedCutId = created.id;
       await refreshWorkspace();
+      window.onboarding?.lessonEvent?.('cutCreated');
     } catch (err) {
       const msg = err?.message || err?.error_description || String(err) || 'Could not create cut.';
       console.error("[add-cut-form submit error]", err);

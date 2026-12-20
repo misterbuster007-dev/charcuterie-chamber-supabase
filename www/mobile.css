@@ -3192,3 +3192,14 @@ input, textarea, select, [contenteditable="true"] {
   gap: 6px;
   justify-content: flex-end;
 }
+.tour-popover[popover] {
+  margin: 0;
+  inset: auto;
+}
+.lesson-highlight {
+  outline: 3px solid var(--amber);
+  outline-offset: 3px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 7px rgba(245, 158, 11, 0.22);
+  position: relative;
+}
