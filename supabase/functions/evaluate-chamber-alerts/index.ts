@@ -18,8 +18,6 @@ const saRaw = Deno.env.get('FCM_SERVICE_ACCOUNT');
 let sa: any = null;
 try { sa = saRaw ? JSON.parse(saRaw) : null; } catch (_) { sa = null; }
 
-const admin = createClient(projectUrl, serviceKey);
-
 const encoder = new TextEncoder();
 
 function base64Url(input: ArrayBuffer | string) {
@@ -74,6 +72,20 @@ function inRange(value: number, range: [number, number]) {
   return value >= range[0] && value <= range[1];
 }
 
+async function readAllPages(
+  readPage: (first: number, last: number) => PromiseLike<{ data: any[] | null; error: unknown }>,
+) {
+  const rows: any[] = [];
+  const pageSize = 500;
+  for (let first = 0; ; first += pageSize) {
+    const { data, error } = await readPage(first, first + pageSize - 1);
+    if (error) throw error;
+    if (!data) throw new Error('Missing alert input rows');
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
   if (!projectUrl || !serviceKey || !cronSecret) {
@@ -84,31 +96,27 @@ Deno.serve(async (request) => {
     return new Response('unauthorized', { status: 401 });
   }
 
+  const admin = createClient(projectUrl, serviceKey);
   const now = new Date();
   const nowMs = now.getTime();
 
-  // Load data
-  const [chambersRes, settingsRes, alertSettingsRes, tokensRes, episodesRes, assignmentsRes, sourcesRes, cutsRes] =
-    await Promise.all([
-      admin.from('chambers').select('*'),
-      admin.from('notification_settings').select('*'),
-      admin.from('chamber_alert_settings').select('*'),
-      admin.from('push_tokens').select('*'),
-      admin.from('alert_episodes').select('*').eq('status', 'open'),
-      admin.from('chamber_sensor_assignments').select('*').is('ended_at', null),
-      admin.from('home_assistant_sources').select('id,owner_id,sensors,published_at'),
-      admin.from('cuts').select('*').eq('status', 'active'),
+  let inputs;
+  try {
+    inputs = await Promise.all([
+      readAllPages((first, last) => admin.from('chambers').select('*').order('id').range(first, last)),
+      readAllPages((first, last) => admin.from('notification_settings').select('*').order('user_id').range(first, last)),
+      readAllPages((first, last) => admin.from('chamber_alert_settings').select('*').order('id').range(first, last)),
+      readAllPages((first, last) => admin.from('push_tokens').select('*').order('id').range(first, last)),
+      readAllPages((first, last) => admin.from('alert_episodes').select('*').eq('status', 'open').order('id').range(first, last)),
+      readAllPages((first, last) => admin.from('chamber_sensor_assignments').select('*').is('ended_at', null).order('id').range(first, last)),
+      readAllPages((first, last) => admin.from('home_assistant_sources').select('id,owner_id,sensors,published_at').order('id').range(first, last)),
+      readAllPages((first, last) => admin.from('cuts').select('*').eq('status', 'active').order('id').range(first, last)),
     ]);
-
-  const chambers = chambersRes.data || [];
-
-  const notificationSettings = settingsRes.data || [];
-  const alertSettings = alertSettingsRes.data || [];
-  const tokens = tokensRes.data || [];
-  const openEpisodes = episodesRes.data || [];
-  const assignments = assignmentsRes.data || [];
-  const sources = sourcesRes.data || [];
-  const cuts = cutsRes.data || [];
+  } catch (error) {
+    console.error('Required alert inputs could not be loaded', error);
+    return new Response('Could not load alert inputs', { status: 503 });
+  }
+  const [chambers, notificationSettings, alertSettings, tokens, openEpisodes, assignments, sources, cuts] = inputs;
 
   const entitiesBySource = new Map<string, Set<string>>();
   for (const assignment of assignments) {
@@ -122,29 +130,24 @@ Deno.serve(async (request) => {
   for (const [sourceId, entities] of entitiesBySource) {
     const historyByEntity = new Map<string, any[]>();
     historyBySource.set(sourceId, historyByEntity);
-    let offset = 0;
-    const pageSize = 1000;
-    while (true) {
-      const { data, error } = await admin.from('chamber_sensor_history')
+    let rows;
+    try {
+      rows = await readAllPages((first, last) => admin.from('chamber_sensor_history')
         .select('source_id,entity_id,bucket,measured_at,value')
         .eq('source_id', sourceId)
         .in('entity_id', [...entities])
         .gte('bucket', since)
         .order('bucket', { ascending: true })
         .order('entity_id', { ascending: true })
-        .range(offset, offset + pageSize - 1);
-      if (error) {
-        console.error('Alert history query failed', error);
-        return new Response('Could not load alert history', { status: 503 });
-      }
-      const rows = data || [];
-      for (const row of rows) {
-        const history = historyByEntity.get(row.entity_id) ?? [];
-        history.push(row);
-        historyByEntity.set(row.entity_id, history);
-      }
-      if (rows.length < pageSize) break;
-      offset += pageSize;
+        .range(first, last));
+    } catch (error) {
+      console.error('Alert history query failed', error);
+      return new Response('Could not load alert history', { status: 503 });
+    }
+    for (const row of rows) {
+      const history = historyByEntity.get(row.entity_id) ?? [];
+      history.push(row);
+      historyByEntity.set(row.entity_id, history);
     }
   }
 
