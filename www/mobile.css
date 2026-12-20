@@ -1473,9 +1473,10 @@ body {
 .edge-guide {
   display: none;
   position: fixed;
-  top: 72px;
-  bottom: 82px;
+  top: var(--drag-guide-top, 72px);
+  bottom: calc(var(--drag-target-bottom, 86px) + 52px);
   width: 38px;
+  box-sizing: border-box;
   z-index: 35;
   align-items: center;
   justify-content: center;
@@ -2626,11 +2627,11 @@ button.cut-log-event { cursor: pointer; }
 .drag-trash-zone {
   display: none;
   position: fixed;
-  left: 28%;
-  bottom: 86px;
-  transform: translateX(-50%);
+  left: 12px;
+  bottom: var(--drag-target-bottom, 86px);
   z-index: 40;
-  min-width: 170px;
+  width: calc(50% - 18px);
+  box-sizing: border-box;
   padding: 10px 18px;
   border-radius: 999px;
   border: 1px dashed rgba(251, 113, 133, 0.7);
@@ -2641,7 +2642,6 @@ button.cut-log-event { cursor: pointer; }
   text-align: center;
   pointer-events: none;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  transform: translateX(-50%);
 }
 
 body.is-dragging-cut .drag-trash-zone {
@@ -2651,11 +2651,12 @@ body.is-dragging-cut .drag-trash-zone {
 .drag-complete-zone {
   display: none;
   position: fixed;
-  right: 28%;
-  bottom: 86px;
-  transform: translateX(50%);
+  right: 12px;
+  bottom: var(--drag-target-bottom, 86px);
   z-index: 40;
-  min-width: 170px;
+  width: calc(50% - 18px);
+  height: 44px;
+  box-sizing: border-box;
   padding: 10px 18px;
   border-radius: 999px;
   border: 1px dashed rgba(52, 211, 153, 0.7);
@@ -2669,7 +2670,9 @@ body.is-dragging-cut .drag-trash-zone {
 }
 
 body.is-dragging-cut .drag-complete-zone {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .drag-complete-zone.is-hot {
@@ -2677,7 +2680,6 @@ body.is-dragging-cut .drag-complete-zone {
   border-style: solid;
   border-color: #34d399;
   color: #d1fae5;
-  transform: translateX(50%) scale(1.05);
 }
 
 .drag-trash-zone.is-hot {
@@ -2772,7 +2774,6 @@ body.is-wiggling-armed .cut-card {
 }
 
 .drag-trash-zone {
-  bottom: 96px;
   min-width: 0;
   height: 44px;
   padding: 8px 18px;
@@ -2794,7 +2795,6 @@ body.is-dragging-cut .drag-trash-zone {
   background: rgba(225, 29, 72, 0.52);
   border-color: #fb7185;
   color: #fff1f2;
-  transform: scale(1.01) !important;
 }
 
 /* Translucent edge-guide zone colors per target chamber */

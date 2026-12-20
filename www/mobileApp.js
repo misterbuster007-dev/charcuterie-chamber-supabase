@@ -2263,41 +2263,13 @@ function clearEdgeState() {
   document.querySelectorAll('.bottom-nav .nav-tab').forEach((b) => b.classList.remove('is-edge-target'));
 }
 
-function syncEdgeGuidesToCabinet() {
-  const cab = document.querySelector('#chamber-scroll-area .fridge-cabinet-shell');
-  const leftEl = document.getElementById('edge-guide-left');
-  const rightEl = document.getElementById('edge-guide-right');
-  const trashEl = document.getElementById('drag-trash-zone');
-  if (!cab) return;
-  const r = cab.getBoundingClientRect();
-  if (!r.height || !r.width) return;
-
-  const topPx = Math.round(r.top + 8);
-  const hPx = Math.max(120, Math.round(r.height - 68));
-
-  if (leftEl) {
-    leftEl.style.left = `${Math.round(r.left + 2)}px`;
-    leftEl.style.top = `${topPx}px`;
-    leftEl.style.height = `${hPx}px`;
-    leftEl.style.bottom = 'auto';
-  }
-  if (rightEl) {
-    rightEl.style.right = 'auto';
-    rightEl.style.left = `${Math.round(r.right - 40)}px`;
-    rightEl.style.top = `${topPx}px`;
-    rightEl.style.height = `${hPx}px`;
-    rightEl.style.bottom = 'auto';
-  }
-  if (trashEl) {
-    const inset = 0;
-    const w = Math.max(160, Math.round(r.width - inset * 2));
-    const bottomOffset = Math.max(72, Math.round(window.innerHeight - r.bottom + 2));
-    trashEl.style.width = `${w}px`;
-    trashEl.style.left = `${Math.round(r.left + inset)}px`;
-    trashEl.style.right = 'auto';
-    trashEl.style.transform = 'none';
-    trashEl.style.bottom = `${bottomOffset}px`;
-  }
+function syncDragTargets() {
+  const area = document.getElementById('chamber-scroll-area').getBoundingClientRect();
+  const nav = document.querySelector('.bottom-nav').getBoundingClientRect();
+  const top = Math.round(area.top + 8);
+  const bottom = Math.round(window.innerHeight - nav.top + 8);
+  document.body.style.setProperty('--drag-guide-top', `${top}px`);
+  document.body.style.setProperty('--drag-target-bottom', `${bottom}px`);
 }
 
 function setEdgeGuideTargetTheme(el, targetTab, isHot) {
@@ -2358,12 +2330,10 @@ function stepChamberFromEdge(dir) {
       nextCard.classList.add('is-dragging');
     }
   }
-  syncEdgeGuidesToCabinet();
   updateEdgeGuideLabels(dir);
 }
 
 function updateEdgeGuideLabels(activeDir = 0) {
-  syncEdgeGuidesToCabinet();
   const curIdx = Math.max(0, CHAMBERS_ORDER.indexOf(state.activeTab));
   const prevTab = CHAMBERS_ORDER[(curIdx - 1 + CHAMBERS_ORDER.length) % CHAMBERS_ORDER.length];
   const nextTab = CHAMBERS_ORDER[(curIdx + 1) % CHAMBERS_ORDER.length];
@@ -2388,12 +2358,17 @@ function updateEdgeGuideLabels(activeDir = 0) {
   });
 }
 
-function updateEdgeSwitch(clientX) {
+function updateEdgeSwitch(clientX, clientY) {
+  syncDragTargets();
   const vw = window.innerWidth || 390;
-  const edgePx = 28;
+  const guideTop = document.getElementById('chamber-scroll-area').getBoundingClientRect().top + 8;
+  const guideBottom = document.getElementById('drag-trash-zone').getBoundingClientRect().top - 8;
+  const edgePx = 38;
   let dir = 0;
-  if (clientX <= edgePx) dir = -1;
-  else if (clientX >= vw - edgePx) dir = 1;
+  if (clientY >= guideTop && clientY <= guideBottom) {
+    if (clientX <= edgePx) dir = -1;
+    else if (clientX >= vw - edgePx) dir = 1;
+  }
 
   updateEdgeGuideLabels(dir);
 
@@ -2407,7 +2382,7 @@ function updateEdgeSwitch(clientX) {
       state.edgeTimer = setInterval(() => {
         if (!state.drag || state.edgeDir !== dir) return;
         stepChamberFromEdge(dir);
-      }, 620);
+      }, 850);
     }
   }
 }
@@ -2430,8 +2405,8 @@ function getHoveredNavTab(clientX, clientY) {
   if (completeEl) {
     const rect = completeEl.getBoundingClientRect();
     const isHit = rect.width > 0 && rect.height > 0 &&
-      clientX >= rect.left - 4 && clientX <= rect.right + 4 &&
-      clientY >= rect.top - 8 && clientY <= rect.bottom + 8;
+      clientX >= rect.left && clientX <= rect.right &&
+      clientY >= rect.top && clientY <= rect.bottom;
     completeEl.classList.toggle('is-hot', Boolean(isHit));
     if (isHit) matchedTab = 'complete';
   }
@@ -2449,7 +2424,7 @@ function isOverTrashZone(clientX, clientY) {
   if (!trashEl) return false;
   const rect = trashEl.getBoundingClientRect();
   if (!rect.width || !rect.height) return false;
-  const over = clientX >= rect.left - 12 && clientX <= rect.right + 12 && clientY >= rect.top - 12 && clientY <= rect.bottom + 12;
+  const over = clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom;
   trashEl.classList.toggle('is-hot', over);
   return over;
 }
@@ -2726,8 +2701,8 @@ function bindGlobalDrag() {
       }
       if (e.cancelable) e.preventDefault();
       moveDragGhost(e.clientX, e.clientY);
+      updateEdgeSwitch(e.clientX, e.clientY);
       const hoveredNavTab = getHoveredNavTab(e.clientX, e.clientY);
-      updateEdgeSwitch(e.clientX);
       updateDragAutoScroll(e.clientY);
       const overTrash = isOverTrashZone(e.clientX, e.clientY);
       if (!overTrash && !hoveredNavTab && state.edgeDir === 0) {
