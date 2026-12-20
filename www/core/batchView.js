@@ -795,7 +795,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     for (const [zone, label] of Object.entries(chambers)) if (zone !== source) destinationField.append(new Option(label, zone));
     destinationField.value = destination;
     body.append(destinationField);
-    if (window.bindChoicePicker) window.bindChoicePicker(destinationField.id, 'Destination chamber');
+    if (window.bindChoicePicker) window.bindChoicePicker(destinationField.id);
     const options = document.createElement('div');
     options.className = 'batch-move-options';
     body.append(options);
@@ -855,7 +855,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
       if (dest === 'fridge') options.append(mode, date.wrapper);
       if (dest === 'curing' || dest === 'fermentation') options.append(date.wrapper);
       if (dest === 'curing' && targetMinField && targetMaxField) options.append(targetMinField.wrapper, targetMaxField.wrapper);
-      if (dest === 'fridge' && window.bindChoicePicker && !document.getElementById(mode.id + '-trigger')) window.bindChoicePicker(mode.id, 'EQ mode');
+      if (dest === 'fridge' && window.bindChoicePicker && !document.getElementById(mode.id + '-trigger')) window.bindChoicePicker(mode.id);
       if (dest === 'fermentation') options.append(hours.wrapper, time.wrapper);
       const list = document.createElement('div');
       options.append(list);

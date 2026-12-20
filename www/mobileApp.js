@@ -63,7 +63,7 @@ import { renderCutProgress, renderStageTimer } from './core/cutProgress.js?v=wor
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-2';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
-import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-98';
+import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=card-text-1';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 import { createOnboarding } from './core/onboarding.js?v=workshop-106';
 
@@ -644,6 +644,23 @@ function renderListProgress(percent, tone, zone) {
   return `<progress class="batch-card-progress" aria-label="${label}" max="100" value="${percent}" style="--batch-progress-color:${progressColor(tone)}"></progress>`;
 }
 
+function formatEqTargetDate(date) {
+  return date ? formatShortSlashedDate(parseIsoDateOnly(date)) || formatShortDate(date) : '';
+}
+
+function formatEqListDetail(countdown, readyDate) {
+  return readyDate ? `${countdown} · Target ${readyDate}` : countdown;
+}
+
+function formatFermentationDetail(timing) {
+  return timing.remainingHours == null ? 'Set a start time' : `Elapsed: ${timing.elapsedHours.toFixed(1)}h`;
+}
+
+function formatCuringDetail(weight, target, showRemaining) {
+  if (!showRemaining || !(weight > 0 && target > 0)) return `Target: ${target}g`;
+  return weight > target ? `${Math.ceil(weight - target)}g to target` : 'At target weight';
+}
+
 function renderEqVisualDetails(status, weight, countdown, readyDate) {
   return `<div class="cut-card-info">
     <div class="cut-batch-summary">${status}</div>
@@ -685,14 +702,13 @@ function renderBatchPieceCard(cut, { showChamber = true } = {}) {
   }
   if (zone === 'fridge') {
     const { sched, statusLabel, percent, tone } = singleCutProgress(cut, zone);
-    const formattedReady = cut.ready_date
-      ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date)) : '';
+    const formattedReady = formatEqTargetDate(cut.ready_date);
     return `<div class="cut-card-top"><span title="Start date">${date}</span>${progressPill(statusLabel, tone)}</div>
       ${renderListThumbnail([cut])}
       <div class="cut-card-info">
         <div class="cut-name">${name}</div>
         <div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>
-        <div class="cut-meta cut-meta--countdown">${formattedReady ? `${sched.countdownLabel} · Target ${formattedReady}` : sched.countdownLabel}</div>
+        <div class="cut-meta cut-meta--countdown">${formatEqListDetail(sched.countdownLabel, formattedReady)}</div>
         ${chamber}
         ${renderListProgress(percent, tone, 'fridge')}
       </div>`;
@@ -700,8 +716,8 @@ function renderBatchPieceCard(cut, { showChamber = true } = {}) {
   const { m, ferment, tone, completionPct, stageValue } = singleCutProgress(cut, zone);
   const startWeight = Number(cut.start_weight_g);
   const meta = ferment
-    ? (ferment.remainingHours == null ? 'Set a start time' : `Elapsed: ${ferment.elapsedHours.toFixed(1)}h`)
-    : (w > 0 && m.targetWeight > 0 ? (w > m.targetWeight ? `${Math.ceil(w - m.targetWeight)}g to target` : 'At target weight') : `Target: ${m.targetWeight}g`);
+    ? formatFermentationDetail(ferment)
+    : formatCuringDetail(w, m.targetWeight, true);
   const weightHtml = ferment
     ? `<div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>`
     : `<div class="cut-weight">
@@ -1244,9 +1260,7 @@ function renderCutsGrid() {
 
       if (state.activeTab === 'fridge') {
         const { sched, statusLabel, percent, tone } = singleCutProgress(cut, state.activeTab);
-        const formattedReady = cut.ready_date
-          ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date))
-          : '';
+        const formattedReady = formatEqTargetDate(cut.ready_date);
         const status = progressPill(statusLabel, tone);
         return `
           <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
@@ -1256,7 +1270,7 @@ function renderCutsGrid() {
               : `<div class="cut-card-info">
               ${singleDetails(name, status)}
               <div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>
-              <div class="cut-meta cut-meta--countdown">${view === 'list' && formattedReady ? `${sched.countdownLabel} · Target ${formattedReady}` : sched.countdownLabel}</div>
+              <div class="cut-meta cut-meta--countdown">${formatEqListDetail(sched.countdownLabel, formattedReady)}</div>
               ${renderListProgress(percent, tone, 'fridge')}
             </div>`}
           </div>
@@ -1273,15 +1287,13 @@ function renderCutsGrid() {
           ${renderCardArtwork([cut], state.activeTab, view, completionPct, tone)}
           <div class="cut-card-info">
             ${singleDetails(name, status)}
-            ${ferment ? `${isList ? `<div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>` : ''}<div class="cut-meta">${ferment.remainingHours == null ? 'Set a start time' : `Elapsed: ${ferment.elapsedHours.toFixed(1)}h`}</div>` : `
+            ${ferment ? `${isList ? `<div class="cut-weight">${w > 0 ? `${w}g` : '—'}</div>` : ''}<div class="cut-meta">${formatFermentationDetail(ferment)}</div>` : `
               <div class="cut-weight">
                 <span title="Current weight">${w > 0 ? `${w}g` : '—'}</span>
                 <span class="cut-weight-reference" aria-hidden="true">/</span>
                 <span class="cut-weight-reference" title="Starting weight">${startWeight > 0 ? `${startWeight}g` : '—'}</span>
               </div>
-              <div class="cut-meta">${view === 'list' && w > 0 && m.targetWeight > 0
-                ? (w > m.targetWeight ? `${Math.ceil(w - m.targetWeight)}g to target` : 'At target weight')
-                : `Target: ${m.targetWeight}g`}</div>`}
+              <div class="cut-meta">${formatCuringDetail(w, m.targetWeight, isList)}</div>`}
             ${isList ? renderListProgress(completionPct, tone, state.activeTab) : ''}
           </div>
         </div>
@@ -3506,7 +3518,7 @@ function bindCutPickers() {
     else openPrepHangModalForCut(cut, value);
   });
 
-  function bindChoicePicker(selectId, heading) {
+  function bindChoicePicker(selectId) {
     const select = document.getElementById(selectId);
     const trigger = document.createElement('button');
     trigger.id = `${selectId}-trigger`;
@@ -3566,18 +3578,18 @@ function bindCutPickers() {
     setCutShape('edit', option.value);
   });
   nameInput.addEventListener('input', () => setCutPickerLabel('new-cut-preset', 'Custom cut'));
-  bindChoicePicker('new-cut-zone', 'Starting chamber');
-  bindChoicePicker('new-cure-method', 'Curing method');
-  bindChoicePicker('prep-hang-zone', 'Destination chamber');
-  bindChoicePicker('pull-mode', 'Choose an action');
-  bindChoicePicker('recipe-zone', 'Starting chamber');
-  bindChoicePicker('recipe-artwork', 'Choose artwork');
-  bindChoicePicker('recipe-cure-method', 'Curing method');
-  bindChoicePicker('edit-post-cure-mode', 'Post-cure mode');
-  bindChoicePicker('chamber-settings-zone', 'Chamber');
-  bindChoicePicker('chamber-settings-source', 'Sensor source');
-  bindChoicePicker('chamber-settings-temperature-sensor', 'Temperature sensor');
-  bindChoicePicker('chamber-settings-humidity-sensor', 'Humidity sensor');
+  bindChoicePicker('new-cut-zone');
+  bindChoicePicker('new-cure-method');
+  bindChoicePicker('prep-hang-zone');
+  bindChoicePicker('pull-mode');
+  bindChoicePicker('recipe-zone');
+  bindChoicePicker('recipe-artwork');
+  bindChoicePicker('recipe-cure-method');
+  bindChoicePicker('edit-post-cure-mode');
+  bindChoicePicker('chamber-settings-zone');
+  bindChoicePicker('chamber-settings-source');
+  bindChoicePicker('chamber-settings-temperature-sensor');
+  bindChoicePicker('chamber-settings-humidity-sensor');
   window.syncChoicePicker = syncChoicePicker;
   window.bindChoicePicker = bindChoicePicker;
 }
