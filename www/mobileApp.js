@@ -65,7 +65,7 @@ import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=card-text-1';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
-import { createOnboarding } from './core/onboarding.js?v=workshop-107';
+import { createOnboarding } from './core/onboarding.js?v=workshop-108';
 
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=workshop-84';
@@ -3743,21 +3743,22 @@ function bindUIEvents() {
       onboarding?.startTour();
     });
   }
-  const lessonMap = [
-    ['btn-lesson-create-cut', 'createCut'],
-    ['btn-lesson-batch-mode', 'batchMode'],
-    ['btn-lesson-calculators', 'calculators'],
-    ['btn-lesson-move-cut', 'moveCut'],
-    ['btn-lesson-complete-cut', 'completeCut'],
-    ['btn-lesson-weigh-in', 'weighIn'],
-  ];
-  lessonMap.forEach(([id, key]) => {
-    const btn = document.getElementById(id);
-    if (btn) btn.addEventListener('click', () => {
-      accountMenu.close();
-      onboarding?.startLesson(key, true);
-    });
+  const openLessonsBtn = document.getElementById('btn-open-lessons');
+  if (openLessonsBtn) openLessonsBtn.addEventListener('click', () => {
+    accountMenu.close();
+    document.getElementById('lessons-dialog')?.showModal();
   });
+  const lessonsDialog = document.getElementById('lessons-dialog');
+  if (lessonsDialog) {
+    lessonsDialog.querySelector('[data-close-dialog]')?.addEventListener('click', () => lessonsDialog.close());
+    lessonsDialog.querySelectorAll('[data-lesson-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-lesson-key');
+        lessonsDialog.close();
+        onboarding?.startLesson(key, true);
+      });
+    });
+  }
   const welcomeToggle = document.getElementById('account-play-welcome');
   welcomeToggle.checked = isWelcomeEnabled();
   welcomeToggle.addEventListener('change', () => {

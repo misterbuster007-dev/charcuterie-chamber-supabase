@@ -369,6 +369,7 @@ export function createOnboarding(ctx) {
   let lessonSteps = [];
   let lessonHighlighted = null;
   let lessonKeyHandler = null;
+  let lessonClickListener = null;
 
   function clearLessonHighlight() {
     if (lessonHighlighted) {
@@ -440,7 +441,7 @@ export function createOnboarding(ctx) {
     if (key === 'completeCut') {
       return [
         { key: 'card', title: 'Complete a cut', text: 'Tap a cut card to open it.', resolve: () => findCard() },
-        { key: 'complete', title: 'Complete the cut', text: 'Tap Complete cut when the cut is ready.', resolve: () => byId('btn-sheet-pull-complete') || findCard() },
+        { key: 'complete', title: 'Complete the cut', text: 'Tap Complete cut when the cut is ready.', resolve: () => byId('btn-sheet-pull-complete') },
         { key: 'done', title: 'Lesson complete', completion: true, text: 'Complete a cut done. Replay anytime from Account.' },
       ];
     }
@@ -448,7 +449,7 @@ export function createOnboarding(ctx) {
     if (key === 'weighIn') {
       return [
         { key: 'card', title: 'Log a weigh-in', text: 'Tap a cut card to open it.', resolve: () => findCard() },
-        { key: 'weigh', title: 'Log weight', text: 'Tap the weigh-in button to record a weight.', resolve: () => byId('sheet-next-weigh-in') || findCard() },
+        { key: 'weigh', title: 'Log weight', text: 'Tap the weigh-in button to record a weight.', resolve: () => byId('sheet-next-weigh-in') },
         { key: 'done', title: 'Lesson complete', completion: true, text: 'Log a weigh-in done. Replay anytime from Account.' },
       ];
     }
@@ -533,6 +534,10 @@ export function createOnboarding(ctx) {
       document.removeEventListener('keydown', lessonKeyHandler);
       lessonKeyHandler = null;
     }
+    if (lessonClickListener) {
+      document.removeEventListener('click', lessonClickListener, true);
+      lessonClickListener = null;
+    }
     if (lessonPanel) {
       try { if (lessonPanel.matches(':popover-open')) lessonPanel.hidePopover(); } catch (e) {}
       if (lessonPanel.parentNode) lessonPanel.parentNode.removeChild(lessonPanel);
@@ -576,6 +581,7 @@ export function createOnboarding(ctx) {
       if (step.completion) { finishLesson(true); return; }
       if (step.demo) step.demo();
       else advanceLesson();
+      setTimeout(() => { if (lessonActive) advanceLesson(); }, 350);
     });
     lessonKeyHandler = (e) => {
       if (!lessonActive || e.key !== 'Escape') return;
@@ -584,6 +590,14 @@ export function createOnboarding(ctx) {
       finishLesson(false);
     };
     document.addEventListener('keydown', lessonKeyHandler);
+    lessonClickListener = (e) => {
+      if (!lessonActive || !lessonHighlighted) return;
+      if (lessonPanel && lessonPanel.contains(e.target)) return;
+      if (lessonHighlighted === e.target || lessonHighlighted.contains(e.target)) {
+        setTimeout(() => { if (lessonActive) advanceLesson(); }, 250);
+      }
+    };
+    document.addEventListener('click', lessonClickListener, true);
     lessonActive = true;
     lessonIndex = 0;
     if (!showLessonStep(0)) finishLesson(false);

@@ -2687,7 +2687,6 @@ body.is-dragging-cut .drag-complete-zone {
   border-style: solid;
   border-color: #fb7185;
   color: #ffe4e6;
-  transform: translateX(-50%) scale(1.05);
 }
 
 
@@ -2737,7 +2736,7 @@ body.is-dragging-cut #chamber-scroll-area {
 }
 
 #confirm-modal {
-  z-index: 90;
+  z-index: 10005;
   touch-action: manipulation;
 }
 #confirm-modal button {
