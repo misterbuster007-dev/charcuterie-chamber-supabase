@@ -437,8 +437,8 @@ export function createOnboarding(ctx) {
 
     if (key === 'moveCut') {
       return [
-        { key: 'card', title: 'Move a cut', text: 'Hold a cut card until it wiggles, then drag it to another chamber.', resolve: () => findCard() },
-        { key: 'edge', title: 'Switch chambers', text: 'Hold the card at either edge until your chamber appears, then drag it into the chamber and release. You can also use Move chamber in the inspector.', resolve: () => byId('btn-sheet-move-chamber') },
+        { key: 'card', title: 'Move a cut', text: 'Open a chamber with a cut. Press and hold the cut card until it wiggles.', resolve: () => document.querySelector('#cuts-grid .cut-card[data-cut-id]'), advanceOn: 'cutDragArmed' },
+        { key: 'edge', title: 'Switch chambers', text: 'Keep holding. Drag to either highlighted edge until your chamber appears. Drag back inside the chamber and release.', resolve: () => byId('btn-sheet-move-chamber') },
         { key: 'done', title: 'Lesson complete', completion: true, text: 'Move a cut done. Replay anytime from Account.' },
       ];
     }
@@ -501,6 +501,7 @@ export function createOnboarding(ctx) {
     const last = lessonSteps.length - 1;
     lessonIndex = Math.max(0, Math.min(i, last));
     const step = lessonSteps[lessonIndex];
+    document.body.classList.toggle('show-lesson-drag-guides', lessonKey === 'moveCut' && step.key === 'edge');
     const candidate = step.resolve?.();
     const target = candidate?.getClientRects().length ? candidate : null;
     lessonPanel.querySelector('.tour-counter').textContent = step.completion ? 'Lesson complete' : `Step ${lessonIndex + 1} of ${last}`;
@@ -543,6 +544,7 @@ export function createOnboarding(ctx) {
   function finishLesson(completed = false) {
     if (!lessonActive) return;
     lessonActive = false;
+    document.body.classList.remove('show-lesson-drag-guides');
     clearTimeout(lessonAdvanceTimer);
     lessonAdvanceTimer = null;
     clearLessonHighlight();
@@ -617,7 +619,7 @@ export function createOnboarding(ctx) {
     lessonClickListener = (e) => {
       if (!lessonActive || !lessonHighlighted) return;
       const step = lessonSteps[lessonIndex];
-      if (!['card', 'weigh', 'tools'].includes(step?.key)) return;
+      if (!['card', 'weigh', 'tools'].includes(step?.key) || step.advanceOn) return;
       if (lessonPanel && lessonPanel.contains(e.target)) return;
       if (lessonHighlighted === e.target || lessonHighlighted.contains(e.target)) {
         scheduleLessonAdvance(250);
@@ -641,6 +643,10 @@ export function createOnboarding(ctx) {
     if (!lessonActive || !lessonPanel) return;
     const step = lessonSteps[lessonIndex];
     if (!step) return;
+    if (lessonKey === 'moveCut' && step.key === 'card' && name === 'chamberChanged') {
+      showLessonStep(lessonIndex);
+      return;
+    }
     if (step.advanceOn === name) {
       showLessonStep(lessonIndex + 1);
       return;

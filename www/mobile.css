@@ -1493,6 +1493,10 @@ body.is-dragging-cut .edge-guide {
   display: flex;
 }
 
+body.show-lesson-drag-guides:is(.is-wiggling-armed, .is-dragging-cut) .edge-guide {
+  display: flex !important;
+}
+
 .edge-guide.edge-left {
   left: 0;
   border-left: none;
@@ -2680,6 +2684,17 @@ body.is-dragging-cut .drag-complete-zone {
   border-style: solid;
   border-color: #34d399;
   color: #d1fae5;
+}
+
+:root[data-theme="light"] .drag-complete-zone {
+  background: #e4f6ed;
+  border-color: #318362;
+  color: #176345;
+}
+
+:root[data-theme="light"] .drag-complete-zone.is-hot {
+  background: #b6e8cd;
+  color: #124e36;
 }
 
 .drag-trash-zone.is-hot {

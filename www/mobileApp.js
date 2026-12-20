@@ -65,7 +65,7 @@ import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=card-text-1';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
-import { createOnboarding } from './core/onboarding.js?v=lesson-steps-1';
+import { createOnboarding } from './core/onboarding.js?v=drag-lesson-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=workshop-84';
@@ -1351,6 +1351,11 @@ function bindCardPressGestures(card, cutId) {
       state.selectedCutId = cutId;
       gridHighlightSelected(cutId);
       triggerCardWiggle(card);
+      window.onboarding?.lessonEvent?.('cutDragArmed');
+      if (document.body.classList.contains('show-lesson-drag-guides')) {
+        syncDragTargets();
+        updateEdgeGuideLabels();
+      }
     }, 360);
 
     state.holdState = holdEntry;
@@ -1691,6 +1696,7 @@ function switchToTabWithDirection(nextTab, explicitDir = null) {
   state.activeTab = nextTab;
   ensureSelectedCut();
   renderAll();
+  window.onboarding?.lessonEvent?.('chamberChanged');
   if (nextTab === 'fridge') scheduleReadyEqCompletionPrompt();
 }
 

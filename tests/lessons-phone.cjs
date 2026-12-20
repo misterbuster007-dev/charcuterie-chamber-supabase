@@ -7,6 +7,8 @@ const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const source=fs.readFileSync('www/mobileApp.js','utf8');
 const wiring=source.slice(source.indexOf("  const openLessonsBtn"),source.indexOf("  const welcomeToggle"));
+const pressBinding = source.slice(source.indexOf('function bindCardPressGestures('), source.indexOf('function gridHighlightSelected('));
+const guideLabels = source.slice(source.indexOf('function updateEdgeGuideLabels('), source.indexOf('function updateEdgeSwitch('));
 const css = fs.readFileSync('www/mobile.css', 'utf8');
 const markup = fs.readFileSync('www/index.html', 'utf8')
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
@@ -20,6 +22,7 @@ ${math}
 ${lessons}
 const $=id=>document.getElementById(id);
 const onboarding=createOnboarding({state:{}});
+window.onboarding=onboarding;
 const accountMenu=$('account-menu'); const bindDialogBackdrop=()=>{};
 ${wiring}
 const add=$('add-cut-modal'), sheet=$('inspector-sheet');
@@ -30,10 +33,23 @@ const button=key=>document.querySelector('[data-lesson="'+key+'"]');
 const title=()=>document.querySelector('.lesson-panel .tour-title')?.textContent;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 $('app-shell').classList.remove('hidden');
-$('cuts-grid').innerHTML='<button data-cut-id="fixture" id="fixture-cut">Fixture cut</button>';
+$('cuts-grid').innerHTML='<button class="cut-card" data-cut-id="fixture" id="fixture-cut">Fixture cut</button>';
 sheet.classList.add('hidden');
 $('sheet-next-weigh-in').hidden=false;
-click('fixture-cut',()=>sheet.classList.remove('hidden'));
+const state={activeTab:'fridge'};
+const viewStack=[];
+const gridHighlightSelected=()=>{};
+const clearHoldTimer=()=>clearTimeout(state.holdState?.timer);
+const triggerCardWiggle=()=>{};
+const openInspectorSheet=()=>sheet.classList.remove('hidden');
+const syncDragTargets=()=>{};
+const CHAMBERS_ORDER=['fridge','fermentation','curing'];
+const chamberDisplayLabel=zone=>zone;
+const setEdgeGuideTargetTheme=()=>{};
+${guideLabels}
+${pressBinding}
+bindCardPressGestures($('fixture-cut'),'fixture');
+const holdCut=()=>$('fixture-cut').dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerId:1,pointerType:'touch',bubbles:true}));
 click('btn-open-add-cut',()=>{add.classList.remove('hidden');event('addCutOpened');event('addCutOpened')});
 click('new-cut-recipe',()=>{$('recipes-dialog').showModal();event('recipeBrowse')});
 $('recipe-list').innerHTML='<button id="fixture-recipe">Fixture recipe</button>';
@@ -60,7 +76,12 @@ async function check(expected,action,ms=0){
  if(ms)await wait(ms);
 }
 const next=()=>button('next').click();
-const reset=()=>{for(const d of document.querySelectorAll('dialog[open]'))d.close();add.classList.add('hidden');sheet.classList.add('hidden');};
+const releaseCut=()=>{
+ clearHoldTimer();
+ state.holdState=null;
+ document.body.classList.remove('is-wiggling-armed','is-dragging-cut');
+};
+const reset=()=>{releaseCut();for(const d of document.querySelectorAll('dialog[open]'))d.close();add.classList.add('hidden');sheet.classList.add('hidden');};
 const start=async key=>{
  reset();await wait(300);accountMenu.showModal();$('btn-open-lessons').click();
  $('lessons-dialog').querySelector('[data-close-dialog]').click();await wait(0);
@@ -73,7 +94,17 @@ window.run=async()=>{
  createCut:[['Create your first cut',next,550],['Start from a recipe',next,350],['Pick a recipe',()=>$('fixture-recipe').click(),350],['Use the recipe',next,350],['Your ingredients',next],['Cut name',next],['Starting chamber',next],['Weight and dates',next],['Create the cut',()=>{$('btn-create-cut').click()},350]],
  batchMode:[['Batch mode',next,550],['Turn on Batch mode',next,400],['Piece weights',next],['Create the batch',()=>{$('btn-create-cut').click()},350]],
  calculators:[['Calculators',next,550],['Open Calculators',next,400],['Choose a calculator',next]],
- moveCut:[['Move a cut',next],['Switch chambers',next]],
+ moveCut:[['Move a cut',holdCut,420],['Switch chambers',()=>{
+   const guides=[$('edge-guide-left'),$('edge-guide-right')];
+   if(guides.some(guide=>!guide.textContent||getComputedStyle(guide).display==='none'))throw Error('Both labeled edge guides must show during the hold');
+   document.body.classList.remove('is-wiggling-armed');
+   document.body.classList.add('is-dragging-cut');
+   updateEdgeGuideLabels(1);
+   if(guides.some(guide=>getComputedStyle(guide).display==='none'))throw Error('Both edge guides must stay visible during the lesson drag');
+   releaseCut();
+   if(guides.some(guide=>getComputedStyle(guide).display!=='none'))throw Error('Edge guides remained visible after release');
+   next();
+ }]],
  completeCut:[['Complete a cut',()=>$('fixture-cut').click(),300],['Complete the cut',next]],
  weighIn:[['Log a weigh-in',()=>$('fixture-cut').click(),300],['Log weight',()=>$('sheet-next-weigh-in').click(),300],['Enter the weight',next]],
  };
@@ -86,12 +117,18 @@ window.run=async()=>{
  if(title()!=='Your ingredients')throw Error('Rapid recipe actions lost a step');
  button('skip').click();
  await start('weighIn');$('fixture-cut').click();await wait(300);$('sheet-next-weigh-in').click();await wait(300);
- $('sheet-weigh-dialog').close();await wait(50);
- if(title()!=='Log weight')throw Error('Closing weigh-in did not restore its previous step');
+ if(title()!=='Enter the weight')throw Error('Weigh-in did not reach its weight step: '+title());
+ $('sheet-weigh-dialog').close();
+ for(let attempt=0;attempt<25&&title()!=='Log weight';attempt++)await wait(40);
+ if(title()!=='Log weight')throw Error('Closing weigh-in did not restore its previous step: '+title());
  button('skip').click();
  await start('createCut');next();button('skip').click();onboarding.startLesson('batchMode');await wait(550);
  if(title()!=='Batch mode')throw Error('stale callback advanced replay');
  button('skip').click();reset();
+ document.documentElement.dataset.theme='light';
+ document.body.classList.add('is-dragging-cut');
+ if(getComputedStyle($('drag-complete-zone')).backgroundColor!=='rgb(228, 246, 237)')throw Error('Complete target lacks its light background');
+ document.body.classList.remove('is-dragging-cut');
  return {lessons:Object.keys(plans),steps:seen.length};
 };
 window.ready=true;
