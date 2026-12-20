@@ -613,7 +613,7 @@ export function createOnboarding(ctx) {
     const step = lessonSteps[lessonIndex];
     if (!step) return;
     if (step.advanceOn === name) {
-      const delay = name === 'addCutOpened' ? 320 : 180;
+      const delay = name === 'addCutOpened' ? 500 : 300;
       setTimeout(() => {
         if (!lessonActive) return;
         advanceLesson(lessonIndex);
