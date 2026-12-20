@@ -1215,7 +1215,7 @@ function renderCutsGrid() {
   cabinet.querySelector('[data-group-cuts]').classList.toggle('hidden', cuts.filter(cut => !cut.batch_id).length < 2);
 
   if (!cuts.length) {
-    grid.innerHTML = `<div class="empty-state">Nothing in ${meta.title} right now. Swipe left/right to switch chambers.</div>`;
+    grid.innerHTML = `<div class="empty-state">Nothing in ${escapeCardName(meta.title)} right now. Swipe left/right to switch chambers.</div>`;
     return;
   }
 
