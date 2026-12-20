@@ -188,13 +188,15 @@ export function suggestedWeighInDate(cut, metrics) {
 
 export function getLatestCutWeight(cut, logs = []) {
   if (Array.isArray(logs) && logs.length > 0) {
-    const sorted = [...logs].sort((a, b) => {
-      const da = String(a.logged_date || a.date || '').localeCompare(String(b.logged_date || b.date || ''));
-      if (da !== 0) return da;
-      return String(a.created_at || '').localeCompare(String(b.created_at || ''));
-    });
-    const latest = sorted.at(-1);
-    const baseline = currentBaselineLog(cut, sorted);
+    let latest = logs[0];
+    for (let i = 1; i < logs.length; i++) {
+      const log = logs[i];
+      const dateOrder = String(log.logged_date || log.date || '').localeCompare(String(latest.logged_date || latest.date || ''));
+      if (dateOrder > 0 || (dateOrder === 0 && String(log.created_at || '').localeCompare(String(latest.created_at || '')) >= 0)) {
+        latest = log;
+      }
+    }
+    const baseline = currentBaselineLog(cut, [latest]);
     const storedStart = Number(cut?.start_weight_g);
     const lastW = latest === baseline && storedStart > 0
       ? storedStart : Number(latest.weight_g ?? latest.weightGrams);

@@ -2895,6 +2895,10 @@ body.is-dragging-cut .drag-trash-zone {
   will-change: transform;
 }
 
+body.is-dragging-cut:has(.drag-trash-zone.is-hot, .drag-complete-zone.is-hot) #drag-floating-ghost.is-floating-ghost {
+  opacity: 0.25;
+}
+
 :root[data-theme="light"] #drag-floating-ghost.is-floating-ghost {
   box-shadow: 0 8px 18px rgba(24, 39, 46, 0.24);
 }
