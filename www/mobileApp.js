@@ -3768,22 +3768,21 @@ function bindUIEvents() {
       onboarding?.startTour();
     });
   }
-  const openLessonsBtn = document.getElementById('btn-open-lessons');
-  if (openLessonsBtn) openLessonsBtn.addEventListener('click', () => {
-    accountMenu.close();
-    document.getElementById('lessons-dialog')?.showModal();
-  });
-  const lessonsDialog = document.getElementById('lessons-dialog');
-  if (lessonsDialog) {
-    lessonsDialog.querySelector('[data-close-dialog]')?.addEventListener('click', () => lessonsDialog.close());
-    lessonsDialog.querySelectorAll('[data-lesson-key]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const key = btn.getAttribute('data-lesson-key');
-        lessonsDialog.close();
-        onboarding?.startLesson(key, true);
-      });
+  const lessonMap = [
+    ['btn-lesson-create-cut', 'createCut'],
+    ['btn-lesson-batch-mode', 'batchMode'],
+    ['btn-lesson-calculators', 'calculators'],
+    ['btn-lesson-move-cut', 'moveCut'],
+    ['btn-lesson-complete-cut', 'completeCut'],
+    ['btn-lesson-weigh-in', 'weighIn'],
+  ];
+  lessonMap.forEach(([id, key]) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', () => {
+      accountMenu.close();
+      onboarding?.startLesson(key, true);
     });
-  }
+  });
   const welcomeToggle = document.getElementById('account-play-welcome');
   welcomeToggle.checked = isWelcomeEnabled();
   welcomeToggle.addEventListener('change', () => {
