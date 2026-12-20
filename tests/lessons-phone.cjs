@@ -7,8 +7,8 @@ const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
 const source=fs.readFileSync('www/mobileApp.js','utf8');
 const wiring=source.slice(source.indexOf("  const openLessonsBtn"),source.indexOf("  const welcomeToggle"));
-const pressBinding = source.slice(source.indexOf('function bindCardPressGestures('), source.indexOf('function gridHighlightSelected('));
-const guideLabels = source.slice(source.indexOf('function updateEdgeGuideLabels('), source.indexOf('function updateEdgeSwitch('));
+const drag = fs.readFileSync('www/core/chamberDrag.js', 'utf8')
+  .replace(/^import .*;\r?\n/gm, '').replace(/^export /gm, '');
 const css = fs.readFileSync('www/mobile.css', 'utf8');
 const markup = fs.readFileSync('www/index.html', 'utf8')
   .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
@@ -20,6 +20,7 @@ const lessons = fs.readFileSync('www/core/onboarding.js', 'utf8')
 const fixture=markup.replace('</body>', () => `<script>
 ${math}
 ${lessons}
+${drag}
 const $=id=>document.getElementById(id);
 const onboarding=createOnboarding({state:{}});
 window.onboarding=onboarding;
@@ -36,20 +37,30 @@ $('app-shell').classList.remove('hidden');
 $('cuts-grid').innerHTML='<button class="cut-card" data-cut-id="fixture" id="fixture-cut">Fixture cut</button>';
 sheet.classList.add('hidden');
 $('sheet-next-weigh-in').hidden=false;
-const state={activeTab:'fridge'};
+const state={activeTab:'fridge',cuts:[{id:'fixture',zone:'fridge'}]};
 const viewStack=[];
 const gridHighlightSelected=()=>{};
-const clearHoldTimer=()=>clearTimeout(state.holdState?.timer);
-const triggerCardWiggle=()=>{};
 const openInspectorSheet=()=>sheet.classList.remove('hidden');
-const syncDragTargets=()=>{};
 const CHAMBERS_ORDER=['fridge','fermentation','curing'];
-const chamberDisplayLabel=zone=>zone;
-const setEdgeGuideTargetTheme=()=>{};
-${guideLabels}
-${pressBinding}
+const drops=[];
+const {bindCardPressGestures,bindGlobalDrag,clearHoldTimer}=createChamberDrag({
+ state,viewStack,CHAMBERS_ORDER,gridHighlightSelected,openInspectorSheet,
+ getChamberMeta:tab=>({title:tab}),
+ getChamberView:()=>({get:()=>({view:'visual'})}),
+ switchToTabWithDirection:tab=>{state.activeTab=tab;},
+ openPrepHangModalForCut:(cut,tab)=>drops.push(['hang',cut.id,tab]),
+ getBatchView:()=>({
+   confirmAdd:(cut,batch,tab)=>drops.push(['add',cut.id,batch,tab]),
+   move:(batch,source,dest)=>drops.push(['move',batch,source,dest]),
+ }),
+});
 bindCardPressGestures($('fixture-cut'),'fixture');
-const holdCut=()=>$('fixture-cut').dispatchEvent(new PointerEvent('pointerdown',{button:0,pointerId:1,pointerType:'touch',bubbles:true}));
+bindGlobalDrag();
+const pointer=(target,type,x,y)=>target.dispatchEvent(new PointerEvent(type,{
+ button:0,pointerId:1,pointerType:'touch',bubbles:true,cancelable:true,clientX:x,clientY:y,
+}));
+const center=el=>{const r=el.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2];};
+const holdCut=()=>pointer($('fixture-cut'),'pointerdown',...center($('fixture-cut')));
 click('btn-open-add-cut',()=>{add.classList.remove('hidden');event('addCutOpened');event('addCutOpened')});
 click('new-cut-recipe',()=>{$('recipes-dialog').showModal();event('recipeBrowse')});
 $('recipe-list').innerHTML='<button id="fixture-recipe">Fixture recipe</button>';
@@ -72,11 +83,12 @@ async function check(expected,action,ms=0){
  const r=document.querySelector('.lesson-panel').getBoundingClientRect();
  if(r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1||!r.height)throw Error('Panel outside phone: '+expected+JSON.stringify(r));
  seen.push(expected);
- if(action)action();
+ if(action)await action();
  if(ms)await wait(ms);
 }
 const next=()=>button('next').click();
 const releaseCut=()=>{
+ pointer(document,'pointercancel',0,0);
  clearHoldTimer();
  state.holdState=null;
  document.body.classList.remove('is-wiggling-armed','is-dragging-cut');
@@ -94,15 +106,16 @@ window.run=async()=>{
  createCut:[['Create your first cut',next,550],['Start from a recipe',next,350],['Pick a recipe',()=>$('fixture-recipe').click(),350],['Use the recipe',next,350],['Your ingredients',next],['Cut name',next],['Starting chamber',next],['Weight and dates',next],['Create the cut',()=>{$('btn-create-cut').click()},350]],
  batchMode:[['Batch mode',next,550],['Turn on Batch mode',next,400],['Piece weights',next],['Create the batch',()=>{$('btn-create-cut').click()},350]],
  calculators:[['Calculators',next,550],['Open Calculators',next,400],['Choose a calculator',next]],
- moveCut:[['Move a cut',holdCut,420],['Switch chambers',()=>{
+ moveCut:[['Move a cut',holdCut,420],['Switch chambers',async()=>{
    const guides=[$('edge-guide-left'),$('edge-guide-right')];
    if(guides.some(guide=>!guide.textContent||getComputedStyle(guide).display==='none'))throw Error('Both labeled edge guides must show during the hold');
-   document.body.classList.remove('is-wiggling-armed');
-   document.body.classList.add('is-dragging-cut');
-   updateEdgeGuideLabels(1);
+   const y=$('chamber-scroll-area').getBoundingClientRect().top+35;
+   pointer(document,'pointermove',innerWidth-1,y);
+   if(!state.drag)throw Error('Dragging did not start after the hold');
    if(guides.some(guide=>getComputedStyle(guide).display==='none'))throw Error('Both edge guides must stay visible during the lesson drag');
    releaseCut();
    if(guides.some(guide=>getComputedStyle(guide).display!=='none'))throw Error('Edge guides remained visible after release');
+   await wait(550);
    next();
  }]],
  completeCut:[['Complete a cut',()=>$('fixture-cut').click(),300],['Complete the cut',next]],
@@ -129,6 +142,34 @@ window.run=async()=>{
  document.body.classList.add('is-dragging-cut');
  if(getComputedStyle($('drag-complete-zone')).backgroundColor!=='rgb(228, 246, 237)')throw Error('Complete target lacks its light background');
  document.body.classList.remove('is-dragging-cut');
+ const grid=$('cuts-grid');
+ grid.insertAdjacentHTML('beforeend','<button class="cut-card" data-cut-id="batch-piece" data-batch-id="batch" id="fixture-batch">Fixture batch</button>');
+ const batch=$('fixture-batch');
+ bindCardPressGestures(batch,'batch-piece');
+ const edgeY=$('chamber-scroll-area').getBoundingClientRect().top+35;
+ holdCut();await wait(420);
+ pointer(document,'pointermove',innerWidth-1,edgeY);
+ for(let i=0;i<30&&state.activeTab==='fridge';i++)await wait(40);
+ if(state.activeTab!=='fermentation')throw Error('Right edge did not switch to fermentation');
+ pointer(document,'pointermove',innerWidth/2,edgeY);
+ pointer(document,'pointerup',innerWidth/2,edgeY);
+ if(JSON.stringify(drops.pop())!==JSON.stringify(['hang','fixture','fermentation']))throw Error('Cut did not drop into fermentation');
+ state.activeTab='fridge';
+ holdCut();await wait(420);
+ pointer(document,'pointermove',...center(batch));
+ if(!batch.classList.contains('is-drop-target'))throw Error('Batch drop target was not highlighted');
+ pointer(document,'pointerup',...center(batch));
+ if(JSON.stringify(drops.pop())!==JSON.stringify(['add','fixture','batch','fridge']))throw Error('Cut drop did not request batch confirmation');
+ pointer(batch,'pointerdown',...center(batch));await wait(420);
+ pointer(document,'pointermove',1,edgeY);
+ for(let i=0;i<30&&state.activeTab==='fridge';i++)await wait(40);
+ if(state.activeTab!=='curing')throw Error('Left edge did not switch to curing');
+ pointer(document,'pointermove',innerWidth/2,edgeY);
+ pointer(document,'pointerup',innerWidth/2,edgeY);
+ if(JSON.stringify(drops.pop())!==JSON.stringify(['move','batch','fridge','curing']))throw Error('Batch drop did not request a move to curing');
+ batch.remove();
+ state.activeTab='fridge';
+ state.suppressClickUntil=0;
  return {lessons:Object.keys(plans),steps:seen.length};
 };
 window.ready=true;
