@@ -816,12 +816,13 @@ function getBatchCardSummary(cuts, zone) {
   const labels = new Set(cuts.map(cut => normalizeFridgeStatus(cut.sheet_status)));
   const countdown = next ? computeFridgeScheduleInfo(next, today).countdownLabel : '';
   const readyDate = next ? formatShortDate(next.ready_date) : '';
+  const percent = next ? fridgeProgress(next, today) : null;
   return {
     date, compactDate, value: labels.size === 1 ? [...labels][0] : 'EQ',
     totalWeight,
     totalWeightLabel,
-    percent: next ? fridgeProgress(next, today) : null,
-    tone: timerProgressColor(next ? fridgeProgress(next, today) : null, next?.ready_date < today),
+    percent,
+    tone: timerProgressColor(percent, next?.ready_date < today),
     countdown,
     readyDate,
     detail: next ? `${countdown} · Due ${readyDate}` : '',
@@ -3767,21 +3768,22 @@ function bindUIEvents() {
       onboarding?.startTour();
     });
   }
-  const lessonMap = [
-    ['btn-lesson-create-cut', 'createCut'],
-    ['btn-lesson-batch-mode', 'batchMode'],
-    ['btn-lesson-calculators', 'calculators'],
-    ['btn-lesson-move-cut', 'moveCut'],
-    ['btn-lesson-complete-cut', 'completeCut'],
-    ['btn-lesson-weigh-in', 'weighIn'],
-  ];
-  lessonMap.forEach(([id, key]) => {
-    const btn = document.getElementById(id);
-    if (btn) btn.addEventListener('click', () => {
-      accountMenu.close();
-      onboarding?.startLesson(key, true);
-    });
+  const openLessonsBtn = document.getElementById('btn-open-lessons');
+  if (openLessonsBtn) openLessonsBtn.addEventListener('click', () => {
+    accountMenu.close();
+    document.getElementById('lessons-dialog')?.showModal();
   });
+  const lessonsDialog = document.getElementById('lessons-dialog');
+  if (lessonsDialog) {
+    lessonsDialog.querySelector('[data-close-dialog]')?.addEventListener('click', () => lessonsDialog.close());
+    lessonsDialog.querySelectorAll('[data-lesson-key]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-lesson-key');
+        lessonsDialog.close();
+        onboarding?.startLesson(key, true);
+      });
+    });
+  }
   const welcomeToggle = document.getElementById('account-play-welcome');
   welcomeToggle.checked = isWelcomeEnabled();
   welcomeToggle.addEventListener('change', () => {
