@@ -19,7 +19,7 @@ Deno.serve(async request => {
 
   const projectUrl = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  let serviceKey = Deno.env.get('LEGACY_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
   if (!projectUrl || !anonKey || !serviceKey) {
     return json({ error: 'Account deletion is not set up yet. Use the deletion request page.' }, 503);
   }

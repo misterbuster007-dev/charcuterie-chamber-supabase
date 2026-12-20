@@ -1,6 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const projectUrl = Deno.env.get('SUPABASE_URL')!;
+const projectUrl = Deno.env.get('SUPABASE_URL') || '';
 const secretKeysRaw = Deno.env.get('SUPABASE_SECRET_KEYS');
 let serviceKey = Deno.env.get('LEGACY_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 if (secretKeysRaw && !serviceKey.startsWith('eyJ')) {
@@ -13,9 +13,10 @@ if (secretKeysRaw && !serviceKey.startsWith('eyJ')) {
     }
   } catch (_) {}
 }
-const cronSecret = Deno.env.get('ALERT_CRON_SECRET');
+const cronSecret = Deno.env.get('ALERT_CRON_SECRET') || '';
 const saRaw = Deno.env.get('FCM_SERVICE_ACCOUNT');
-const sa = saRaw ? JSON.parse(saRaw) : null;
+let sa: any = null;
+try { sa = saRaw ? JSON.parse(saRaw) : null; } catch (_) { sa = null; }
 
 const admin = createClient(projectUrl, serviceKey);
 
@@ -75,8 +76,11 @@ function inRange(value: number, range: [number, number]) {
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204 });
+  if (!projectUrl || !serviceKey || !cronSecret) {
+    return new Response('not configured', { status: 503 });
+  }
   const provided = request.headers.get('x-alert-cron-secret');
-  if (cronSecret && provided !== cronSecret) {
+  if (provided !== cronSecret) {
     return new Response('unauthorized', { status: 401 });
   }
 
@@ -97,14 +101,6 @@ Deno.serve(async (request) => {
     ]);
 
   const chambers = chambersRes.data || [];
-  const envInfo = {
-    url: Deno.env.get('SUPABASE_URL')?.length,
-    serviceKey: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.length,
-    secretKeys: Deno.env.get('SUPABASE_SECRET_KEYS')?.length,
-    anon: Deno.env.get('SUPABASE_ANON_KEY')?.length,
-  };
-  let parsedKeys: any = null;
-  try { parsedKeys = JSON.parse(secretKeysRaw || 'null'); } catch (e) { parsedKeys = 'parse-err'; }
 
   const notificationSettings = settingsRes.data || [];
   const alertSettings = alertSettingsRes.data || [];
@@ -118,12 +114,21 @@ Deno.serve(async (request) => {
   const sourceIds = [...new Set(assignments.map((a: any) => a.source_id))];
   let historyRows: any[] = [];
   if (sourceIds.length) {
-    const since = new Date(nowMs - 7 * 24 * 3600 * 1000).toISOString();
-    const { data } = await admin.from('chamber_sensor_history')
-      .select('source_id,entity_id,bucket,measured_at,value')
-      .in('source_id', sourceIds)
-      .gte('bucket', since);
-    historyRows = data || [];
+    const since = new Date(nowMs - 6 * 3600 * 1000).toISOString();
+    let offset = 0;
+    const pageSize = 1000;
+    while (true) {
+      const { data } = await admin.from('chamber_sensor_history')
+        .select('source_id,entity_id,bucket,measured_at,value')
+        .in('source_id', sourceIds)
+        .gte('bucket', since)
+        .order('bucket', { ascending: true })
+        .range(offset, offset + pageSize - 1);
+      const rows = data || [];
+      historyRows = historyRows.concat(rows);
+      if (rows.length < pageSize) break;
+      offset += pageSize;
+    }
   }
 
   const sourceById = new Map(sources.map((s: any) => [s.id, s]));
