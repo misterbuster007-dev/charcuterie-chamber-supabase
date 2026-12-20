@@ -65,6 +65,7 @@ import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=workshop-98';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
+import { createOnboarding } from './core/onboarding.js?v=workshop-104';
 
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=workshop-82';
@@ -78,6 +79,7 @@ function pushView(restore) { viewStack.push(restore); }
 function popView() { const restore = viewStack.pop(); if (restore) restore(); }
 function hasView() { return viewStack.length > 0; }
 let recipeTools;
+let onboarding;
 
 const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing'];
 const SWIPE_ORDER = ['workshop', 'fridge', 'fermentation', 'curing'];
@@ -924,7 +926,7 @@ function renderWorkshop() {
   grid.innerHTML = `
     <div class="workshop-view">
       <div class="workshop-welcome">Welcome, ${escapeCardName(name)}</div>
-      <div class="workshop-sub">${due.length} cuts need attention today</div>
+      <div class="workshop-sub">${due.length === 1 ? '1 cut needs attention today' : `${due.length} cuts need attention today`}</div>
       ${featuredCardHtml}
       ${groups.slice(1).map((g) => { const c = g.cuts[0]; const d = computeVisualDimensions(c); const k = g.action; const isBatch = g.batchId !== c.id || g.cuts.length > 1; return `<div class="workshop-small" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-action="${isBatch ? 'batch' : 'open'}" ${isBatch ? '' : 'data-cut-id="' + c.id + '"'}><div class="thumb">${g.cuts.length > 1 ? renderListThumbnail(g.cuts) : renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.batch_name || c.name)}${g.cuts.length > 1 ? ' · ' + g.cuts.length + ' pieces' : ''}</div><div class="meta">${workshopMeta(c, g.timing)}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${escapeCardName(workshopActionLabel(c))}</span></button></div>`; }).join('')}
     </div>
@@ -1721,6 +1723,12 @@ function openInspectorSheet() {
   sheet.classList.remove('is-closing', 'is-rising', 'hidden');
   void sheet.offsetWidth;
   sheet.classList.add('is-rising');
+  setTimeout(() => {
+    if (sheet.classList.contains('hidden')) return;
+    const primary = sheet.querySelector('.inspector-primary');
+    const target = primary && primary.getBoundingClientRect().height > 0 ? primary : sheet;
+    window.showTourTip?.('inspector', target, 'Inspector', 'Use these buttons to weigh, move, or complete the cut.');
+  }, 300);
   scheduleReadyEqCompletionPrompt();
 }
 
@@ -2933,11 +2941,13 @@ const MOVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const ROTATE_CCW_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/></svg>';
 const CLOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>';
 
-function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', danger = true, complete = false } = {}) {
+function openConfirmModal({ title = 'Confirm Action', message = '', confirmLabel = 'Continue', cancelLabel = 'Cancel', danger = true, complete = false } = {}) {
   const modal = document.getElementById('confirm-modal');
   if (!modal) return Promise.resolve(window.confirm(message || title));
   document.getElementById('confirm-modal-title').textContent = title;
   document.getElementById('confirm-modal-message').textContent = message;
+  const cancel = document.getElementById('btn-cancel-confirm-modal');
+  if (cancel) cancel.textContent = cancelLabel;
   const accept = document.getElementById('btn-accept-confirm-modal');
   if (complete) {
     accept.className = 'btn-emerald btn-tick';
@@ -3744,6 +3754,18 @@ function bindUIEvents() {
     accountMenu.close();
     chamberSettings.open();
   });
+  const tourBtn = document.getElementById('btn-show-tour');
+  if (tourBtn) {
+    tourBtn.addEventListener('click', () => {
+      try {
+        Object.keys(localStorage).forEach((k) => {
+          if (k.startsWith('charcuterie:onboarding:')) localStorage.removeItem(k);
+        });
+      } catch (e) {}
+      accountMenu.close();
+      onboarding?.startTour();
+    });
+  }
   const welcomeToggle = document.getElementById('account-play-welcome');
   welcomeToggle.checked = isWelcomeEnabled();
   welcomeToggle.addEventListener('change', () => {
@@ -4951,10 +4973,15 @@ async function syncAuthScreen(session) {
     showToast(`Load error: ${err.message}`);
   }
   chamberSettings?.openPairingLink();
+  if (session) {
+    setTimeout(() => { onboarding?.startTour(); }, 400);
+  }
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
   bindUIEvents();
+  onboarding = createOnboarding({ state, createCut, deleteCut, showToast, renderCutsGrid });
+  window.onboarding = onboarding;
   const [, session] = await Promise.all([
     playWelcome(),
     getSession().catch(error => {

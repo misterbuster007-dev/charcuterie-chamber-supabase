@@ -203,6 +203,7 @@ export function bindBatchView({ getCuts, getChambers, getActiveZone, refresh, op
     const all = members(id);
     const cuts = members(id, zone);
     show(all[0]?.batch_name || 'Group');
+    window.showTourTip?.('batch-edit', dialog, 'Edit batch', 'Use Add cuts and Remove cuts to change members. Changes apply on Save.');
     if (batchSecondaryActions) batchSecondaryActions.style.display = all.length ? '' : 'none';
     if (subtitle) {
       const chamberLabels = { fridge: 'EQ Fridge', fermentation: 'Fermentation Chamber', curing: 'Curing Chamber', completed: 'Completed Cuts' };

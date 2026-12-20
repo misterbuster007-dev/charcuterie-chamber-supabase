@@ -3075,3 +3075,120 @@ input, textarea, select, [contenteditable="true"] {
   align-items: center;
   justify-content: center;
 }
+
+/* Onboarding tour */
+.tour-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  z-index: 10000;
+  pointer-events: none;
+}
+.tour-highlight {
+  box-shadow: 0 0 0 4px var(--amber), 0 0 0 9999px rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+  position: relative;
+  pointer-events: none;
+}
+.tour-popover {
+  position: fixed;
+  z-index: 10003;
+  background: var(--bg-card);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+  max-width: 320px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.tour-counter {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+  margin-bottom: 4px;
+}
+.tour-title {
+  font-weight: 700;
+  font-size: 16px;
+  margin-bottom: 6px;
+}
+.tour-text {
+  margin-bottom: 10px;
+}
+.tour-dots {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin: 8px 0;
+}
+.tour-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: none;
+  background: var(--muted);
+  padding: 0;
+  cursor: pointer;
+}
+.tour-dot.is-active {
+  background: var(--amber);
+  width: 18px;
+  border-radius: 4px;
+}
+.tour-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.tour-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tour-btn--primary {
+  background: var(--amber);
+  color: #0b0e14;
+  border-color: var(--amber);
+}
+.tour-btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+.tour-tip {
+  position: fixed;
+  z-index: 10003;
+  background: var(--bg-card);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.2);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.tour-tip-title {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.tour-tip-text {
+  margin-bottom: 8px;
+}
+.tour-tip-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
