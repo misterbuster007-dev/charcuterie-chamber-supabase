@@ -576,12 +576,16 @@ export function createOnboarding(ctx) {
     lessonPanel.querySelector('[data-lesson="skip"]').addEventListener('click', () => finishLesson(false));
     lessonPanel.querySelector('[data-lesson="next"]').addEventListener('click', () => {
       if (!lessonActive) return;
+      const nb = lessonPanel.querySelector('[data-lesson="next"]'); if (nb) { nb.disabled = true; setTimeout(() => { if (nb) nb.disabled = false; }, 450); }
       const step = lessonSteps[lessonIndex];
       if (!step) return;
       if (step.completion) { finishLesson(true); return; }
-      if (step.demo) step.demo();
-      else advanceLesson();
-      setTimeout(() => { if (lessonActive) advanceLesson(); }, 350);
+      if (step.demo) {
+        step.demo();
+        if (!step.advanceOn) setTimeout(() => { if (lessonActive) advanceLesson(); }, 350);
+      } else {
+        advanceLesson();
+      }
     });
     lessonKeyHandler = (e) => {
       if (!lessonActive || e.key !== 'Escape') return;
@@ -592,6 +596,7 @@ export function createOnboarding(ctx) {
     document.addEventListener('keydown', lessonKeyHandler);
     lessonClickListener = (e) => {
       if (!lessonActive || !lessonHighlighted) return;
+      if (lessonKey !== 'moveCut' && lessonKey !== 'completeCut' && lessonKey !== 'weighIn') return;
       if (lessonPanel && lessonPanel.contains(e.target)) return;
       if (lessonHighlighted === e.target || lessonHighlighted.contains(e.target)) {
         setTimeout(() => { if (lessonActive) advanceLesson(); }, 250);
