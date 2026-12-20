@@ -56,6 +56,10 @@ import {
   getCutArtwork,
   getExplicitCutArtwork,
 } from './core/cutArtwork.js?v=chamber-summary';
+import {
+  weightProgressColor, timerProgressColor, progressPill, renderProgressRing,
+  formatCompactFermentationTiming, fridgeProgress, singleCutProgress, renderListProgress,
+} from './core/cardProgress.js?v=card-progress-1';
 import { bindVoiceAssistant } from './core/voiceAssistant.js?v=voice-followups';
 import { bindChamberSettings } from './core/chamberSettings.js?v=settings-sections-6';
 import { formatChamberRange } from './core/chamberRanges.js';
@@ -83,15 +87,6 @@ let onboarding;
 
 const CHAMBERS_ORDER = ['fridge', 'fermentation', 'curing'];
 const SWIPE_ORDER = ['workshop', 'fridge', 'fermentation', 'curing'];
-
-const RING_COLORS = {
-  sky: 'var(--sky)',
-  teal: 'var(--teal)',
-  amber: 'var(--amber)',
-  lime: 'var(--chamber-temperature)',
-  emerald: 'var(--emerald)',
-  rose: 'var(--rose)',
-};
 
 const state = {
   session: null,
@@ -170,75 +165,6 @@ function formatShortDate(isoStr) {
   const m = String(isoStr).match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (m) return `${m[3]}/${m[2]}/${m[1].slice(-2)}`;
   return String(isoStr).slice(0, 8);
-}
-
-const progressPalette = {
-  blue: [66, 165, 245],
-  teal: [0, 188, 212],
-  green: [76, 175, 80],
-  yellow: [255, 193, 7],
-  red: [244, 67, 54],
-};
-
-function blendProgress(from, to, fraction) {
-  const ratio = Math.max(0, Math.min(1, fraction));
-  return 'rgb(' + from.map((channel, index) => Math.round(channel + (to[index] - channel) * ratio)).join(', ') + ')';
-}
-
-function weightProgressColor(loss, lower, upper) {
-  const { blue, teal, green, yellow, red } = progressPalette;
-  const tealAt = lower / 3;
-  if (loss > upper + WEIGHT_LOSS_ALERT_BUFFER) return blendProgress(red, red, 0);
-  if (loss > upper) return blendProgress(yellow, yellow, 0);
-  if (loss < tealAt) return blendProgress(blue, teal, loss / tealAt);
-  if (loss < lower) return blendProgress(teal, green, (loss - tealAt) / (lower - tealAt));
-  if (lower === upper) return blendProgress(green, green, 0);
-  return blendProgress(green, yellow, (loss - lower) / (upper - lower));
-}
-
-function timerProgressColor(percent, overdue) {
-  const { blue, teal, green, red } = progressPalette;
-  if (overdue) return blendProgress(red, red, 0);
-  if (percent == null) return 'sky';
-  if (percent < 80) return blendProgress(blue, teal, percent / 80);
-  return blendProgress(teal, green, (percent - 80) / 20);
-}
-
-function progressColor(tone) {
-  return RING_COLORS[tone] || tone || RING_COLORS.sky;
-}
-
-function progressPill(label, tone) {
-  return `<span class="pill-badge progress-pill" style="--progress-color:${progressColor(tone)}">${label}</span>`;
-}
-
-function computeCompletionPct(cut, m, ferment = null) {
-  if (ferment) {
-    return Math.floor(Math.min(100, Math.max(0, Number(ferment.progressPct) || 0)));
-  }
-  const minPct = m.lossMin > 0 ? m.lossMin : Number(cut?.target_min_pct) || 30;
-  const loss = Math.max(0, Number(m?.lossPct) || 0);
-  if (minPct <= 0) return 0;
-  return Math.floor(Math.min(100, (loss / minPct) * 100));
-}
-
-function renderProgressRing(pct, color = 'sky', label = '') {
-  const r = 13;
-  const c = 2 * Math.PI * r;
-  const clamped = Math.min(100, Math.max(0, Number(pct) || 0));
-  const offset = c - (clamped / 100) * c;
-  const stroke = progressColor(color);
-
-  return `
-    <div class="ring-overlay" style="--ring-accent:${stroke}" aria-hidden="true">
-      <svg class="ring-svg" viewBox="0 0 32 32">
-        <circle cx="16" cy="16" r="${r}" fill="var(--bg-card)" stroke="var(--border)" stroke-width="2.25"/>
-        <circle cx="16" cy="16" r="${r}" fill="none" stroke="${stroke}" stroke-width="2.25"
-          stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round"/>
-      </svg>
-      ${label ? `<span class="ring-label">${label}</span>` : ''}
-    </div>
-  `;
 }
 
 function renderHangingStage(cut, ring = '') {
@@ -579,22 +505,6 @@ function renderTopAndNav() {
   });
 }
 
-function formatCompactFermentationTiming(hours) {
-  if (hours == null) return 'No start';
-  if (hours > -1 / 60 && hours <= 0) return 'Check due';
-  if (hours < 0) {
-    const past = -hours;
-    if (past < 1) return `${Math.max(1, Math.floor(past * 60))}m past`;
-    const elapsed = Math.floor(past);
-    const days = Math.floor(elapsed / 24);
-    return days ? `${days}d ${elapsed % 24}h past` : `${elapsed}h past`;
-  }
-  const rounded = Math.ceil(hours);
-  const days = Math.floor(rounded / 24);
-  const remainder = rounded % 24;
-  return days ? `~${days}d${remainder ? ` ${remainder}h` : ''}` : `~${remainder}h`;
-}
-
 function escapeCardName(name) {
   const text = document.createElement('span');
   text.textContent = name || '';
@@ -606,42 +516,6 @@ function originalCutStart(cut) {
   return [cut.start_date, cut.chamber_start_date, cut.last_fermentation_started_at,
     ...(cut.initial_stages ?? []).map(stage => stage.started_at)]
     .filter(Boolean).map(value => value.slice(0, 10)).filter(parseIsoDateOnly).sort()[0];
-}
-
-function fridgeProgress(cut, today = todayIsoDate()) {
-  const start = parseIsoDateOnly(cut.start_date);
-  const end = parseIsoDateOnly(cut.ready_date);
-  if (!start || !end || end < start) return null;
-  const now = parseIsoDateOnly(today);
-  if (now >= end) return 100;
-  if (now <= start) return 0;
-  return (now - start) / (end - start) * 100;
-}
-
-function singleCutProgress(cut, zone) {
-  if (zone === 'fridge') {
-    const sched = computeFridgeScheduleInfo(cut);
-    const percent = fridgeProgress(cut);
-    return {
-      sched,
-      statusLabel: normalizeFridgeStatus(cut.sheet_status),
-      percent,
-      tone: timerProgressColor(percent, sched.daysRemaining < 0),
-    };
-  }
-  const m = computeCutMetrics(cut, cut.logs);
-  const ferment = zone === 'fermentation' ? computeFermentationInfo(cut) : null;
-  const tone = ferment ? timerProgressColor(ferment.remainingHours == null ? null : ferment.progressPct, ferment.overdueHours > 0)
-    : weightProgressColor(m.lossPct, m.lossMin, m.lossMax);
-  const completionPct = ferment?.remainingHours === null ? null : computeCompletionPct(cut, m, ferment);
-  const stageValue = ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`;
-  return { m, ferment, tone, completionPct, stageValue };
-}
-
-function renderListProgress(percent, tone, zone) {
-  if (percent == null) return '';
-  const label = zone === 'fridge' ? 'EQ progress' : zone === 'fermentation' ? 'Fermentation progress' : 'Curing progress';
-  return `<progress class="batch-card-progress" aria-label="${label}" max="100" value="${percent}" style="--batch-progress-color:${progressColor(tone)}"></progress>`;
 }
 
 function formatEqTargetDate(date) {
