@@ -110,22 +110,39 @@ Deno.serve(async (request) => {
   const sources = sourcesRes.data || [];
   const cuts = cutsRes.data || [];
 
-  // Load recent history (last 7 days) for relevant sources
-  const sourceIds = [...new Set(assignments.map((a: any) => a.source_id))];
-  let historyRows: any[] = [];
-  if (sourceIds.length) {
-    const since = new Date(nowMs - 6 * 3600 * 1000).toISOString();
+  const entitiesBySource = new Map<string, Set<string>>();
+  for (const assignment of assignments) {
+    const entities = entitiesBySource.get(assignment.source_id) ?? new Set<string>();
+    if (assignment.temperature_id) entities.add(assignment.temperature_id);
+    if (assignment.humidity_id) entities.add(assignment.humidity_id);
+    if (entities.size) entitiesBySource.set(assignment.source_id, entities);
+  }
+  const historyBySource = new Map<string, Map<string, any[]>>();
+  const since = new Date(nowMs - 6 * 3600 * 1000).toISOString();
+  for (const [sourceId, entities] of entitiesBySource) {
+    const historyByEntity = new Map<string, any[]>();
+    historyBySource.set(sourceId, historyByEntity);
     let offset = 0;
     const pageSize = 1000;
     while (true) {
-      const { data } = await admin.from('chamber_sensor_history')
+      const { data, error } = await admin.from('chamber_sensor_history')
         .select('source_id,entity_id,bucket,measured_at,value')
-        .in('source_id', sourceIds)
+        .eq('source_id', sourceId)
+        .in('entity_id', [...entities])
         .gte('bucket', since)
         .order('bucket', { ascending: true })
+        .order('entity_id', { ascending: true })
         .range(offset, offset + pageSize - 1);
+      if (error) {
+        console.error('Alert history query failed', error);
+        return new Response('Could not load alert history', { status: 503 });
+      }
       const rows = data || [];
-      historyRows = historyRows.concat(rows);
+      for (const row of rows) {
+        const history = historyByEntity.get(row.entity_id) ?? [];
+        history.push(row);
+        historyByEntity.set(row.entity_id, history);
+      }
       if (rows.length < pageSize) break;
       offset += pageSize;
     }
@@ -133,16 +150,11 @@ Deno.serve(async (request) => {
 
   const sourceById = new Map(sources.map((s: any) => [s.id, s]));
 
-  // latest history per source/entity
   function latestHistory(sourceId: string, entityId: string) {
-    const rows = historyRows.filter(r => r.source_id === sourceId && r.entity_id === entityId);
-    if (!rows.length) return null;
-    rows.sort((a, b) => Date.parse(b.bucket) - Date.parse(a.bucket));
-    return rows[0];
+    return historyFor(sourceId, entityId).at(-1) ?? null;
   }
   function historyFor(sourceId: string, entityId: string) {
-    return historyRows.filter(r => r.source_id === sourceId && r.entity_id === entityId)
-      .sort((a, b) => Date.parse(a.bucket) - Date.parse(b.bucket));
+    return historyBySource.get(sourceId)?.get(entityId) ?? [];
   }
 
   const fcmToken = await getFcmAccessToken();

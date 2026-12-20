@@ -266,23 +266,17 @@ export async function ensureDefaultChambers() {
 
 export async function fetchWorkspaceData() {
   const userId = await requireUserId();
-  const chambers = await ensureDefaultChambers();
-
-  const { data: cuts, error: cutsErr } = await supabase
-    .from('cuts')
-    .select('*')
-    .eq('user_id', userId)
-    .order('sort_order', { ascending: true })
-    .order('created_at', { ascending: true });
+  const [chambers, { data: cuts, error: cutsErr }, logs] = await Promise.all([
+    ensureDefaultChambers(),
+    supabase
+      .from('cuts')
+      .select('*')
+      .eq('user_id', userId)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: true }),
+    fetchWorkspaceWeightLogs(userId),
+  ]);
   if (cutsErr) throw cutsErr;
-
-  const { data: logs, error: logsErr } = await supabase
-    .from('weight_logs')
-    .select('*')
-    .eq('user_id', userId)
-    .order('logged_date', { ascending: true })
-    .order('created_at', { ascending: true });
-  if (logsErr) throw logsErr;
 
   const logsByCutId = new Map();
   for (const log of logs || []) {
@@ -312,6 +306,24 @@ export async function fetchWorkspaceData() {
   }
 
   return { userId, chambers, cuts: hydratedCuts };
+}
+
+async function fetchWorkspaceWeightLogs(userId) {
+  const logs = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('weight_logs')
+      .select('*')
+      .eq('user_id', userId)
+      .order('logged_date', { ascending: true })
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    logs.push(...data);
+    if (data.length < pageSize) return logs;
+  }
 }
 
 export async function updateChamberRanges(chamberId, { tempRange, humidityRange }) {
