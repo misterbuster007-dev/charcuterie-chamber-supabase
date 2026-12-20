@@ -618,6 +618,26 @@ function fridgeProgress(cut, today = todayIsoDate()) {
   return (now - start) / (end - start) * 100;
 }
 
+function singleCutProgress(cut, zone) {
+  if (zone === 'fridge') {
+    const sched = computeFridgeScheduleInfo(cut);
+    const percent = fridgeProgress(cut);
+    return {
+      sched,
+      statusLabel: normalizeFridgeStatus(cut.sheet_status),
+      percent,
+      tone: timerProgressColor(percent, sched.daysRemaining < 0),
+    };
+  }
+  const m = computeCutMetrics(cut, cut.logs);
+  const ferment = zone === 'fermentation' ? computeFermentationInfo(cut) : null;
+  const tone = ferment ? timerProgressColor(ferment.remainingHours == null ? null : ferment.progressPct, ferment.overdueHours > 0)
+    : weightProgressColor(m.lossPct, m.lossMin, m.lossMax);
+  const completionPct = ferment?.remainingHours === null ? null : computeCompletionPct(cut, m, ferment);
+  const stageValue = ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`;
+  return { m, ferment, tone, completionPct, stageValue };
+}
+
 function renderListProgress(percent, tone, zone) {
   if (percent == null) return '';
   const label = zone === 'fridge' ? 'EQ progress' : zone === 'fermentation' ? 'Fermentation progress' : 'Curing progress';
@@ -664,12 +684,9 @@ function renderBatchPieceCard(cut, { showChamber = true } = {}) {
       </div>`;
   }
   if (zone === 'fridge') {
-    const sched = computeFridgeScheduleInfo(cut);
-    const statusLabel = normalizeFridgeStatus(cut.sheet_status);
+    const { sched, statusLabel, percent, tone } = singleCutProgress(cut, zone);
     const formattedReady = cut.ready_date
       ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date)) : '';
-    const percent = fridgeProgress(cut);
-    const tone = timerProgressColor(percent, sched.daysRemaining < 0);
     return `<div class="cut-card-top"><span title="Start date">${date}</span>${progressPill(statusLabel, tone)}</div>
       ${renderListThumbnail([cut])}
       <div class="cut-card-info">
@@ -680,13 +697,8 @@ function renderBatchPieceCard(cut, { showChamber = true } = {}) {
         ${renderListProgress(percent, tone, 'fridge')}
       </div>`;
   }
-  const m = computeCutMetrics(cut, cut.logs);
-  const ferment = zone === 'fermentation' ? computeFermentationInfo(cut) : null;
-  const tone = ferment ? timerProgressColor(ferment.remainingHours == null ? null : ferment.progressPct, ferment.overdueHours > 0)
-    : weightProgressColor(m.lossPct, m.lossMin, m.lossMax);
-  const completionPct = ferment?.remainingHours === null ? null : computeCompletionPct(cut, m, ferment);
+  const { m, ferment, tone, completionPct, stageValue } = singleCutProgress(cut, zone);
   const startWeight = Number(cut.start_weight_g);
-  const stageValue = ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`;
   const meta = ferment
     ? (ferment.remainingHours == null ? 'Set a start time' : `Elapsed: ${ferment.elapsedHours.toFixed(1)}h`)
     : (w > 0 && m.targetWeight > 0 ? (w > m.targetWeight ? `${Math.ceil(w - m.targetWeight)}g to target` : 'At target weight') : `Target: ${m.targetWeight}g`);
@@ -813,40 +825,36 @@ function renderWorkshop() {
   document.getElementById('workshop-archive-bar')?.classList.remove('hidden');
   const today = todayIsoDate();
   const nowMs = Date.now();
-  function workshopActionLabel(cut) {
-    if (cut.zone === 'fridge') {
-      if (cut.sheet_status === 'Mid-Cure EQ') return 'Return cut';
-      if (cut.sheet_status === 'Post-Cure EQ') return 'Complete cut';
-      return cut.eq_only ? 'Complete cut' : 'Hang cut';
-    }
-    if (cut.zone === 'fermentation') return 'Hang cut';
-    const metrics = computeCutMetrics(cut, cut.logs);
-    const weighIn = suggestedWeighInDate(cut, metrics);
-    if (weighIn && weighIn <= today) return 'Log weigh-in';
-    if (metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin) return 'Complete cut';
-    return 'Open';
-  }
-  function workshopDueTiming(cut) {
+  const actionLabels = { return: 'Return cut', complete: 'Complete cut', hang: 'Hang cut', weigh: 'Log weigh-in' };
+  function workshopTask(cut) {
     if (cut.status !== 'active') return null;
     if (cut.zone === 'fridge') {
-      return dateTiming(computeFridgeScheduleInfo(cut, today).daysRemaining);
+      const timing = dateTiming(computeFridgeScheduleInfo(cut, today).daysRemaining);
+      if (!timing) return null;
+      const action = cut.sheet_status === 'Mid-Cure EQ' ? 'return'
+        : cut.sheet_status === 'Post-Cure EQ' || cut.eq_only ? 'complete' : 'hang';
+      return { action, timing };
     }
     if (cut.zone === 'fermentation') {
       const timing = computeFermentationInfo(cut, nowMs);
       if (timing?.remainingHours !== 0) return null;
       const hours = timing.overdueHours;
       return {
-        overdueHours: hours,
-        label: hours >= 1 ? `${Math.floor(hours)} h overdue` : hours > 0 ? '<1 h overdue' : 'Due now',
+        action: 'hang',
+        timing: {
+          overdueHours: hours,
+          label: hours >= 1 ? `${Math.floor(hours)} h overdue` : hours > 0 ? '<1 h overdue' : 'Due now',
+        },
       };
     }
     const metrics = computeCutMetrics(cut, cut.logs);
     const weighIn = suggestedWeighInDate(cut, metrics);
     if (weighIn && weighIn <= today) {
-      return dateTiming(computeFridgeScheduleInfo({ ready_date: weighIn }, today).daysRemaining);
+      const timing = dateTiming(computeFridgeScheduleInfo({ ready_date: weighIn }, today).daysRemaining);
+      return timing ? { action: 'weigh', timing } : null;
     }
     return metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin
-      ? { overdueHours: 0, label: 'In target range' }
+      ? { action: 'complete', timing: { overdueHours: 0, label: 'In target range' } }
       : null;
   }
   function dateTiming(days) {
@@ -856,22 +864,9 @@ function renderWorkshop() {
       label: days === 0 ? 'Due today' : `${-days} day${days === -1 ? '' : 's'} overdue`,
     };
   }
-  function workshopActionKey(cut) {
-    if (cut.zone === 'fridge') {
-      if (cut.sheet_status === 'Mid-Cure EQ') return 'return';
-      if (cut.sheet_status === 'Post-Cure EQ') return 'complete';
-      return cut.eq_only ? 'complete' : 'hang';
-    }
-    if (cut.zone === 'fermentation') return 'hang';
-    const metrics = computeCutMetrics(cut, cut.logs);
-    const weighIn = suggestedWeighInDate(cut, metrics);
-    if (weighIn && weighIn <= today) return 'weigh';
-    if (metrics.lossMin > 0 && metrics.lossPct >= metrics.lossMin) return 'complete';
-    return 'open';
-  }
   const due = state.cuts.flatMap(cut => {
-    const timing = workshopDueTiming(cut);
-    return timing ? [{ cut, timing }] : [];
+    const task = workshopTask(cut);
+    return task ? [{ cut, ...task }] : [];
   });
 
   function workshopZoneLabel(cut) { return cut.zone === 'fridge' ? 'EQ Fridge' : cut.zone === 'fermentation' ? 'Fermentation' : 'Curing'; }
@@ -892,9 +887,8 @@ function renderWorkshop() {
   const name = state.session?.user?.user_metadata?.name || state.session?.user?.email?.split('@')[0] || 'Guest';
   const groups = [];
   const groupMap = new Map();
-  for (const { cut, timing } of due) {
+  for (const { cut, action, timing } of due) {
     const batchId = cut.batch_id || cut.id;
-    const action = workshopActionKey(cut);
     const key = batchId + '|' + cut.zone + '|' + action;
     if (!groupMap.has(key)) {
       groupMap.set(key, { batchId, zone: cut.zone, action, cuts: [], timing });
@@ -919,7 +913,7 @@ function renderWorkshop() {
           <div class="name">${escapeCardName(featured.batch_name || featured.name)}${featuredGroup.cuts.length > 1 ? ' · ' + featuredGroup.cuts.length + ' pieces' : ''}</div>
           <div class="meta">${workshopMeta(featured, featuredGroup.timing)}</div>
           <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
-          <button class="action ${workshopActionClass(featuredGroup.action)}" type="button" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-workshop-action="${featuredGroup.action}">${workshopActionIcon(featuredGroup.action)}<span>${escapeCardName(workshopActionLabel(featured))}</span></button>
+          <button class="action ${workshopActionClass(featuredGroup.action)}" type="button" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-workshop-action="${featuredGroup.action}">${workshopActionIcon(featuredGroup.action)}<span>${actionLabels[featuredGroup.action]}</span></button>
         </div>
         <div class="art">${featuredGroup ? renderWorkshopFeaturedArt(featuredGroup.cuts) : ''}</div>
       </div>` : '';
@@ -928,7 +922,7 @@ function renderWorkshop() {
       <div class="workshop-welcome">Welcome, ${escapeCardName(name)}</div>
       <div class="workshop-sub">${due.length === 1 ? '1 cut needs attention today' : `${due.length} cuts need attention today`}</div>
       ${featuredCardHtml}
-      ${groups.slice(1).map((g) => { const c = g.cuts[0]; const d = computeVisualDimensions(c); const k = g.action; const isBatch = g.batchId !== c.id || g.cuts.length > 1; return `<div class="workshop-small" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-action="${isBatch ? 'batch' : 'open'}" ${isBatch ? '' : 'data-cut-id="' + c.id + '"'}><div class="thumb">${g.cuts.length > 1 ? renderListThumbnail(g.cuts) : renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.batch_name || c.name)}${g.cuts.length > 1 ? ' · ' + g.cuts.length + ' pieces' : ''}</div><div class="meta">${workshopMeta(c, g.timing)}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${escapeCardName(workshopActionLabel(c))}</span></button></div>`; }).join('')}
+      ${groups.slice(1).map((g) => { const c = g.cuts[0]; const d = computeVisualDimensions(c); const k = g.action; const isBatch = g.batchId !== c.id || g.cuts.length > 1; return `<div class="workshop-small" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-action="${isBatch ? 'batch' : 'open'}" ${isBatch ? '' : 'data-cut-id="' + c.id + '"'}><div class="thumb">${g.cuts.length > 1 ? renderListThumbnail(g.cuts) : renderCutArtwork(d.artwork, 36, 48)}</div><div><div class="name">${escapeCardName(c.batch_name || c.name)}${g.cuts.length > 1 ? ' · ' + g.cuts.length + ' pieces' : ''}</div><div class="meta">${workshopMeta(c, g.timing)}</div></div><button class="action ${workshopActionClass(k)}" type="button" data-cut-id="${c.id}" data-batch-id="${g.batchId}" data-zone="${g.zone}" data-workshop-action="${k}">${workshopActionIcon(k)}<span>${actionLabels[k]}</span></button></div>`; }).join('')}
     </div>
   `;
   grid.querySelectorAll('[data-action="open"]').forEach((el) => {
@@ -1249,13 +1243,10 @@ function renderCutsGrid() {
       const date = formatShortDate(originalCutStart(cut)) || '—';
 
       if (state.activeTab === 'fridge') {
-        const sched = computeFridgeScheduleInfo(cut);
-        const statusLabel = normalizeFridgeStatus(cut.sheet_status);
+        const { sched, statusLabel, percent, tone } = singleCutProgress(cut, state.activeTab);
         const formattedReady = cut.ready_date
           ? (formatShortSlashedDate(parseIsoDateOnly(cut.ready_date)) || formatShortDate(cut.ready_date))
           : '';
-        const percent = fridgeProgress(cut);
-        const tone = timerProgressColor(percent, sched.daysRemaining < 0);
         const status = progressPill(statusLabel, tone);
         return `
           <div class="cut-card cut-card--fridge ${isSelected ? 'is-selected' : ''}" data-cut-id="${cut.id}">
@@ -1272,13 +1263,8 @@ function renderCutsGrid() {
         `;
       }
 
-      const m = computeCutMetrics(cut, cut.logs);
-      const ferment = state.activeTab === 'fermentation' ? computeFermentationInfo(cut) : null;
-      const tone = ferment ? timerProgressColor(ferment.remainingHours == null ? null : ferment.progressPct, ferment.overdueHours > 0)
-        : weightProgressColor(m.lossPct, m.lossMin, m.lossMax);
-      const completionPct = ferment?.remainingHours === null ? null : computeCompletionPct(cut, m, ferment);
+      const { m, ferment, tone, completionPct, stageValue } = singleCutProgress(cut, state.activeTab);
       const startWeight = Number(cut.start_weight_g);
-      const stageValue = ferment ? formatCompactFermentationTiming(ferment.remainingHours == null ? null : ferment.remainingHours - ferment.overdueHours) : `${m.lossPct.toFixed(1)}%`;
       const status = progressPill(stageValue, tone);
 
       return `
