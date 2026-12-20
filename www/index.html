@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#1b1712" />
   <link rel="icon" type="image/png" href="icon.png" />
   <link rel="canonical" href="https://charcuterie-chamber-supabase.onrender.com/" />
-  <link rel="stylesheet" href="./mobile.css?v=workshop-timing-6" />
+  <link rel="stylesheet" href="./mobile.css?v=lesson-steps-1" />
 </head>
 <body class="bg-canvas text-ink antialiased">
   <iframe id="welcome-intro" class="welcome-intro hidden" title="Curing chamber welcome" tabindex="-1"></iframe>
@@ -600,11 +600,11 @@
   </dialog>
 
   <dialog id="lessons-dialog" class="app-dialog" aria-labelledby="lessons-dialog-title">
-    <header class="dialog-header">
-      <h2 id="lessons-dialog-title">How To</h2>
-      <button type="button" class="dialog-close" data-close-dialog="lessons-dialog" aria-label="Close">✕</button>
+    <header class="modal-head">
+      <h2 id="lessons-dialog-title" class="modal-title">How To</h2>
+      <button type="button" class="icon-btn-muted" data-close-dialog="lessons-dialog" aria-label="Back to Account">✕</button>
     </header>
-    <div class="dialog-body">
+    <div class="stack-gap">
       <button type="button" class="btn-secondary" data-lesson-key="createCut">How to create a cut</button>
       <button type="button" class="btn-secondary" data-lesson-key="batchMode">How to use batch mode</button>
       <button type="button" class="btn-secondary" data-lesson-key="calculators">How to use calculators</button>
@@ -1222,6 +1222,6 @@
       <button class="btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=workshop-timing-12"></script>
+  <script type="module" src="./mobileApp.js?v=lesson-steps-1"></script>
 </body>
 </html>

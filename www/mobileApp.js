@@ -65,7 +65,7 @@ import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=card-text-1';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
-import { createOnboarding } from './core/onboarding.js?v=workshop-110';
+import { createOnboarding } from './core/onboarding.js?v=lesson-steps-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
 import { bindRecipeTools } from './core/recipes.js?v=workshop-84';
@@ -3745,16 +3745,17 @@ function bindUIEvents() {
   }
   const openLessonsBtn = document.getElementById('btn-open-lessons');
   if (openLessonsBtn) openLessonsBtn.addEventListener('click', () => {
-    accountMenu.close();
     document.getElementById('lessons-dialog')?.showModal();
   });
   const lessonsDialog = document.getElementById('lessons-dialog');
   if (lessonsDialog) {
+    bindDialogBackdrop(lessonsDialog);
     lessonsDialog.querySelector('[data-close-dialog]')?.addEventListener('click', () => lessonsDialog.close());
     lessonsDialog.querySelectorAll('[data-lesson-key]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const key = btn.getAttribute('data-lesson-key');
         lessonsDialog.close();
+        accountMenu.close();
         onboarding?.startLesson(key, true);
       });
     });
@@ -4531,11 +4532,11 @@ function bindUIEvents() {
         ? await createCutBatch(pendingBatch.pieces, pendingBatch.chambers, pendingBatch.userId, pendingBatch.name)
         : await createCut({ ...input, recipeSnapshot: recipeTools.makeSnapshot() }, state.chambers);
       pendingBatch = null;
+      window.onboarding?.lessonEvent?.('cutCreated');
       closeAddCutModal(false);
       state.activeTab = zone;
       state.selectedCutId = created.id;
       await refreshWorkspace();
-      window.onboarding?.lessonEvent?.('cutCreated');
     } catch (err) {
       const msg = err?.message || err?.error_description || String(err) || 'Could not create cut.';
       console.error("[add-cut-form submit error]", err);

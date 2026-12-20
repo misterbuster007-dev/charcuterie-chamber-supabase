@@ -368,13 +368,16 @@ export function createOnboarding(ctx) {
   let lessonPanel = null;
   let lessonSteps = [];
   let lessonHighlighted = null;
+  let lessonHighlightZ = '';
+  let lessonAdvanceTimer = null;
   let lessonKeyHandler = null;
   let lessonClickListener = null;
+  let lessonDialogCloseListener = null;
 
   function clearLessonHighlight() {
     if (lessonHighlighted) {
       lessonHighlighted.classList.remove('lesson-highlight');
-      lessonHighlighted.style.zIndex = '';
+      lessonHighlighted.style.zIndex = lessonHighlightZ;
       lessonHighlighted = null;
     }
   }
@@ -383,6 +386,7 @@ export function createOnboarding(ctx) {
     clearLessonHighlight();
     if (!el) return;
     lessonHighlighted = el;
+    lessonHighlightZ = el.style.zIndex;
     el.classList.add('lesson-highlight');
     el.style.zIndex = '10002';
   }
@@ -394,20 +398,21 @@ export function createOnboarding(ctx) {
       return m && !m.classList.contains('hidden');
     };
     const fab = () => byId('btn-open-add-cut');
-    const findCard = () => document.querySelector('.workshop-featured[data-cut-id]') || document.querySelector('[data-cut-id]') || document.querySelector('.cut-card') || document.querySelector('.workshop-featured');
+    const findCard = () => [...document.querySelectorAll('#cuts-grid [data-cut-id]:not([data-batch-id]), #cuts-grid [data-action="open"][data-cut-id]')]
+      .find(card => card.getClientRects().length);
 
     if (key === 'createCut') {
       return [
         { key: 'fab', title: 'Create your first cut', text: 'Tap + to open the Add New Cut form.', resolve: () => fab(), advanceOn: 'addCutOpened', demo: () => fab()?.click() },
         { key: 'recipe', title: 'Start from a recipe', text: 'Tap Start from recipe. A recipe sets the salt, spices, and curing time. It fills the form for you.', resolve: () => (modalOpen() ? byId('new-cut-recipe') : null), advanceOn: 'recipeBrowse', demo: () => byId('new-cut-recipe')?.click() },
-        { key: 'pick', title: 'Pick a recipe', text: 'Choose a cut, then a recipe. Open it to see the ingredients and the method.', resolve: () => (byId('recipes-dialog')?.open ? byId('recipe-list') : null), advanceOn: 'recipeDetail', demo: () => { const list = byId('recipe-list'); if (!list) return false; const grid = list.querySelector('.recipe-preset-grid button'); if (grid) { grid.click(); setTimeout(() => list.querySelector(':scope > button')?.click(), 200); } else { list.querySelector(':scope > button')?.click(); } } },
+        { key: 'pick', title: 'Pick a recipe', text: 'Choose a cut, then a recipe. Open it to see the ingredients and the method.', resolve: () => (byId('recipes-dialog')?.open ? byId('recipe-list') : null), advanceOn: 'recipeDetail' },
         { key: 'use', title: 'Use the recipe', text: 'Check the ingredients and the method. The amounts scale to your meat weight. Tap Use in Add cut.', resolve: () => (byId('recipe-detail')?.open ? byId('recipe-detail-apply') : null), advanceOn: 'recipeApplied', demo: () => byId('recipe-detail-apply')?.click() },
         { key: 'preview', title: 'Your ingredients', text: 'The recipe fills the name, the settings, and the ingredients for your weight.', resolve: () => { const p = byId('new-recipe-preview'); return modalOpen() && p && !p.hidden ? p : null; } },
         { key: 'name', title: 'Cut name', text: 'Keep the recipe name, or type your own.', resolve: () => (modalOpen() ? byId('new-cut-name') : null) },
         { key: 'chamber', title: 'Starting chamber', text: 'Choose where the cut starts. Shape sets the drawing. Method sets the salt cure.', resolve: () => (modalOpen() ? byId('new-cut-zone-trigger') : null) },
         { key: 'details', title: 'Weight and dates', text: 'Add the weight and the dates. The app uses them for the weight loss and the forecast.', resolve: () => { if (!modalOpen()) return null; const zone = byId('new-cut-zone')?.value; return zone === 'fridge' ? byId('new-fridge-fields') : byId('new-chamber-fields'); } },
         { key: 'create', title: 'Create the cut', text: 'Tap Create cut to save it to your workspace.', resolve: () => (modalOpen() ? byId('btn-create-cut') : null), advanceOn: 'cutCreated', demo: () => byId('btn-create-cut')?.click() },
-        { key: 'done', title: 'Lesson complete', completion: true, text: 'Your first cut is saved. To replay this lesson, open Account and tap Lessons.' },
+        { key: 'done', title: 'Lesson complete', completion: true, text: 'Replay this lesson anytime from Account → How To.' },
       ];
     }
 
@@ -425,15 +430,15 @@ export function createOnboarding(ctx) {
       return [
         { key: 'fab', title: 'Calculators', text: 'Tap + to open the Add New Cut form.', resolve: () => fab(), advanceOn: 'addCutOpened', demo: () => fab()?.click() },
         { key: 'tools', title: 'Open Calculators', text: 'Tap Calculators for salt %, casing, and more.', resolve: () => (modalOpen() ? byId('new-cut-tools') : null), demo: () => byId('new-cut-tools')?.click() },
+        { key: 'choose', title: 'Choose a calculator', text: 'Choose the calculator you need. Enter your values and tap Calculate to see the result.', resolve: () => byId('tools-menu') },
         { key: 'done', title: 'Lesson complete', completion: true, text: 'Calculators done. Replay anytime from Account.' },
       ];
     }
 
     if (key === 'moveCut') {
-      const card = findCard();
       return [
         { key: 'card', title: 'Move a cut', text: 'Hold a cut card until it wiggles, then drag it to another chamber.', resolve: () => findCard() },
-        { key: 'edge', title: 'Switch chambers', text: 'Drag the card to the edge to switch chambers. A button does the same job.', resolve: () => document.querySelector('.edge-guide') || findCard() },
+        { key: 'edge', title: 'Switch chambers', text: 'Hold the card at either edge until your chamber appears, then drag it into the chamber and release. You can also use Move chamber in the inspector.', resolve: () => byId('btn-sheet-move-chamber') },
         { key: 'done', title: 'Lesson complete', completion: true, text: 'Move a cut done. Replay anytime from Account.' },
       ];
     }
@@ -449,14 +454,17 @@ export function createOnboarding(ctx) {
     if (key === 'weighIn') {
       return [
         { key: 'card', title: 'Log a weigh-in', text: 'Tap a cut card to open it.', resolve: () => findCard() },
-        { key: 'weigh', title: 'Log weight', text: 'Tap the weigh-in button to record a weight.', resolve: () => byId('sheet-next-weigh-in') },
+        { key: 'weigh', title: 'Log weight', text: 'Open a curing cut and tap the weigh-in button.', resolve: () => byId('sheet-next-weigh-in') },
+        { key: 'weight', title: 'Enter the weight', text: 'Enter the weight in grams, check the date, then save when ready.', resolve: () => byId('sheet-weight-input') },
         { key: 'done', title: 'Lesson complete', completion: true, text: 'Log a weigh-in done. Replay anytime from Account.' },
       ];
     }
 
     // fallback
     return buildLessonSteps('createCut');
-  }  function raiseLessonPanel() {
+  }
+
+  function raiseLessonPanel() {
     if (!lessonPanel) return;
     try {
       if (lessonPanel.matches(':popover-open')) lessonPanel.hidePopover();
@@ -468,8 +476,8 @@ export function createOnboarding(ctx) {
     if (!lessonPanel) return;
     const margin = 12;
     const pw = Math.min(360, window.innerWidth - margin * 2);
-    const ph = lessonPanel.offsetHeight || 150;
     lessonPanel.style.width = pw + 'px';
+    const ph = lessonPanel.offsetHeight || 150;
     let left = (window.innerWidth - pw) / 2;
     let top = window.innerHeight - ph - margin;
     const rect = target ? target.getBoundingClientRect() : null;
@@ -488,47 +496,55 @@ export function createOnboarding(ctx) {
 
   function showLessonStep(i) {
     if (!lessonActive || !lessonPanel) return false;
+    clearTimeout(lessonAdvanceTimer);
+    lessonAdvanceTimer = null;
     const last = lessonSteps.length - 1;
     lessonIndex = Math.max(0, Math.min(i, last));
     const step = lessonSteps[lessonIndex];
-    const target = step.completion ? null : (step.resolve ? step.resolve() : null);
-    if (!step.completion && !target) return false;
+    const candidate = step.resolve?.();
+    const target = candidate?.getClientRects().length ? candidate : null;
     lessonPanel.querySelector('.tour-counter').textContent = step.completion ? 'Lesson complete' : `Step ${lessonIndex + 1} of ${last}`;
     lessonPanel.querySelector('.tour-title').textContent = step.title;
     lessonPanel.querySelector('.tour-text').textContent = step.text;
-    const skipBtn = lessonPanel.querySelector('[data-lesson="skip"]');
     const nextBtn = lessonPanel.querySelector('[data-lesson="next"]');
-    if (skipBtn) skipBtn.style.display = step.completion ? 'none' : '';
-    if (nextBtn) nextBtn.textContent = step.completion ? 'Done' : 'Next';
+    if (nextBtn) {
+      nextBtn.style.display = target && step.advanceOn && !step.demo ? 'none' : '';
+      nextBtn.textContent = step.completion ? 'Done' : target && step.advanceOn === 'cutCreated' ? 'Create' : 'Next';
+    }
     highlightLesson(target);
     if (target && target.closest('dialog, #add-cut-modal')) {
       try { target.scrollIntoView({ block: 'center' }); } catch (e) {}
     }
     // A modal dialog makes everything outside it inert. Put the lesson panel inside the open dialog
     // so its buttons still receive taps.
-    const hostDialog = target && target.closest ? target.closest('dialog[open]') : null;
+    const hostDialog = target?.closest('dialog[open]') || document.activeElement?.closest('dialog[open]');
     const host = hostDialog || document.body;
     if (lessonPanel.parentNode !== host) host.appendChild(lessonPanel);
     raiseLessonPanel();
     positionLessonPanel(target);
-    requestAnimationFrame(() => positionLessonPanel(target && target.isConnected ? target : null));
+    const panel = lessonPanel;
+    requestAnimationFrame(() => {
+      if (panel === lessonPanel && i === lessonIndex) positionLessonPanel(target?.isConnected ? target : null);
+    });
     lessonPanel.setAttribute('aria-label', step.completion ? 'Lesson complete' : `${step.title}. Step ${lessonIndex + 1} of ${last}`);
     return true;
   }
 
-  function advanceLesson(fromIndex = lessonIndex) {
-    if (!lessonActive || !lessonPanel) return;
-    for (let i = fromIndex + 1; i < lessonSteps.length; i++) {
-      const next = lessonSteps[i];
-      const t = next.completion ? null : (next.resolve ? next.resolve() : null);
-      if (next.completion || t) { showLessonStep(i); return; }
-    }
-    finishLesson(true);
+  function scheduleLessonAdvance(delay) {
+    if (lessonAdvanceTimer !== null) return;
+    const index = lessonIndex;
+    const panel = lessonPanel;
+    lessonAdvanceTimer = setTimeout(() => {
+      lessonAdvanceTimer = null;
+      if (lessonPanel === panel && lessonIndex === index) showLessonStep(index + 1);
+    }, delay);
   }
 
   function finishLesson(completed = false) {
     if (!lessonActive) return;
     lessonActive = false;
+    clearTimeout(lessonAdvanceTimer);
+    lessonAdvanceTimer = null;
     clearLessonHighlight();
     if (lessonKeyHandler) {
       document.removeEventListener('keydown', lessonKeyHandler);
@@ -538,6 +554,8 @@ export function createOnboarding(ctx) {
       document.removeEventListener('click', lessonClickListener, true);
       lessonClickListener = null;
     }
+    document.removeEventListener('close', lessonDialogCloseListener, true);
+    lessonDialogCloseListener = null;
     if (lessonPanel) {
       try { if (lessonPanel.matches(':popover-open')) lessonPanel.hidePopover(); } catch (e) {}
       if (lessonPanel.parentNode) lessonPanel.parentNode.removeChild(lessonPanel);
@@ -564,11 +582,13 @@ export function createOnboarding(ctx) {
     lessonPanel.setAttribute('role', 'dialog');
     lessonPanel.setAttribute('aria-label', 'Create a cut lesson');
     lessonPanel.innerHTML = `
-      <div class="tour-counter"></div>
-      <div class="tour-title"></div>
+      <header class="lesson-heading">
+        <div class="tour-counter"></div>
+        <h2 class="tour-title"></h2>
+        <button type="button" class="icon-btn-muted" data-lesson="skip" aria-label="Close lesson">✕</button>
+      </header>
       <div class="tour-text"></div>
       <div class="tour-actions">
-        <button type="button" class="tour-btn tour-btn--ghost" data-lesson="skip">Skip</button>
         <button type="button" class="tour-btn tour-btn--primary" data-lesson="next">Next</button>
       </div>
     `;
@@ -580,11 +600,11 @@ export function createOnboarding(ctx) {
       const step = lessonSteps[lessonIndex];
       if (!step) return;
       if (step.completion) { finishLesson(true); return; }
-      if (step.demo) {
+      if (step.demo && lessonHighlighted) {
         step.demo();
-        if (!step.advanceOn) setTimeout(() => { if (lessonActive) advanceLesson(); }, 350);
+        if (!step.advanceOn) scheduleLessonAdvance(350);
       } else {
-        advanceLesson();
+        showLessonStep(lessonIndex + 1);
       }
     });
     lessonKeyHandler = (e) => {
@@ -596,13 +616,22 @@ export function createOnboarding(ctx) {
     document.addEventListener('keydown', lessonKeyHandler);
     lessonClickListener = (e) => {
       if (!lessonActive || !lessonHighlighted) return;
-      if (lessonKey !== 'moveCut' && lessonKey !== 'completeCut' && lessonKey !== 'weighIn') return;
+      const step = lessonSteps[lessonIndex];
+      if (!['card', 'weigh', 'tools'].includes(step?.key)) return;
       if (lessonPanel && lessonPanel.contains(e.target)) return;
       if (lessonHighlighted === e.target || lessonHighlighted.contains(e.target)) {
-        setTimeout(() => { if (lessonActive) advanceLesson(); }, 250);
+        scheduleLessonAdvance(250);
       }
     };
     document.addEventListener('click', lessonClickListener, true);
+    lessonDialogCloseListener = ({ target }) => {
+      if (target !== lessonPanel?.parentNode) return;
+      const step = lessonSteps[lessonIndex]?.key;
+      if (step === 'weight') showLessonStep(lessonIndex - 1);
+      else if (step === 'choose' && !document.getElementById('recipe-calculator')?.open) showLessonStep(lessonIndex - 1);
+      else showLessonStep(lessonIndex);
+    };
+    document.addEventListener('close', lessonDialogCloseListener, true);
     lessonActive = true;
     lessonIndex = 0;
     if (!showLessonStep(0)) finishLesson(false);
@@ -613,23 +642,20 @@ export function createOnboarding(ctx) {
     const step = lessonSteps[lessonIndex];
     if (!step) return;
     if (step.advanceOn === name) {
-      const delay = name === 'addCutOpened' ? 500 : 300;
-      setTimeout(() => {
-        if (!lessonActive) return;
-        advanceLesson(lessonIndex);
-        raiseLessonPanel();
-      }, delay);
+      showLessonStep(lessonIndex + 1);
       return;
     }
     if (name === 'recipeClosed' || name === 'recipeDetailClosed') {
+      const panel = lessonPanel;
+      const index = lessonIndex;
       setTimeout(() => {
-        if (!lessonActive) return;
+        if (lessonPanel !== panel || lessonIndex !== index || lessonAdvanceTimer !== null) return;
         const cur = lessonSteps[lessonIndex];
         if (!cur) return;
         if (cur.key === 'pick' || cur.key === 'use') {
-          const ri = lessonSteps.findIndex((s) => s.key === 'recipe');
-          if (ri >= 0 && lessonSteps[ri].resolve && lessonSteps[ri].resolve()) showLessonStep(ri);
-          else finishLesson(false);
+          if (document.getElementById('recipe-detail')?.open) return;
+          const previous = document.getElementById('recipes-dialog')?.open ? 'pick' : 'recipe';
+          showLessonStep(lessonSteps.findIndex(s => s.key === previous));
         } else {
           raiseLessonPanel();
         }
@@ -637,10 +663,11 @@ export function createOnboarding(ctx) {
       return;
     }
     if (name === 'addCutClosed') {
+      const panel = lessonPanel;
       setTimeout(() => {
-        if (!lessonActive) return;
+        if (lessonPanel !== panel || lessonAdvanceTimer !== null) return;
         const cur = lessonSteps[lessonIndex];
-        if (!cur || cur.advanceOn === 'cutCreated') return;
+        if (!cur || cur.completion) return;
         const m = document.getElementById('add-cut-modal');
         if (m && m.classList.contains('hidden')) finishLesson(false);
       }, 280);

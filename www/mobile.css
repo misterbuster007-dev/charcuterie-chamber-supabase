@@ -3199,6 +3199,18 @@ input, textarea, select, [contenteditable="true"] {
   margin: 0;
   inset: auto;
 }
+.lesson-panel {
+  box-sizing: border-box;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+.lesson-heading { padding-inline-end: 48px; }
+.lesson-heading .tour-title { margin: 0 0 6px; }
+.lesson-heading .icon-btn-muted {
+  position: absolute;
+  right: 16px;
+  top: 8px;
+}
 .lesson-highlight {
   outline: 3px solid var(--amber);
   outline-offset: 3px;
