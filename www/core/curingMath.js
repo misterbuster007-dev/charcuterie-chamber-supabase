@@ -347,6 +347,7 @@ export function computeCutMetrics(cut, logs = []) {
   }
 
   return {
+    currentWeight: curr,
     lostGrams,
     lossPct,
     clampedLoss,

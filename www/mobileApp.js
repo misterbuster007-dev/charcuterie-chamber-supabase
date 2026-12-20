@@ -49,7 +49,7 @@ import {
   computeFermentationInfo,
   getFermentationStart,
   WEIGHT_LOSS_ALERT_BUFFER,
-} from './core/curingMath.js?v=completion-prompt-1';
+} from './core/curingMath.js?v=batch-summary-1';
 import {
   CUT_ARTWORK_OPTIONS,
   CUT_PRESET_GROUPS,
@@ -767,9 +767,10 @@ function getBatchCardSummary(cuts, zone) {
     let start = 0, current = 0, minLoss = 0, maxLoss = 0, gramsToTarget = 0;
     for (const cut of cuts) {
       const base = Number(cut.start_weight_g);
-      const weight = getLatestCutWeight(cut, cut.logs);
-      if (!(base > 0) || !(weight > 0)) continue;
+      if (!(base > 0)) continue;
       const metrics = computeCutMetrics(cut, cut.logs);
+      const weight = metrics.currentWeight;
+      if (!(weight > 0)) continue;
       start += base;
       current += weight;
       minLoss += base * metrics.lossMin / 100;
