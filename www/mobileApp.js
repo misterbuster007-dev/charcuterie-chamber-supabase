@@ -65,10 +65,10 @@ import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
 import { batchPieceLabel, bindBatchView } from './core/batchView.js?v=card-text-1';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
-import { createOnboarding } from './core/onboarding.js?v=workshop-106';
+import { createOnboarding } from './core/onboarding.js?v=workshop-107';
 
 import { exportWorkspace } from './core/workspaceExport.js';
-import { bindRecipeTools } from './core/recipes.js?v=workshop-83';
+import { bindRecipeTools } from './core/recipes.js?v=workshop-84';
 
 let chamberSettings;
 let notifications;
@@ -3766,13 +3766,21 @@ function bindUIEvents() {
       onboarding?.startTour();
     });
   }
-  const lessonBtn = document.getElementById('btn-show-cut-lesson');
-  if (lessonBtn) {
-    lessonBtn.addEventListener('click', () => {
+  const lessonMap = [
+    ['btn-lesson-create-cut', 'createCut'],
+    ['btn-lesson-batch-mode', 'batchMode'],
+    ['btn-lesson-calculators', 'calculators'],
+    ['btn-lesson-move-cut', 'moveCut'],
+    ['btn-lesson-complete-cut', 'completeCut'],
+    ['btn-lesson-weigh-in', 'weighIn'],
+  ];
+  lessonMap.forEach(([id, key]) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', () => {
       accountMenu.close();
-      onboarding?.startLesson();
+      onboarding?.startLesson(key, true);
     });
-  }
+  });
   const welcomeToggle = document.getElementById('account-play-welcome');
   welcomeToggle.checked = isWelcomeEnabled();
   welcomeToggle.addEventListener('change', () => {

@@ -211,7 +211,7 @@ export function createOnboarding(ctx) {
     }
     markSeen('tour:seen');
     if (finished) {
-      promptKeepSample().then(() => startLesson());
+      promptKeepSample().then(() => startLesson('createCut'));
     }
   }
 
@@ -363,6 +363,7 @@ export function createOnboarding(ctx) {
 
   // --- Lesson 1: Create your first cut (guided inside the real Add cut form) ---
   let lessonActive = false;
+  let lessonKey = 'createCut';
   let lessonIndex = 0;
   let lessonPanel = null;
   let lessonSteps = [];
@@ -385,92 +386,76 @@ export function createOnboarding(ctx) {
     el.style.zIndex = '10002';
   }
 
-  function buildLessonSteps() {
+  function buildLessonSteps(key = 'createCut') {
     const byId = (id) => document.getElementById(id);
     const modalOpen = () => {
       const m = byId('add-cut-modal');
       return m && !m.classList.contains('hidden');
     };
-    return [
-      {
-        key: 'fab', title: 'Create your first cut',
-        text: 'Tap + to open the Add New Cut form.',
-        resolve: () => byId('btn-open-add-cut'), advanceOn: 'addCutOpened',
-        demo: () => byId('btn-open-add-cut')?.click(),
-      },
-      {
-        key: 'recipe', title: 'Start from a recipe',
-        text: 'Tap Start from recipe. A recipe sets the salt, spices, and curing time. It fills the form for you.',
-        resolve: () => (modalOpen() ? byId('new-cut-recipe') : null),
-        advanceOn: 'recipeBrowse',
-        demo: () => byId('new-cut-recipe')?.click(),
-      },
-      {
-        key: 'pick', title: 'Pick a recipe',
-        text: 'Choose a cut, then a recipe. Open it to see the ingredients and the method.',
-        resolve: () => (byId('recipes-dialog')?.open ? byId('recipe-list') : null),
-        advanceOn: 'recipeDetail',
-        demo: () => {
-          const list = byId('recipe-list');
-          if (!list) return false;
-          const grid = list.querySelector('.recipe-preset-grid button');
-          if (grid) {
-            grid.click();
-            setTimeout(() => list.querySelector(':scope > button')?.click(), 200);
-          } else {
-            list.querySelector(':scope > button')?.click();
-          }
-        },
-      },
-      {
-        key: 'use', title: 'Use the recipe',
-        text: 'Check the ingredients and the method. The amounts scale to your meat weight. Tap Use in Add cut.',
-        resolve: () => (byId('recipe-detail')?.open ? byId('recipe-detail-apply') : null),
-        advanceOn: 'recipeApplied',
-        demo: () => byId('recipe-detail-apply')?.click(),
-      },
-      {
-        key: 'preview', title: 'Your ingredients',
-        text: 'The recipe fills the name, the settings, and the ingredients for your weight.',
-        resolve: () => {
-          const p = byId('new-recipe-preview');
-          return modalOpen() && p && !p.hidden ? p : null;
-        },
-      },
-      {
-        key: 'name', title: 'Cut name',
-        text: 'Keep the recipe name, or type your own.',
-        resolve: () => (modalOpen() ? byId('new-cut-name') : null),
-      },
-      {
-        key: 'chamber', title: 'Starting chamber',
-        text: 'Choose where the cut starts. Shape sets the drawing. Method sets the salt cure.',
-        resolve: () => (modalOpen() ? byId('new-cut-zone-trigger') : null),
-      },
-      {
-        key: 'details', title: 'Weight and dates',
-        text: 'Add the weight and the dates. The app uses them for the weight loss and the forecast.',
-        resolve: () => {
-          if (!modalOpen()) return null;
-          const zone = byId('new-cut-zone')?.value;
-          return zone === 'fridge' ? byId('new-fridge-fields') : byId('new-chamber-fields');
-        },
-      },
-      {
-        key: 'create', title: 'Create the cut',
-        text: 'Tap Create cut to save it to your workspace.',
-        resolve: () => (modalOpen() ? byId('btn-create-cut') : null),
-        advanceOn: 'cutCreated',
-        demo: () => byId('btn-create-cut')?.click(),
-      },
-      {
-        key: 'done', title: 'Lesson complete', completion: true,
-        text: 'Your first cut is saved. To replay this lesson, open Account and tap Create a cut lesson.',
-      },
-    ];
-  }
+    const fab = () => byId('btn-open-add-cut');
+    const findCard = () => document.querySelector('.workshop-featured[data-cut-id]') || document.querySelector('[data-cut-id]') || document.querySelector('.cut-card') || document.querySelector('.workshop-featured');
 
-  function raiseLessonPanel() {
+    if (key === 'createCut') {
+      return [
+        { key: 'fab', title: 'Create your first cut', text: 'Tap + to open the Add New Cut form.', resolve: () => fab(), advanceOn: 'addCutOpened', demo: () => fab()?.click() },
+        { key: 'recipe', title: 'Start from a recipe', text: 'Tap Start from recipe. A recipe sets the salt, spices, and curing time. It fills the form for you.', resolve: () => (modalOpen() ? byId('new-cut-recipe') : null), advanceOn: 'recipeBrowse', demo: () => byId('new-cut-recipe')?.click() },
+        { key: 'pick', title: 'Pick a recipe', text: 'Choose a cut, then a recipe. Open it to see the ingredients and the method.', resolve: () => (byId('recipes-dialog')?.open ? byId('recipe-list') : null), advanceOn: 'recipeDetail', demo: () => { const list = byId('recipe-list'); if (!list) return false; const grid = list.querySelector('.recipe-preset-grid button'); if (grid) { grid.click(); setTimeout(() => list.querySelector(':scope > button')?.click(), 200); } else { list.querySelector(':scope > button')?.click(); } } },
+        { key: 'use', title: 'Use the recipe', text: 'Check the ingredients and the method. The amounts scale to your meat weight. Tap Use in Add cut.', resolve: () => (byId('recipe-detail')?.open ? byId('recipe-detail-apply') : null), advanceOn: 'recipeApplied', demo: () => byId('recipe-detail-apply')?.click() },
+        { key: 'preview', title: 'Your ingredients', text: 'The recipe fills the name, the settings, and the ingredients for your weight.', resolve: () => { const p = byId('new-recipe-preview'); return modalOpen() && p && !p.hidden ? p : null; } },
+        { key: 'name', title: 'Cut name', text: 'Keep the recipe name, or type your own.', resolve: () => (modalOpen() ? byId('new-cut-name') : null) },
+        { key: 'chamber', title: 'Starting chamber', text: 'Choose where the cut starts. Shape sets the drawing. Method sets the salt cure.', resolve: () => (modalOpen() ? byId('new-cut-zone-trigger') : null) },
+        { key: 'details', title: 'Weight and dates', text: 'Add the weight and the dates. The app uses them for the weight loss and the forecast.', resolve: () => { if (!modalOpen()) return null; const zone = byId('new-cut-zone')?.value; return zone === 'fridge' ? byId('new-fridge-fields') : byId('new-chamber-fields'); } },
+        { key: 'create', title: 'Create the cut', text: 'Tap Create cut to save it to your workspace.', resolve: () => (modalOpen() ? byId('btn-create-cut') : null), advanceOn: 'cutCreated', demo: () => byId('btn-create-cut')?.click() },
+        { key: 'done', title: 'Lesson complete', completion: true, text: 'Your first cut is saved. To replay this lesson, open Account and tap Lessons.' },
+      ];
+    }
+
+    if (key === 'batchMode') {
+      return [
+        { key: 'fab', title: 'Batch mode', text: 'Tap + to open the Add New Cut form.', resolve: () => fab(), advanceOn: 'addCutOpened', demo: () => fab()?.click() },
+        { key: 'batch', title: 'Turn on Batch mode', text: 'Turn on Batch mode to make several pieces at once.', resolve: () => (modalOpen() ? byId('new-cut-batch') : null), demo: () => { const c = byId('new-cut-batch'); if (c && !c.checked) c.click(); } },
+        { key: 'weights', title: 'Piece weights', text: 'Set the number of pieces and their weights.', resolve: () => (modalOpen() ? (byId('new-batch-fields') || byId('new-batch-weights')) : null) },
+        { key: 'create', title: 'Create the batch', text: 'Tap Create cut to save the batch.', resolve: () => (modalOpen() ? byId('btn-create-cut') : null), advanceOn: 'cutCreated', demo: () => byId('btn-create-cut')?.click() },
+        { key: 'done', title: 'Lesson complete', completion: true, text: 'Batch mode done. Replay anytime from Account.' },
+      ];
+    }
+
+    if (key === 'calculators') {
+      return [
+        { key: 'fab', title: 'Calculators', text: 'Tap + to open the Add New Cut form.', resolve: () => fab(), advanceOn: 'addCutOpened', demo: () => fab()?.click() },
+        { key: 'tools', title: 'Open Calculators', text: 'Tap Calculators for salt %, casing, and more.', resolve: () => (modalOpen() ? byId('new-cut-tools') : null), demo: () => byId('new-cut-tools')?.click() },
+        { key: 'done', title: 'Lesson complete', completion: true, text: 'Calculators done. Replay anytime from Account.' },
+      ];
+    }
+
+    if (key === 'moveCut') {
+      const card = findCard();
+      return [
+        { key: 'card', title: 'Move a cut', text: 'Hold a cut card until it wiggles, then drag it to another chamber.', resolve: () => findCard() },
+        { key: 'edge', title: 'Switch chambers', text: 'Drag the card to the edge to switch chambers. A button does the same job.', resolve: () => document.querySelector('.edge-guide') || findCard() },
+        { key: 'done', title: 'Lesson complete', completion: true, text: 'Move a cut done. Replay anytime from Account.' },
+      ];
+    }
+
+    if (key === 'completeCut') {
+      return [
+        { key: 'card', title: 'Complete a cut', text: 'Tap a cut card to open it.', resolve: () => findCard() },
+        { key: 'complete', title: 'Complete the cut', text: 'Tap Complete cut when the cut is ready.', resolve: () => byId('btn-sheet-pull-complete') || findCard() },
+        { key: 'done', title: 'Lesson complete', completion: true, text: 'Complete a cut done. Replay anytime from Account.' },
+      ];
+    }
+
+    if (key === 'weighIn') {
+      return [
+        { key: 'card', title: 'Log a weigh-in', text: 'Tap a cut card to open it.', resolve: () => findCard() },
+        { key: 'weigh', title: 'Log weight', text: 'Tap the weigh-in button to record a weight.', resolve: () => byId('sheet-next-weigh-in') || findCard() },
+        { key: 'done', title: 'Lesson complete', completion: true, text: 'Log a weigh-in done. Replay anytime from Account.' },
+      ];
+    }
+
+    // fallback
+    return buildLessonSteps('createCut');
+  }  function raiseLessonPanel() {
     if (!lessonPanel) return;
     try {
       if (lessonPanel.matches(':popover-open')) lessonPanel.hidePopover();
@@ -554,15 +539,20 @@ export function createOnboarding(ctx) {
     }
     lessonPanel = null;
     lessonSteps = [];
-    if (completed) markSeen('lesson1:seen');
+    if (completed) {
+      const sk = lessonKey === 'createCut' ? 'lesson1:seen' : 'lesson:' + lessonKey + ':seen';
+      markSeen(sk);
+    }
   }
 
-  function startLesson(replay = false) {
+  function startLesson(key = 'createCut', replay = false) {
     if (lessonActive) return;
-    if (!replay && isSeen('lesson1:seen')) return;
+    const seenKey = key === 'createCut' ? 'lesson1:seen' : 'lesson:' + key + ':seen';
+    if (!replay && isSeen(seenKey)) return;
     if (!document.getElementById('btn-open-add-cut')) return;
     if (active) closeTour(false);
-    lessonSteps = buildLessonSteps();
+    lessonKey = key;
+    lessonSteps = buildLessonSteps(key);
     lessonPanel = document.createElement('div');
     lessonPanel.className = 'tour-popover lesson-panel';
     lessonPanel.setAttribute('popover', 'manual');
@@ -642,5 +632,5 @@ export function createOnboarding(ctx) {
   window.startOnboardingTour = startTour;
   window.showTourTip = showTip;
 
-  return { startTour, showTip, startLesson: () => startLesson(true), lessonEvent, isSeen, markSeen };
+  return { startTour, showTip, startLesson: (key = 'createCut', replay = true) => startLesson(key, replay), lessonEvent, isSeen, markSeen };
 }
