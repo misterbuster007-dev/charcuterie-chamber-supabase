@@ -23,6 +23,7 @@ const onboarding=createOnboarding({state:{}});
 const accountMenu=$('account-menu'); const bindDialogBackdrop=()=>{};
 ${wiring}
 const add=$('add-cut-modal'), sheet=$('inspector-sheet');
+$('new-cut-zone').insertAdjacentHTML('afterend', '<button type="button" class="input-field" id="new-cut-zone-trigger">EQ Fridge</button>');
 const click=(id,fn)=>$(id).addEventListener('click',fn);
 const event=name=>onboarding.lessonEvent(name);
 const button=key=>document.querySelector('[data-lesson="'+key+'"]');
@@ -44,6 +45,14 @@ click('sheet-next-weigh-in',()=>$('sheet-weigh-dialog').showModal());
 const seen=[];
 async function check(expected,action,ms=0){
  if(title()!==expected)throw Error('Expected '+expected+'; got '+title());
+ const targetId = { 'Start from a recipe': 'new-cut-recipe', 'Starting chamber': 'new-cut-zone-trigger' }[expected];
+ if (targetId) {
+   const target = $(targetId);
+   const { outlineWidth, outlineOffset } = getComputedStyle(target);
+   if (!target.classList.contains('lesson-highlight') || parseFloat(outlineWidth) + parseFloat(outlineOffset) > 0) {
+     throw Error('Lesson outline can clip: ' + expected);
+   }
+ }
  const r=document.querySelector('.lesson-panel').getBoundingClientRect();
  if(r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1||!r.height)throw Error('Panel outside phone: '+expected+JSON.stringify(r));
  seen.push(expected);
