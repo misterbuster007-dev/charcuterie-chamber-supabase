@@ -69,7 +69,7 @@ import { createCutInspector } from './core/cutInspector.js?v=workshop-inspector-
 import { bindCalendar } from './core/calendar.js?v=dialog-buttons-2';
 import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
-import { bindBatchView } from './core/batchView.js?v=card-text-1';
+import { bindBatchView, SCALE_SVG } from './core/batchView.js?v=weigh-icon-1';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
 import { registerPushToken, unregisterPushToken } from './core/pushNotifications.js?v=push-signout-1';
 import { createOnboarding } from './core/onboarding.js?v=drag-lesson-1';
@@ -1265,7 +1265,6 @@ function closeConfirmModal(result = false) {
 }
 
 const COMPLETE_TICK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9"/></svg>';
-const SCALE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l2 12H3z M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
 const HANG_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v9"/><path d="M12 12a5 5 0 1 0 5 5"/><path d="M9 3h6"/></svg>';
 const MOVE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3L4 7l4 4"/><path d="M4 7h16"/><path d="M16 21l4-4-4-4"/><path d="M20 17H4"/></svg>';
 const ROTATE_CCW_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.5 15a9 9 0 1 0 2.1-9.4L1 10"/></svg>';
@@ -2039,7 +2038,9 @@ function bindUIEvents() {
     if (cut && editingLog) openWeighIn(cut, editingLog, false);
   });
 
-  document.getElementById('sheet-next-weigh-in').addEventListener('click', () => {
+  const weighInButton = document.getElementById('sheet-next-weigh-in');
+  weighInButton.insertAdjacentHTML('afterbegin', SCALE_SVG);
+  weighInButton.addEventListener('click', () => {
     const cut = state.cuts.find(item => item.id === state.selectedCutId);
     if (cut) openWeighIn(cut);
   });

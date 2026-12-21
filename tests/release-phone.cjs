@@ -63,6 +63,7 @@ async function run({ send, evaluate, base }) {
     await evaluate(`(async () => {
       const { createCutInspector } = await import('/core/cutInspector.js');
       const { createWorkshop } = await import('/core/workshop.js');
+      const { SCALE_SVG } = await import('/core/batchView.js');
       const cut = {
         id: 'test-cut', name: 'Pork tenderloin', batch_id: 'test-batch', batch_name: 'Pork tenderloin',
         status: 'active', zone: 'curing', start_date: '2026-01-01', chamber_start_date: '2026-01-01',
@@ -71,7 +72,11 @@ async function run({ send, evaluate, base }) {
       };
       const state = { activeTab: 'workshop', selectedCutId: cut.id, cuts: [cut] };
       const look = { computeVisualDimensions: () => ({}), renderCutArtwork: () => '', escapeCardName: String };
-      createWorkshop({ state, ...look }).renderWorkshop();
+      createWorkshop({ state, ...look, SCALE_SVG }).renderWorkshop();
+      const workshopIcon = document.querySelector('.workshop-featured .action svg');
+      if (!workshopIcon || workshopIcon.outerHTML !== document.querySelector('#sheet-next-weigh-in svg')?.outerHTML) {
+        throw new Error('Workshop and inspector weigh-in icons differ');
+      }
       document.querySelector('#auth-screen').classList.add('hidden');
       document.querySelector('#app-shell').classList.remove('hidden');
       createCutInspector({ state, removeCompletedAccordionFromSheet: () => {} }).renderInspectorSheet();
