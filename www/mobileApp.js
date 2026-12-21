@@ -6,6 +6,7 @@ import {
   signInAsGuest,
   signInWithGoogle,
   addEmailToAccount,
+  updateDisplayName,
   deleteAccount,
   clearLocalSession,
   signOut,
@@ -23,7 +24,7 @@ import {
   completeCut,
   createCutBatch,
   correctCutHistoryDate,
-} from './core/api.js?v=revert-eq-2';
+} from './core/api.js?v=display-name-1';
 import {
   pad2,
   formatShortSlashedDate,
@@ -261,27 +262,46 @@ async function continueAsGuest() {
   }
 }
 
-async function submitAuth(createAccount = false) {
+function setCreateAccountMode(createAccount) {
+  const field = document.getElementById('auth-display-name-field');
+  field.classList.toggle('hidden', !createAccount);
+  if (!createAccount) document.getElementById('auth-display-name').value = '';
+  document.getElementById('auth-title').textContent = createAccount ? 'Create account' : 'Sign in';
+  document.getElementById('auth-password').autocomplete = createAccount ? 'new-password' : 'current-password';
+  const submit = document.getElementById('btn-sign-in');
+  const toggle = document.getElementById('btn-sign-up');
+  submit.querySelector('span').textContent = createAccount ? 'Create Account' : 'Sign In';
+  toggle.querySelector('span').textContent = createAccount ? 'Back to sign in' : 'Create Account';
+  for (const element of document.querySelectorAll('.auth-google, .auth-guest, .auth-actions svg')) {
+    element.classList.toggle('hidden', createAccount);
+  }
+}
+
+async function submitAuth() {
   if (state.authInProgress) return;
   const form = document.getElementById('auth-form');
   if (!form.reportValidity()) return;
 
   const email = document.getElementById('auth-email').value.trim();
   const passwordInput = document.getElementById('auth-password');
+  const createAccount = !document.getElementById('auth-display-name-field').classList.contains('hidden');
   state.authInProgress = true;
   setAuthError('');
   setAuthStage(createAccount ? 'creating' : 'verifying');
   try {
-    const action = createAccount ? signUpWithEmail : signInWithEmail;
-    const { session } = await action(email, passwordInput.value);
+    const { session } = createAccount
+      ? await signUpWithEmail(email, passwordInput.value, document.getElementById('auth-display-name').value)
+      : await signInWithEmail(email, passwordInput.value);
     if (!session) {
       if (!createAccount) throw new Error('Sign-in did not return a session. Please try again.');
+      setCreateAccountMode(false);
       setAuthStage();
       setAuthError('Account created. Check your email to confirm your account.');
       return;
     }
 
     passwordInput.value = '';
+    setCreateAccountMode(false);
     setAuthStage('verified');
     await new Promise(resolve => setTimeout(resolve, 650));
     await syncAuthScreen(session);
@@ -1555,7 +1575,11 @@ function bindUIEvents() {
     await submitAuth();
   });
 
-  document.getElementById('btn-sign-up').addEventListener('click', () => submitAuth(true));
+  document.getElementById('btn-sign-up').addEventListener('click', () => {
+    if (state.authInProgress) return;
+    setCreateAccountMode(document.getElementById('auth-display-name-field').classList.contains('hidden'));
+    setAuthError('');
+  });
   document.getElementById('btn-guest').addEventListener('click', continueAsGuest);
   document.getElementById('btn-google')?.addEventListener('click', async () => {
     if (state.authInProgress) return;
@@ -1717,22 +1741,57 @@ function bindUIEvents() {
   const accountEmail = document.getElementById('account-email');
   const accountKind = document.getElementById('account-kind');
   const addEmailButton = document.getElementById('btn-add-email');
-  document.getElementById('btn-account').addEventListener('click', () => {
-    viewStack.length = 0;
+  const displayNameForm = document.getElementById('account-display-name-form');
+  const displayNameInput = document.getElementById('account-display-name');
+  const displayNameStatus = document.getElementById('account-display-name-status');
+  const displayNameSave = displayNameForm.querySelector('button[type="submit"]');
+  function renderAccountIdentity() {
     const guest = isGuestUser();
-    accountEmail.textContent = guest ? 'Guest workspace' : (state.session?.user?.email || '');
+    const user = state.session?.user;
+    accountEmail.textContent = guest ? 'Guest workspace' : (user?.email || '');
     accountKind.textContent = guest
       ? 'Guest account on this device · add email to sign in on other devices'
       : 'Signed in with email';
     addEmailButton.classList.toggle('hidden', !guest);
+    displayNameInput.value = user?.user_metadata?.name || '';
+    displayNameStatus.classList.add('hidden');
+  }
+  document.getElementById('btn-account').addEventListener('click', () => {
+    viewStack.length = 0;
+    renderAccountIdentity();
     accountMenu.showModal();
+  });
+  displayNameForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    const userId = state.session?.user?.id;
+    if (!userId || displayNameSave.disabled || state.authInProgress) return;
+    displayNameSave.disabled = true;
+    displayNameInput.disabled = true;
+    displayNameStatus.classList.remove('hidden');
+    displayNameStatus.textContent = 'Saving name…';
+    try {
+      const user = await updateDisplayName(displayNameInput.value);
+      if (state.session?.user?.id !== user.id) return;
+      state.session = { ...state.session, user };
+      displayNameInput.value = user.user_metadata?.name || '';
+      displayNameStatus.textContent = 'Display name saved.';
+      if (state.activeTab === 'workshop') renderCutsGrid();
+    } catch (error) {
+      displayNameStatus.textContent = error.message || 'Could not save your display name.';
+    } finally {
+      displayNameSave.disabled = false;
+      displayNameInput.disabled = false;
+    }
   });
 
   const addEmailForm = document.getElementById('add-email-form');
   const addEmailStatus = document.getElementById('add-email-status');
   const addEmailSubmit = document.getElementById('add-email-submit');
   addEmailButton.addEventListener('click', () => {
-    pushView(() => accountMenu.showModal());
+    pushView(() => {
+      renderAccountIdentity();
+      accountMenu.showModal();
+    });
     accountMenu.close();
     addEmailForm.reset();
     addEmailStatus.textContent = '';
