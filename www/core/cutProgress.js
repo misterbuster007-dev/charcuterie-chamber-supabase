@@ -381,7 +381,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
     const above = target ? lossMode : !lossMode;
     const clampX = position => Math.max(53, Math.min(346 - width, position));
     const fits = ({ left, top }) => {
-      if (top < 4 || top + height > axisBottom - 4) return false;
+      if (top < 4 || top + height > axisBottom - (target ? 9 : 4)) return false;
       const right = left + width, bottom = top + height;
       const overlaps = (x1, y1, x2, y2) => right + 5 > x1 && left - 5 < x2 && bottom + 5 > y1 && top - 5 < y2;
       if (placed.some(box => overlaps(box.left, box.top, box.left + box.width, box.top + box.height))) return false;
@@ -476,7 +476,7 @@ function drawChart(container, logged, rests, metrics, fermentation, hasTarget, p
       <circle class="cut-chart-target-point is-reached" cx="${targetX}" cy="${reachedMarkerY}" r="${targetRadius}"/>
       <path class="cut-chart-target-check" d="M${targetX - 2.6} ${reachedMarkerY}l1.75 1.75 3.45 -3.5"/></g>` : ''}
     <g class="cut-chart-selection" aria-hidden="true"></g>
-  </svg>${replaySpan > 0 ? `<div class="cut-chart-scrubber"><input type="range" aria-label="Replay weight history by date" min="0" max="1000" value="0"></div>` : ''}`;
+  </svg>${replaySpan > 0 ? `<div class="cut-chart-scrubber"><span aria-hidden="true">${shortDate(firstTime)}</span><input type="range" aria-label="Replay weight history by date" min="0" max="1000" value="0"><span aria-hidden="true">${shortDate(replayEnd)}</span></div>` : ''}`;
   for (const button of container.querySelectorAll('[data-chart-mode]')) {
     button.addEventListener('click', () => {
       const stageEstimate = container.querySelector(':scope > .inspector-estimate');

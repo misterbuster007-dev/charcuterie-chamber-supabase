@@ -60,6 +60,34 @@ async function run({ send, evaluate, base }) {
     await go('/?test=' + width);
     await check(`location.search === '?test=${width}' && window.onboarding && !document.querySelector('#auth-screen').classList.contains('hidden') && (${fits})`, 'Sign-in screen starts and fits');
 
+    await evaluate(`(async () => {
+      const { createCutInspector } = await import('/core/cutInspector.js');
+      const { createWorkshop } = await import('/core/workshop.js');
+      const cut = {
+        id: 'test-cut', name: 'Pork tenderloin', batch_id: 'test-batch', batch_name: 'Pork tenderloin',
+        status: 'active', zone: 'curing', start_date: '2026-01-01', chamber_start_date: '2026-01-01',
+        start_weight_g: 400, current_weight_g: 330, next_weigh_in_date: '2026-01-08',
+        logs: [{ logged_date: '2026-01-01', weight_g: 400 }, { logged_date: '2026-01-07', weight_g: 330 }],
+      };
+      const state = { activeTab: 'workshop', selectedCutId: cut.id, cuts: [cut] };
+      const look = { computeVisualDimensions: () => ({}), renderCutArtwork: () => '', escapeCardName: String };
+      createWorkshop({ state, ...look }).renderWorkshop();
+      document.querySelector('#auth-screen').classList.add('hidden');
+      document.querySelector('#app-shell').classList.remove('hidden');
+      createCutInspector({ state, removeCompletedAccordionFromSheet: () => {} }).renderInspectorSheet();
+    })()`);
+    for (const theme of ['dark', 'light']) {
+      await evaluate(`document.documentElement.dataset.theme = '${theme}'`);
+      await check(`document.querySelector('.workshop-featured .workshop-overdue') && !document.querySelector('.workshop-featured .metrics') && (${fits})`, 'Workshop shows overdue batch without a single-piece weight');
+      await evaluate("document.querySelector('#inspector-sheet').classList.remove('hidden')");
+      await check(`document.querySelector('#sheet-metrics-box').textContent.includes('Estimated finish') &&
+        document.querySelectorAll('.cut-chart-scrubber > span').length === 2 &&
+        document.querySelector('#btn-sheet-open-batch').textContent.trim() === 'View batch' &&
+        !document.querySelector('#sheet-next-weigh-in').hidden &&
+        document.querySelector('.sheet-body').scrollWidth <= document.querySelector('.sheet-body').clientWidth + 1`, 'Curing inspector shows estimate, replay dates, and labeled actions without overflow');
+      await evaluate("document.querySelector('#inspector-sheet').classList.add('hidden')");
+    }
+
     await go('/#type=signup&access_token=fixture');
     const confirmed = `location.pathname === '/email-confirmed.html' && !location.hash && document.querySelector('h1')?.textContent === 'Email confirmed' && !window.onboarding && (${fits})`;
     await check(confirmed, 'Signup fallback reaches confirmation without starting the app');

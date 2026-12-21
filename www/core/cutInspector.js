@@ -1,6 +1,6 @@
 import { updateCut } from './api.js?v=revert-eq-2';
 import { batchPieceLabel } from './batchView.js?v=card-text-1';
-import { renderCutProgress, renderStageTimer } from './cutProgress.js?v=workshop-42';
+import { renderCutProgress, renderStageTimer } from './cutProgress.js?v=workshop-inspector-1';
 import {
   computeCutMetrics, computeFermentationInfo, computeFridgeScheduleInfo, formatOffsetIsoDate,
   getCutEqRests, getFermentationStart, getInitialCuringForecast, getLatestCutWeight, normalizeFridgeStatus,
@@ -20,7 +20,9 @@ export function createCutInspector({
     const metricsBox = byId('sheet-metrics-box');
     const history = byId('sheet-history-list');
     const next = byId('sheet-next-weigh-in');
+    const weighSchedule = byId('sheet-weigh-schedule');
     const adjustWeighIn = byId('sheet-adjust-weigh-in');
+    weighSchedule.hidden = true;
     const adjustFermentation = byId('sheet-adjust-fermentation');
     adjustWeighIn.hidden = true;
     adjustFermentation.hidden = true;
@@ -134,7 +136,7 @@ export function createCutInspector({
           month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
         })) : '');
       prep.classList.remove('hidden');
-      prep.textContent = 'Hang cut';
+      prep.innerHTML = HANG_SVG + '<span>Hang cut</span>';
       adjustFermentation.hidden = false;
       bindInspectorTiming(metricsBox, '.inspector-progress-stats > div, .inspector-estimate', 'Adjust fermentation duration', () =>
         openStageTiming(cut, { start, hours: timing.targetHours }));
@@ -157,13 +159,13 @@ export function createCutInspector({
       move.querySelector('span').textContent = 'Move chamber';
       const suggestion = suggestedWeighInDate(cut, metrics);
       next.hidden = false;
-      next.classList.remove('is-overdue');
       if (suggestion) {
-        next.querySelector('span').textContent = (suggestion < todayIsoDate() ? 'Weigh-in overdue' : 'Next weigh-in') + ' · ' + calendar(parseIsoDateOnly(suggestion));
-        next.classList.toggle('is-overdue', suggestion < todayIsoDate());
+        const overdue = suggestion < todayIsoDate();
+        weighSchedule.hidden = false;
+        weighSchedule.classList.toggle('is-overdue', overdue);
+        weighSchedule.querySelector('small').textContent = overdue ? 'Weigh-in overdue' : 'Next weigh-in';
+        weighSchedule.querySelector('strong').textContent = calendar(parseIsoDateOnly(suggestion));
         adjustWeighIn.hidden = false;
-      } else {
-        next.querySelector('span').textContent = 'Log weigh-in';
       }
     }
   }

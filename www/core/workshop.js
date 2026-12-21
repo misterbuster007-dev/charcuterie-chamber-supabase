@@ -112,7 +112,7 @@ export function createWorkshop({
     }
     groups.sort((a, b) => b.timing.overdueHours - a.timing.overdueHours);
     function workshopMeta(cut, timing) {
-      return `${workshopZoneLabel(cut)} · <span class="${timing.overdueHours > 0 ? 'workshop-overdue' : ''}">${escapeCardName(timing.label)}</span>`;
+      return `${workshopZoneLabel(cut)}<br><span class="${timing.overdueHours > 0 ? 'workshop-overdue' : ''}">${escapeCardName(timing.label)}</span>`;
     }
     const featuredGroup = groups[0] || null;
     const featured = featuredGroup ? featuredGroup.cuts[0] : null;
@@ -122,12 +122,12 @@ export function createWorkshop({
       : '';
     const featuredCardHtml = featuredGroup ? `<div class="workshop-featured" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-action="${featuredGroup.batchId === featured.id ? 'open' : 'batch'}" ${featuredAttrs}>
           <div>
-            <div class="name">${escapeCardName(featured.batch_name || featured.name)}${featuredGroup.cuts.length > 1 ? ' · ' + featuredGroup.cuts.length + ' pieces' : ''}</div>
+            <div class="name">${escapeCardName(featured.batch_name || featured.name)}${featured.batch_id ? ' · ' + featuredGroup.cuts.length + (featuredGroup.cuts.length === 1 ? ' piece' : ' pieces') : ''}</div>
             <div class="meta">${workshopMeta(featured, featuredGroup.timing)}</div>
-            <div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>
-            <button class="action ${workshopActionClass(featuredGroup.action)}" type="button" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-workshop-action="${featuredGroup.action}">${workshopActionIcon(featuredGroup.action)}<span>${actionLabels[featuredGroup.action]}</span></button>
+            ${featuredGroup.batchId === featured.id ? `<div class="metrics"><span>${getLatestCutWeight(featured, featured.logs) || '—'} g</span></div>` : ''}
           </div>
           <div class="art">${featuredGroup ? renderWorkshopFeaturedArt(featuredGroup.cuts) : ''}</div>
+          <button class="action ${workshopActionClass(featuredGroup.action)}" type="button" data-cut-id="${featured.id}" data-batch-id="${featuredGroup.batchId}" data-zone="${featuredGroup.zone}" data-workshop-action="${featuredGroup.action}">${workshopActionIcon(featuredGroup.action)}<span>${actionLabels[featuredGroup.action]}</span></button>
         </div>` : '';
     grid.innerHTML = `
       <div class="workshop-view">
