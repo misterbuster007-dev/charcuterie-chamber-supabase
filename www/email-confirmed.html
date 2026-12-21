@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Charcuterie Hub email confirmation</title>
+</head>
+<body>
+  <main>
+    <h1 id="confirmation">Email confirmed</h1>
+    <p id="next-step">Open the Charcuterie Hub app to sign in.</p>
+  </main>
+  <script>
+    const fragment = new URLSearchParams(location.hash.slice(1));
+    const query = new URLSearchParams(location.search);
+    if (location.hash || location.search) history.replaceState(null, '', location.pathname);
+    if (fragment.has('error') || query.has('error') || fragment.get('type') !== 'signup') {
+      document.getElementById('confirmation').textContent = 'Email confirmation unavailable';
+      document.getElementById('next-step').textContent = 'Open the most recent confirmation email and try its link.';
+    }
+  </script>
+</body>
+</html>

@@ -177,7 +177,12 @@ export async function signInWithEmail(email, password) {
 export async function signUpWithEmail(email, password, displayName = '') {
   const name = displayName.trim();
   const { data, error } = await supabase.auth.signUp({
-    email, password, ...(name ? { options: { data: { name } } } : {}),
+    email,
+    password,
+    options: {
+      emailRedirectTo: new URL('./email-confirmed.html', window.location.href).href,
+      ...(name ? { data: { name } } : {}),
+    },
   });
   if (error) {
     if (error.code === 'user_already_exists' || /already (been )?registered/i.test(error.message || '')) {

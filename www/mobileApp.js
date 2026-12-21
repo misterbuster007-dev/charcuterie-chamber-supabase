@@ -26,7 +26,7 @@ import {
   completeCut,
   createCutBatch,
   correctCutHistoryDate,
-} from './core/api.js?v=account-password-1';
+} from './core/api.js?v=email-confirmation-1';
 import {
   pad2,
   formatShortSlashedDate,
