@@ -36,6 +36,7 @@
           <button id="btn-sign-up" type="button" class="btn-secondary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg><span>Create Account</span></button>
         </div>
       </form>
+      <button id="btn-forgot-password" type="button" class="btn-secondary w-full">Forgot password?</button>
       <div class="auth-google">
         <button id="btn-google" type="button" class="btn-secondary w-full" style="display:inline-flex;align-items:center;justify-content:center;gap:10px;">
         <svg width="18" height="18" viewBox="0 0 18 18" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -565,14 +566,8 @@
     <section class="account-section account-identity" aria-label="Account">
       <p id="account-email" class="account-email"></p>
       <p id="account-kind" class="sheet-meta"></p>
-      <form id="account-display-name-form" class="stack-gap">
-        <label class="field-label">
-          <span>Display name (optional)</span>
-          <input id="account-display-name" type="text" autocomplete="nickname" maxlength="60" class="input-field" />
-        </label>
-        <button type="submit" class="btn-secondary">Save name</button>
-        <p id="account-display-name-status" class="sheet-meta hidden" role="status"></p>
-      </form>
+      <button id="btn-display-name" type="button" class="btn-secondary">Display name</button>
+      <button id="btn-change-password" type="button" class="btn-secondary hidden">Change password</button>
       <button id="btn-add-email" type="button" class="btn-primary hidden">Add email to save account</button>
     </section>
     <section class="account-section" aria-labelledby="account-appearance-title">
@@ -633,6 +628,63 @@
     </div>
     <div id="today-list" class="stack-gap"></div>
   </div>
+
+  <dialog id="display-name-dialog" class="app-dialog" aria-labelledby="display-name-title">
+    <header class="modal-head">
+      <h2 id="display-name-title" class="modal-title">Display name</h2>
+      <form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close display name">✕</button></form>
+    </header>
+    <form id="account-display-name-form" class="stack-gap">
+      <label class="field-label">Display name (optional)
+        <input id="account-display-name" type="text" autocomplete="nickname" maxlength="60" class="input-field" />
+      </label>
+      <p id="account-display-name-status" class="sheet-meta hidden" role="status"></p>
+      <div class="modal-footer">
+        <button id="display-name-cancel" type="button" class="btn-secondary">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="change-password-dialog" class="app-dialog" aria-labelledby="change-password-title">
+    <header class="modal-head">
+      <h2 id="change-password-title" class="modal-title">Change password</h2>
+      <form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close change password">✕</button></form>
+    </header>
+    <form id="change-password-form" class="stack-gap">
+      <label class="field-label">Current password
+        <input name="currentPassword" type="password" autocomplete="current-password" required class="input-field" />
+      </label>
+      <label class="field-label">New password
+        <input name="password" type="password" autocomplete="new-password" minlength="6" required class="input-field" />
+      </label>
+      <label class="field-label">Confirm new password
+        <input name="confirmPassword" type="password" autocomplete="new-password" minlength="6" required class="input-field" />
+      </label>
+      <p id="change-password-status" class="sheet-meta hidden" role="status"></p>
+      <div class="modal-footer">
+        <button id="change-password-cancel" type="button" class="btn-secondary">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="forgot-password-dialog" class="app-dialog" aria-labelledby="forgot-password-title">
+    <header class="modal-head">
+      <h2 id="forgot-password-title" class="modal-title">Forgot password?</h2>
+      <form method="dialog"><button type="submit" class="icon-btn-muted" aria-label="Close password recovery">✕</button></form>
+    </header>
+    <form id="forgot-password-form" class="stack-gap">
+      <label class="field-label">Email
+        <input id="forgot-password-email" type="email" autocomplete="email" required class="input-field" />
+      </label>
+      <p id="forgot-password-status" class="sheet-meta hidden" role="status"></p>
+      <div class="modal-footer">
+        <button id="forgot-password-cancel" type="button" class="btn-secondary">Cancel</button>
+        <button type="submit" class="btn-primary">Send reset link</button>
+      </div>
+    </form>
+  </dialog>
 
   <dialog id="add-email-dialog" class="app-dialog" aria-labelledby="add-email-title">
     <div class="modal-head">
@@ -1234,6 +1286,6 @@
       <button class="btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Save reading</button>
     </form>
   </dialog>
-  <script type="module" src="./mobileApp.js?v=display-name-1"></script>
+  <script type="module" src="./mobileApp.js?v=account-password-1"></script>
 </body>
 </html>

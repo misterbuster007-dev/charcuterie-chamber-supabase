@@ -194,6 +194,19 @@ export async function updateDisplayName(displayName) {
   return data.user;
 }
 
+export async function requestPasswordReset(email) {
+  const redirectTo = new URL('./reset-password.html', window.location.href).href;
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) throw error;
+}
+
+export async function updateAccountPassword(password, currentPassword) {
+  const { error } = await supabase.auth.updateUser({
+    password, ...(currentPassword === undefined ? {} : { current_password: currentPassword }),
+  });
+  if (error) throw error;
+}
+
 export async function signInAsGuest() {
   const { data, error } = await supabase.auth.signInAnonymously();
   if (error) throw error;

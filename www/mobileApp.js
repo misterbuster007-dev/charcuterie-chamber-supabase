@@ -7,6 +7,8 @@ import {
   signInWithGoogle,
   addEmailToAccount,
   updateDisplayName,
+  requestPasswordReset,
+  updateAccountPassword,
   deleteAccount,
   clearLocalSession,
   signOut,
@@ -24,7 +26,7 @@ import {
   completeCut,
   createCutBatch,
   correctCutHistoryDate,
-} from './core/api.js?v=display-name-1';
+} from './core/api.js?v=account-password-1';
 import {
   pad2,
   formatShortSlashedDate,
@@ -272,7 +274,7 @@ function setCreateAccountMode(createAccount) {
   const toggle = document.getElementById('btn-sign-up');
   submit.querySelector('span').textContent = createAccount ? 'Create Account' : 'Sign In';
   toggle.querySelector('span').textContent = createAccount ? 'Back to sign in' : 'Create Account';
-  for (const element of document.querySelectorAll('.auth-google, .auth-guest, .auth-actions svg')) {
+  for (const element of document.querySelectorAll('.auth-google, .auth-guest, .auth-actions svg, #btn-forgot-password')) {
     element.classList.toggle('hidden', createAccount);
   }
 }
@@ -1580,6 +1582,33 @@ function bindUIEvents() {
     setCreateAccountMode(document.getElementById('auth-display-name-field').classList.contains('hidden'));
     setAuthError('');
   });
+  const forgotDialog = document.getElementById('forgot-password-dialog');
+  const forgotForm = document.getElementById('forgot-password-form');
+  const forgotEmail = document.getElementById('forgot-password-email');
+  const forgotStatus = document.getElementById('forgot-password-status');
+  const forgotSubmit = forgotForm.querySelector('button[type="submit"]');
+  bindDialogBackdrop(forgotDialog);
+  document.getElementById('btn-forgot-password').addEventListener('click', () => {
+    forgotEmail.value = document.getElementById('auth-email').value;
+    forgotStatus.classList.add('hidden');
+    forgotDialog.showModal();
+  });
+  document.getElementById('forgot-password-cancel').onclick = () => forgotDialog.close();
+  forgotForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (forgotSubmit.disabled) return;
+    forgotSubmit.disabled = true;
+    forgotStatus.classList.remove('hidden');
+    forgotStatus.textContent = 'Requesting reset link…';
+    try {
+      await requestPasswordReset(forgotEmail.value.trim());
+      forgotStatus.textContent = 'If an account exists for this email, you’ll receive a reset link.';
+    } catch (error) {
+      forgotStatus.textContent = 'Could not request a reset link. Please try again later.';
+    } finally {
+      forgotSubmit.disabled = false;
+    }
+  });
   document.getElementById('btn-guest').addEventListener('click', continueAsGuest);
   document.getElementById('btn-google')?.addEventListener('click', async () => {
     if (state.authInProgress) return;
@@ -1727,9 +1756,13 @@ function bindUIEvents() {
   } catch {}
   const addEmailDialog = document.getElementById('add-email-dialog');
   const deleteAccountDialog = document.getElementById('delete-account-dialog');
+  const displayNameDialog = document.getElementById('display-name-dialog');
+  const passwordDialog = document.getElementById('change-password-dialog');
   bindDialogBackdrop(addEmailDialog);
   bindDialogBackdrop(deleteAccountDialog);
-  for (const child of [document.getElementById('chamber-settings'), document.getElementById('notifications'), addEmailDialog, deleteAccountDialog]) {
+  bindDialogBackdrop(displayNameDialog);
+  bindDialogBackdrop(passwordDialog);
+  for (const child of [document.getElementById('chamber-settings'), document.getElementById('notifications'), addEmailDialog, deleteAccountDialog, displayNameDialog, passwordDialog]) {
     child.addEventListener('close', () => {
       if (!hasView()) return;
       popView();
@@ -1741,6 +1774,7 @@ function bindUIEvents() {
   const accountEmail = document.getElementById('account-email');
   const accountKind = document.getElementById('account-kind');
   const addEmailButton = document.getElementById('btn-add-email');
+  const changePasswordButton = document.getElementById('btn-change-password');
   const displayNameForm = document.getElementById('account-display-name-form');
   const displayNameInput = document.getElementById('account-display-name');
   const displayNameStatus = document.getElementById('account-display-name-status');
@@ -1753,14 +1787,28 @@ function bindUIEvents() {
       ? 'Guest account on this device · add email to sign in on other devices'
       : 'Signed in with email';
     addEmailButton.classList.toggle('hidden', !guest);
-    displayNameInput.value = user?.user_metadata?.name || '';
-    displayNameStatus.classList.add('hidden');
+    changePasswordButton.classList.toggle('hidden', guest || !user?.email);
   }
   document.getElementById('btn-account').addEventListener('click', () => {
     viewStack.length = 0;
     renderAccountIdentity();
     accountMenu.showModal();
   });
+  function openAccountEditor(dialog) {
+    pushView(() => {
+      if (!state.session) return;
+      renderAccountIdentity();
+      accountMenu.showModal();
+    });
+    accountMenu.close();
+    dialog.showModal();
+  }
+  document.getElementById('btn-display-name').onclick = () => {
+    displayNameInput.value = state.session?.user?.user_metadata?.name || '';
+    displayNameStatus.classList.add('hidden');
+    openAccountEditor(displayNameDialog);
+  };
+  document.getElementById('display-name-cancel').onclick = () => displayNameDialog.close();
   displayNameForm.addEventListener('submit', async event => {
     event.preventDefault();
     const userId = state.session?.user?.id;
@@ -1773,14 +1821,45 @@ function bindUIEvents() {
       const user = await updateDisplayName(displayNameInput.value);
       if (state.session?.user?.id !== user.id) return;
       state.session = { ...state.session, user };
-      displayNameInput.value = user.user_metadata?.name || '';
-      displayNameStatus.textContent = 'Display name saved.';
       if (state.activeTab === 'workshop') renderCutsGrid();
+      if (displayNameDialog.open) displayNameDialog.close();
+      showToast('Display name saved.');
     } catch (error) {
       displayNameStatus.textContent = error.message || 'Could not save your display name.';
     } finally {
       displayNameSave.disabled = false;
       displayNameInput.disabled = false;
+    }
+  });
+
+  const passwordForm = document.getElementById('change-password-form');
+  const passwordStatus = document.getElementById('change-password-status');
+  const passwordSave = passwordForm.querySelector('button[type="submit"]');
+  changePasswordButton.onclick = () => {
+    passwordStatus.classList.add('hidden');
+    openAccountEditor(passwordDialog);
+  };
+  document.getElementById('change-password-cancel').onclick = () => passwordDialog.close();
+  passwordDialog.addEventListener('close', () => passwordForm.reset());
+  passwordForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (passwordSave.disabled || !state.session?.user?.email || isGuestUser()) return;
+    const { currentPassword, password, confirmPassword } = passwordForm.elements;
+    passwordStatus.classList.remove('hidden');
+    if (password.value !== confirmPassword.value) {
+      passwordStatus.textContent = 'The new passwords don’t match.';
+      return;
+    }
+    passwordStatus.textContent = 'Saving password…';
+    passwordSave.disabled = true;
+    try {
+      await updateAccountPassword(password.value, currentPassword.value);
+      if (passwordDialog.open) passwordDialog.close();
+      showToast('Password changed.');
+    } catch (error) {
+      passwordStatus.textContent = error.message || 'Could not change your password.';
+    } finally {
+      passwordSave.disabled = false;
     }
   });
 
@@ -2908,6 +2987,8 @@ function bindUIEvents() {
 async function syncAuthScreen(session) {
   const sameUser = session && state.session?.user?.id === session.user?.id;
   if (!sameUser) {
+    document.getElementById('display-name-dialog').close();
+    document.getElementById('change-password-dialog').close();
     notificationWorkspaceReady = false;
     if (state.session) pendingNotificationCutId = null;
     state.cuts = [];
@@ -2942,6 +3023,7 @@ async function syncAuthScreen(session) {
     return;
   }
 
+  document.getElementById('forgot-password-dialog').close();
   if (sameUser && !appShell.classList.contains('hidden')) return;
   authScreen.classList.add('hidden');
   appShell.classList.remove('hidden');
