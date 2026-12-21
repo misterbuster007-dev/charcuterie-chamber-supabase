@@ -1291,12 +1291,8 @@
     if (signupReturn.get('type') === 'signup') {
       const verified = signupReturn.has('access_token') && !signupReturn.has('error');
       location.replace(verified ? './email-confirmed.html#type=signup' : './email-confirmed.html');
-    } else {
-      const app = document.createElement('script');
-      app.type = 'module';
-      app.src = './mobileApp.js?v=email-confirmation-1';
-      document.head.append(app);
     }
   </script>
+  <script type="module" src="./mobileApp.js?v=email-confirmation-2"></script>
 </body>
 </html>

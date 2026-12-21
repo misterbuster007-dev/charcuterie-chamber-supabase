@@ -3039,6 +3039,7 @@ async function syncAuthScreen(session) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+  if (new URLSearchParams(location.hash.slice(1)).get('type') === 'signup') return;
   bindUIEvents();
   onboarding = createOnboarding({ state, createCut, deleteCut, showToast, renderCutsGrid });
   window.onboarding = onboarding;
