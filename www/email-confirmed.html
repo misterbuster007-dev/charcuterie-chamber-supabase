@@ -4,12 +4,67 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#141923">
   <title>Charcuterie Hub email confirmation</title>
+  <link rel="icon" href="./icon.png" type="image/png">
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, sans-serif;
+      background: #10141d;
+      color: #eef2f8;
+    }
+
+    body {
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      min-height: 100svh;
+      margin: 0;
+      padding: 24px;
+    }
+
+    main {
+      box-sizing: border-box;
+      width: min(100%, 400px);
+      padding: 32px 24px;
+      border: 1px solid #303947;
+      border-radius: 24px;
+      background: #181f2b;
+      text-align: center;
+    }
+
+    img {
+      display: block;
+      margin: 0 auto 16px;
+      border-radius: 18px;
+    }
+
+    .brand {
+      margin: 0;
+      color: #c4ee78;
+      font-weight: 650;
+    }
+
+    h1 {
+      margin: 12px 0 8px;
+      font-size: 1.65rem;
+      line-height: 1.2;
+    }
+
+    #next-step {
+      margin: 0;
+      color: #b7c1d1;
+      line-height: 1.5;
+    }
+  </style>
 </head>
 <body>
   <main>
+    <img src="./icon.png" width="72" height="72" alt="">
+    <p class="brand">Charcuterie Hub</p>
     <h1 id="confirmation">Email confirmed</h1>
-    <p id="next-step">Open the Charcuterie Hub app to sign in.</p>
+    <p id="next-step">Go back to the Android app and sign in.</p>
   </main>
   <script>
     const fragment = new URLSearchParams(location.hash.slice(1));
