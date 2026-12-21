@@ -1611,9 +1611,15 @@ body.show-lesson-drag-guides:is(.is-wiggling-armed, .is-dragging-cut) .edge-guid
 }
 
 .nav-tab[data-nav-tab="workshop"].is-active {
-  color: #a855f7;
-  background: rgba(168, 85, 247, 0.14);
-  border-color: rgba(168, 85, 247, 0.45);
+  color: #a9bacb;
+  background: #a9bacb24;
+  border-color: #a9bacb73;
+}
+
+:root[data-theme="light"] .nav-tab[data-nav-tab="workshop"].is-active {
+  color: #43566a;
+  background: #43566a17;
+  border-color: #43566a60;
 }
 
 .nav-icon {
