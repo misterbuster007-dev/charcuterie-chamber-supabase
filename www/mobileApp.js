@@ -68,6 +68,7 @@ import { bindNumberPicker } from './core/numberPicker.js?v=number-picker-1';
 import { bindChamberView } from './core/chamberView.js?v=workshop-79';
 import { bindBatchView } from './core/batchView.js?v=card-text-1';
 import { bindNotifications } from './core/notifications.js?v=notif-open-1';
+import { registerPushToken, unregisterPushToken } from './core/pushNotifications.js?v=push-signout-1';
 import { createOnboarding } from './core/onboarding.js?v=drag-lesson-1';
 
 import { exportWorkspace } from './core/workspaceExport.js';
@@ -1817,17 +1818,22 @@ function bindUIEvents() {
       return;
     }
     signOutButton.disabled = true;
+    state.authInProgress = true;
     try {
       viewStack.length = 0;
       closeWorkshopArchive(true);
       closeInspectorSheet(false);
       const batchDialog = document.getElementById('batch-dialog');
       if (batchDialog?.open) batchDialog.close();
+      await unregisterPushToken();
       await signOut();
+      await syncAuthScreen(null);
     } catch (error) {
+      registerPushToken(state.session?.user?.id || null);
       showToast(error.message || 'Could not sign out.');
       accountMenu.showModal();
     } finally {
+      state.authInProgress = false;
       signOutButton.disabled = false;
     }
   });
@@ -2851,7 +2857,7 @@ async function syncAuthScreen(session) {
   state.session = session;
   notifications?.setUser(session?.user?.id || null);
   chamberSettings?.setUser(session?.user?.id || null);
-  import('./core/pushNotifications.js?v=push-fix-4').then(m => m.registerPushToken(session?.user?.id || null)).catch(() => {});
+  registerPushToken(session?.user?.id || null);
   const authScreen = document.getElementById('auth-screen');
   const appShell = document.getElementById('app-shell');
 

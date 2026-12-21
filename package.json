@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test tests/curingMath.test.cjs tests/alert-inputs.test.cjs",
+    "test": "node --test tests/curingMath.test.cjs tests/alert-inputs.test.cjs tests/push-registration.test.cjs",
     "test:lessons": "node tests/lessons-phone.cjs"
   },
   "keywords": [],
