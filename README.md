@@ -14,6 +14,8 @@ npm run test:lessons
 
 The lesson check runs all six guides at 320 and 390 CSS pixels in a local browser fixture with scripted clicks and simulated saves. It uses Edge on Windows by default. Set `CHARCUTERIE_TEST_BROWSER` to a Chromium browser executable on other setups.
 
+Run `npm run test:release` before pushing a Render release. It runs both suites above. The phone check also loads the real sign-in, signup confirmation, and password reset pages at both widths using a local Auth stub.
+
 To open the web app locally, run `python3 -m http.server 8000 --directory www` and visit `http://localhost:8000`. The app uses the Supabase project configured in `www/core/supabaseClient.js`. Use a disposable account for any test that writes data.
 
 ## Android

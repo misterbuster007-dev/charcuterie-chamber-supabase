@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 const {spawn} = require('node:child_process');
+const { createServer } = require('node:http');
+const releaseChecks = require('./release-phone.cjs');
 const source=fs.readFileSync('www/mobileApp.js','utf8');
 const wiring=source.slice(source.indexOf("  const openLessonsBtn"),source.indexOf("  const welcomeToggle"));
 const drag = fs.readFileSync('www/core/chamberDrag.js', 'utf8')
@@ -183,8 +185,10 @@ async function run() {
     '--remote-debugging-port=0', '--user-data-dir=' + profile, 'about:blank',
   ], { stdio: 'ignore', windowsHide: true });
   let socket;
+  const server = createServer(releaseChecks.serve);
   try {
     await once(browser, 'spawn');
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
     const portFile = path.join(profile, 'DevToolsActivePort');
     let tab;
     for (let attempt = 0; attempt < 50 && !tab; attempt++) {
@@ -245,7 +249,9 @@ async function run() {
       assert.equal(result.lessons.length, 6);
       console.log(JSON.stringify({ width, ...result }));
     }
+    await releaseChecks.run({ send, evaluate, base: 'http://127.0.0.1:' + server.address().port });
   } finally {
+    server.close();
     socket?.close();
     if (browser.pid && browser.exitCode === null && browser.signalCode === null) {
       const closed = once(browser, 'exit');
