@@ -3108,6 +3108,18 @@ input, textarea, select, [contenteditable="true"] {
   position: relative;
   pointer-events: none;
 }
+.workshop-view.tour-highlight {
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.15);
+}
+.workshop-view.tour-highlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  border: 4px solid var(--amber);
+  border-radius: inherit;
+  pointer-events: none;
+}
 .tour-popover {
   position: fixed;
   z-index: 10003;
